@@ -180,12 +180,11 @@ int runBackupCheck(const std::string& backupFile, const std::string& folder) {
     return differ == 0 ? 0 : 2;
 }
 
-// --payouts <channel folder>: the game's logs read the way the library reads
-// them - into a fresh library, nothing loaded, nothing saved - and what the
-// contracts that paid nothing add: each blueprint assumed owned and from
-// which contract, and each contract the rule failed for. The player's own
-// library is not touched.
-int runPayouts(const std::string& channel) {
+namespace {
+
+// A channel's logs as the game leaves them: logbackups\*.log oldest first, then
+// the live Game.log
+std::vector<std::filesystem::path> channelLogs(const std::string& channel) {
     namespace fs = std::filesystem;
     std::vector<std::pair<fs::file_time_type, fs::path>> logs;
     std::error_code ec;
@@ -195,24 +194,43 @@ int runPayouts(const std::string& channel) {
     std::sort(logs.begin(), logs.end());
     const fs::path live = fs::path(channel) / "Game.log";
     if (fs::exists(live, ec)) logs.push_back({fs::last_write_time(live, ec), live});
+    std::vector<fs::path> paths;
+    for (const auto& [when, path] : logs) paths.push_back(path);
+    return paths;
+}
 
+// Each line of a log, without the CR the game writes before its newline
+void forEachLine(const std::filesystem::path& file, const std::function<void(const std::string&)>& take) {
+    std::ifstream in(file, std::ios::binary);
+    std::string line;
+    while (std::getline(in, line)) {
+        while (!line.empty() && line.back() == '\r') line.pop_back();
+        take(line);
+    }
+}
+
+}  // namespace
+
+// --payouts <channel folder>: the game's logs read the way the library reads
+// them - into a fresh library, nothing loaded, nothing saved - and what the
+// contracts that paid nothing add: each blueprint assumed owned and from
+// which contract, and each contract the rule failed for. The player's own
+// library is not touched.
+int runPayouts(const std::string& channel) {
+    const std::vector<std::filesystem::path> logs = channelLogs(channel);
     SCMiner::BlueprintLibrary library;
     SCMiner::ContractScan scan;
     int ofNow = 0;
-    for (const auto& [when, path] : logs) {
-        (void)when;
-        std::ifstream in(path, std::ios::binary);
-        std::string line;
+    for (const auto& path : logs) {
         scan.reset();
         bool counted = false;
-        while (std::getline(in, line)) {
-            while (!line.empty() && line.back() == '\r') line.pop_back();
+        forEachLine(path, [&](const std::string& line) {
             library.feedLine(line, scan);
             if (!counted && scan.ruleHolds()) {
                 counted = true;
                 ofNow++;
             }
-        }
+        });
         library.finishFile(scan);
     }
     std::cout << logs.size() << " logs, " << ofNow << " of them from 4.10 on; " << library.ownedCount()
@@ -236,20 +254,10 @@ void printStandings(std::vector<SCMiner::Standing> all);
 // into a fresh book, nothing loaded, nothing saved. What, how much, for how
 // much, at which shop and where; nothing of the player's own names.
 int runTrades(const std::string& channel) {
-    namespace fs = std::filesystem;
-    std::vector<std::pair<fs::file_time_type, fs::path>> logs;
-    std::error_code ec;
-    for (const auto& entry : fs::directory_iterator(fs::path(channel) / "logbackups", ec)) {
-        if (entry.path().extension() == ".log") logs.push_back({fs::last_write_time(entry.path(), ec), entry.path()});
-    }
-    std::sort(logs.begin(), logs.end());
-    const fs::path live = fs::path(channel) / "Game.log";
-    if (fs::exists(live, ec)) logs.push_back({fs::last_write_time(live, ec), live});
-
+    const std::vector<std::filesystem::path> logs = channelLogs(channel);
     SCMiner::TradeBook book;
     int with = 0;
-    for (const auto& [when, path] : logs) {
-        (void)when;
+    for (const auto& path : logs) {
         std::ifstream in(path, std::ios::binary);
         const std::string data((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
         if (!SCMiner::TradeBook::hasRequest(data)) continue;
@@ -308,28 +316,13 @@ int runUexProbe(const std::string& folder) {
 // nothing loaded, nothing saved. Per outfit and ladder only; nothing of the
 // player's own names. For comparing with what they know their ranks to be.
 int runRanks(const std::string& channel) {
-    namespace fs = std::filesystem;
-    std::vector<std::pair<fs::file_time_type, fs::path>> logs;
-    std::error_code ec;
-    for (const auto& entry : fs::directory_iterator(fs::path(channel) / "logbackups", ec)) {
-        if (entry.path().extension() == ".log") logs.push_back({fs::last_write_time(entry.path(), ec), entry.path()});
-    }
-    std::sort(logs.begin(), logs.end());
-    const fs::path live = fs::path(channel) / "Game.log";
-    if (fs::exists(live, ec)) logs.push_back({fs::last_write_time(live, ec), live});
-
+    const std::vector<std::filesystem::path> logs = channelLogs(channel);
     SCMiner::BlueprintLibrary library;
     SCMiner::ContractScan scan;
     std::map<std::string, int> envs;
-    for (const auto& [when, path] : logs) {
-        (void)when;
-        std::ifstream in(path, std::ios::binary);
-        std::string line;
+    for (const auto& path : logs) {
         scan.reset();
-        while (std::getline(in, line)) {
-            while (!line.empty() && line.back() == '\r') line.pop_back();
-            library.feedLine(line, scan);
-        }
+        forEachLine(path, [&](const std::string& line) { library.feedLine(line, scan); });
         envs[scan.env().empty() ? "(no header)" : scan.env()]++;
         library.finishFile(scan);
     }
