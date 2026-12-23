@@ -212,7 +212,8 @@ void MinerGUI::drawWhatsNewCard(Gdiplus::Graphics& g, int cw, int ch) {
     note(tr(L"share a title, it shows each one\u2019s reputation, like 100/400 STD."));
     gap(4);
     note(tr(L"Its blueprints are grouped by what you see, like Board \u00B7 HRT \u00B7 Planet,"));
-    note(tr(L"instead of the game\u2019s internal names."));
+    note(tr(L"instead of the game\u2019s internal names. The texts go into LIVE and HOTFIX"));
+    note(tr(L"at once, so they\u2019re there when you switch."));
     gap(6);
     item(tr(L"Icons beside the overlay"));
     note(tr(L"The Refinery, Ore Finder, Blueprints, Missions, Wallet and Notes without"));
@@ -333,6 +334,10 @@ void MinerGUI::drawWhatsNewCard(Gdiplus::Graphics& g, int cw, int ch) {
     item(tr(L"Contracts in the Wallet"));
     note(tr(L"They\u2019re listed by their title alone, without the marks Bedrock or a"));
     note(tr(L"language pack puts behind it in the game."));
+    gap(6);
+    item(tr(L"Ores in the overlay"));
+    note(tr(L"Set to Line, the overlay left out ores that didn\u2019t fit. They go on a second"));
+    note(tr(L"line now."));
     gap(6);
     item(tr(L"Overlay on another screen"));
     note(tr(L"Dragged onto a screen with another Windows display scale, the overlay"));
