@@ -5,10 +5,13 @@
 // comes in. The Grind Planner lists only what pays out a blueprint; a
 // player looking up a contract seen on the board ("Eradicate UEE Threat")
 // finds it here either way.
+#include <optional>
 #include <string>
 #include <vector>
 
 namespace SCMiner {
+
+struct RepContract;
 
 struct MissionEntry {
     std::string title;           // as REP_CONTRACTS spells it, slots and all
@@ -73,6 +76,12 @@ struct Terms {
     bool onceOnly = false;
 };
 Terms termsOf(const MissionEntry& mission);
+
+// A contract the player finished at `finished`, looked at `now` (UTC seconds):
+// the seconds its own cooldown still blocks it for them. It is told of from
+// the finish to a minute past the block's end; nothing where it blocks nobody
+// or has been free for longer
+std::optional<long long> blockLeft(const RepContract& contract, long long finished, long long now);
 
 // The outfits, tabs and the like of all(), each once, most missions first
 std::vector<std::string> contractors();

@@ -2,6 +2,7 @@
 // looked for in a rock or a refinery order, and how they blink.
 #include "GuiInternal.h"
 #include "Lang.h"
+#include "MissionBook.h"
 #include "RefineryOrders.h"
 #include "RockContents.h"
 
@@ -19,7 +20,7 @@ void MinerGUI::tickContracts() {
     if (now - contractsDrawn_ < std::chrono::seconds(15)) return;
     const long long utc = (long long)std::time(nullptr);
     for (const ContractNow& c : contractsNow_) {
-        if (c.running || c.finishedAt < utc - 3 * 3600) continue;
+        if (c.running || !c.contract || !MissionBook::blockLeft(*c.contract, c.finishedAt, utc)) continue;
         contractsDrawn_ = now;
         InvalidateRect(grind_, nullptr, FALSE);
         return;
@@ -214,14 +215,13 @@ std::wstring MinerGUI::orderWords() const {
 
 std::wstring MinerGUI::contractMoment(const CraftSource& src) const {
     bool running = false;
-    long long blockedUntil = 0;
+    std::optional<long long> left;
+    const long long now = (long long)std::time(nullptr);
     for (const ContractNow& c : contractsNow_) {
         if (!c.contract || std::strcmp(c.contract->title, src.title) != 0) continue;
         if (src.repFaction >= 0 && c.contract->faction >= 0 && c.contract->faction != src.repFaction) continue;
         if (c.running) running = true;
-        else if (const long long wait = 60LL * MISSION_FACTS[c.contract - REP_CONTRACTS].cooldown) {
-            blockedUntil = (std::max)(blockedUntil, c.finishedAt + wait);
-        }
+        else left = (std::max)(left, MissionBook::blockLeft(*c.contract, c.finishedAt, now));
     }
     if (running) return tr(L"Accepted");
     // Back once the outfit's own block on a contract just finished has run
@@ -231,11 +231,7 @@ std::wstring MinerGUI::contractMoment(const CraftSource& src) const {
     // again within three minutes; of those blocked for 45 minutes, none
     // before 93. The block is on the very contract finished: the same
     // mission at another place may be on the board all the while.
-    if (!blockedUntil) return L"";
-    const long long left = blockedUntil - (long long)std::time(nullptr);
-    if (left > 45) return tr(L"Available in ~") + std::to_wstring((left + 59) / 60) + tr(L" min");
-    if (left > -60) return tr(L"Available shortly");
-    return L"";
+    return left ? availableText(*left) : std::wstring();
 }
 
 bool MinerGUI::rockPartWanted(const RockPartRead& part) const {

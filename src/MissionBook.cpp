@@ -227,6 +227,14 @@ Terms termsOf(const MissionEntry& mission) {
     return out;
 }
 
+std::optional<long long> blockLeft(const RepContract& contract, long long finished, long long now) {
+    constexpr long long TOLD_PAST_END = 60;
+    const long long block = 60LL * MISSION_FACTS[&contract - REP_CONTRACTS].cooldown;
+    const long long left = finished + block - now;
+    if (!block || left <= -TOLD_PAST_END) return std::nullopt;
+    return left;
+}
+
 std::string shownTitle(const std::string& title) {
     // the same slots as fillSlots in the windows
     static const struct { const char* slot; const char* shown; } SLOTS[] = {

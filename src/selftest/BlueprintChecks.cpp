@@ -1075,6 +1075,22 @@ void checkMissionBook(bool& allPassed) {
                            "Call for Help not once only where a contract of it comes again (" +
                                std::to_string(astray) + " rows astray)");
     }
+    // One the player finished is told of as long as it blocks them. Dropped
+    // after three hours, a block of days was forgotten the same day
+    {
+        const auto blocking = [](int minutes) -> const SCMiner::RepContract& {
+            int i = 0;
+            while (i < SCMiner::REP_CONTRACT_COUNT - 1 && MISSION_FACTS[i].cooldown != minutes) i++;
+            return REP_CONTRACTS[i];
+        };
+        constexpr long long NOW = 1798000000, HOUR = 3600;
+        const auto left = [&](int minutes, long long ago) { return B::blockLeft(blocking(minutes), NOW - ago, NOW); };
+        allPassed &= check(left(2880, 5 * HOUR) == 43 * HOUR && left(2880, 47 * HOUR) == HOUR && !left(2880, 49 * HOUR) &&
+                               left(45, HOUR / 2) == HOUR / 4 && left(45, 45 * 60 + 59) == -59 &&
+                               !left(45, 45 * 60 + 60) && !left(45, 2 * HOUR) && !left(0, 10),
+                           "a finished contract is told of for as long as it blocks: one of two days still after five "
+                           "hours, one of 45 minutes not after two, one that blocks nobody not at all");
+    }
 }
 
 void checkQualitySlider(bool& allPassed) {

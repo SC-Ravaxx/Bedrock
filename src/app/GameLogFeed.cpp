@@ -4,6 +4,7 @@
 #include "Lang.h"
 #include "FileTimes.h"
 #include "GameLogPlaces.h"
+#include "MissionBook.h"
 
 namespace SCMiner {
 
@@ -559,9 +560,9 @@ void Application::pushLibrary() {
 }
 
 // The contracts of the moment, for the window: what is running in the game,
-// and what of the player's own was finished in the last three hours - the
-// longest an outfit blocks a contract just finished is two. A gathering
-// order newly taken is said in the log once.
+// and what of the player's own still blocks them after they finished it
+// (MissionBook::blockLeft). A gathering order newly taken is said in the log
+// once.
 void Application::pushContracts() {
     runningSeen_ = library_.runningChanges();
     contractsPushed_ = true;
@@ -592,9 +593,9 @@ void Application::pushContracts() {
         (void)key;
         if (!e.completed) continue;
         const long long at = Reputation::epochOf(e.stamp);
-        if (at < 0 || nowUtc - at > 3 * 3600 || at > nowUtc + 300) continue;
+        if (at < 0 || at > nowUtc + 300) continue;
         const RepContract* c = Reputation::contract(e.contract);
-        if (!c) continue;
+        if (!c || !MissionBook::blockLeft(*c, at, nowUtc)) continue;
         MinerGUI::ContractNow done;
         done.contract = c;
         done.finishedAt = at;

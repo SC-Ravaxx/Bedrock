@@ -929,6 +929,26 @@ void checkFormatNumber(bool& allPassed) {
                            formatNumber(LLONG_MIN + 1) == L"-9,223,372,036,854,775,807",
                        "a number's digits grouped by three, then its sign - 0, 999, 1,000, -1, -999, -126,000, "
                        "-1,000,000 and the smallest long long but one");
+    // ...and the waits made of them: a contract's block, what is left of one
+    using SCMiner::availableText;
+    using SCMiner::blockedText;
+    allPassed &= check(blockedText(45, 45) == L"Blocked 45 min" && blockedText(15, 30) == L"Blocked 15\u201330 min" &&
+                           blockedText(0, 60) == L"Blocked 0\u201360 min" && blockedText(150, 150) == L"Blocked 150 min" &&
+                           blockedText(120, 120) == L"Blocked 2 h" && blockedText(240, 240) == L"Blocked 4 h" &&
+                           blockedText(1440, 1440) == L"Blocked 24 h" && blockedText(60, 2880) == L"Blocked 1\u201348 h" &&
+                           blockedText(2880, 2880) == L"Blocked 2 days" && blockedText(10080, 10080) == L"Blocked 7 days" &&
+                           blockedText(0, 2880) == L"Blocked 0\u20132 days" &&
+                           blockedText(30, 2880) == L"Blocked 30\u20132,880 min",
+                       "a block is said in the biggest unit both of its ends come out even in: hours from two of them on, "
+                       "days from two, else minutes");
+    constexpr long long HOUR = 3600, DAY = 24 * HOUR;
+    allPassed &= check(availableText(-59) == L"Available shortly" && availableText(45) == L"Available shortly" &&
+                           availableText(46) == L"Available in ~1 min" && availableText(119 * 60) == L"Available in ~119 min" &&
+                           availableText(2 * HOUR) == L"Available in ~2 h" && availableText(2 * HOUR + 1) == L"Available in ~3 h" &&
+                           availableText(43 * HOUR) == L"Available in ~43 h" && availableText(2 * DAY) == L"Available in ~2 days" &&
+                           availableText(2 * DAY + 1) == L"Available in ~3 days" &&
+                           availableText(7 * DAY - 60) == L"Available in ~7 days",
+                       "what is left of a block is rounded up: to minutes, to hours from two of them on, to days from two");
 }
 
 void checkTourLinks(bool& allPassed) {

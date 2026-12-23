@@ -156,8 +156,12 @@ std::wstring groupNameW(const std::string& name);
 std::wstring formatNumber(long long value);
 // "300", or "100–300" where the least and the most differ
 std::wstring spanText(long long low, long long high);
-// How long a contract is blocked: "Blocked 30 min", "Blocked 15–30 min"
+// How long a contract is blocked, by the least and the most of its minutes:
+// "Blocked 45 min", "Blocked 2 h", "Blocked 0–7 days"
 std::wstring blockedText(int low, int high);
+// What is left of a block, in seconds, never said shorter than it is:
+// "Available in ~45 min", "Available in ~3 h", "Available shortly"
+std::wstring availableText(long long left);
 // A file name offered to save under: `stem`, today's date and `ending` ("Bedrock data 2026-12-19.bedrock")
 std::wstring datedFileName(const std::wstring& stem, const std::wstring& ending);
 // The Wallet's aUEC: 1,234,567, a minus sign (U+2212) before a loss; signedUec puts a + before a gain

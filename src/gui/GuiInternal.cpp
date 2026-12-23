@@ -152,7 +152,34 @@ std::wstring spanText(long long low, long long high) {
     return formatNumber(low) + (high != low ? L"\u2013" + formatNumber(high) : std::wstring());
 }
 
-std::wstring blockedText(int low, int high) { return tr(L"Blocked ") + spanText(low, high) + tr(L" min"); }
+namespace {
+
+// A wait is said in the unit it has: in hours from two of them on, in days
+// from two. In minutes; wait_span in gen_game_texts.py says it the same way in
+// the game's own texts
+constexpr long long HOUR_OF_WAIT = 60, DAY_OF_WAIT = 24 * HOUR_OF_WAIT;
+constexpr long long HOURS_FROM = 2 * HOUR_OF_WAIT, DAYS_FROM = 2 * DAY_OF_WAIT;
+
+// "45 min", "2 h", "0–7 days": the least and the most of a wait, in the biggest
+// unit both come out even in
+std::wstring waitText(long long low, long long high) {
+    const auto evenIn = [&](long long unit) { return low % unit == 0 && high % unit == 0; };
+    if (high >= DAYS_FROM && evenIn(DAY_OF_WAIT)) return spanText(low / DAY_OF_WAIT, high / DAY_OF_WAIT) + tr(L" days");
+    if (high >= HOURS_FROM && evenIn(HOUR_OF_WAIT)) return spanText(low / HOUR_OF_WAIT, high / HOUR_OF_WAIT) + tr(L" h");
+    return spanText(low, high) + tr(L" min");
+}
+
+}  // namespace
+
+std::wstring blockedText(int low, int high) { return tr(L"Blocked ") + waitText(low, high); }
+
+std::wstring availableText(long long left) {
+    if (left <= 45) return tr(L"Available shortly");
+    const long long minutes = (left + 59) / 60;
+    const long long unit = minutes >= DAYS_FROM ? DAY_OF_WAIT : minutes >= HOURS_FROM ? HOUR_OF_WAIT : 1;
+    const long long said = (minutes + unit - 1) / unit * unit;
+    return tr(L"Available in ~") + waitText(said, said);
+}
 
 std::wstring aUec(long long v) {
     std::wstring s = std::to_wstring(v < 0 ? -v : v);
