@@ -28,6 +28,13 @@ bool tracing() {
     return on;
 }
 
+// The middle of values (the upper one of an even count); `v` not empty
+template <class T>
+T middleOf(std::vector<T>& v) {
+    std::nth_element(v.begin(), v.begin() + v.size() / 2, v.end());
+    return v[v.size() / 2];
+}
+
 // --------------------------------------------------------------------------
 // Colours
 // --------------------------------------------------------------------------
@@ -157,29 +164,45 @@ cv::Rect grown(const cv::Rect& r, const cv::Mat& whole, bool along) {
     return g;
 }
 
-// Teal standing out of what lies above and below it, whatever the picture's
-// light: green and blue over red half as much again as the ground a vertical
-// opening `tallest` high leaves there (a band thinner than that is taken
-// away), and 4 at least. The kiosk's bar is 21 over a ground of 9 in the dark
-// room of the 22:54 snapshots, 46 over 23 on the 17:22 ones - an absolute
-// level finds it on the one and not the other.
+// A measure of the picture standing out of what lies above and below it:
+// half as much again as the ground a vertical opening `tallest` high leaves
+// there (a band thinner than that is taken away), and 4 at least
 constexpr int TEAL_OVER_GROUND_LEAST = 4;
+cv::Mat standsOutOfGround(const cv::Mat& measure, int tallest) {
+    // the ground worked out at half the size: as good for a level, a quarter
+    // of the work
+    cv::Mat half, ground;
+    cv::resize(measure, half, cv::Size(), 0.5, 0.5, cv::INTER_AREA);
+    cv::morphologyEx(half, half, cv::MORPH_OPEN,
+                     cv::getStructuringElement(cv::MORPH_RECT, cv::Size(1, (tallest / 2) | 1)));
+    cv::resize(half, ground, measure.size(), 0, 0, cv::INTER_LINEAR);
+    cv::Mat twice, ground3;
+    measure.convertTo(twice, CV_16S, 2.0);
+    ground.convertTo(ground3, CV_16S, 3.0, 2.0);
+    return (twice >= ground3) & (measure >= TEAL_OVER_GROUND_LEAST);
+}
+
+// Teal standing out of what lies above and below it, whatever the picture's
+// light (standsOutOfGround): green and blue over red. The kiosk's bar is 21
+// over a ground of 9 in the dark room of the 22:54 snapshots, 46 over 23 on
+// the 17:22 ones - an absolute level finds it on the one and not the other.
 cv::Mat tealOverGround(const cv::Mat& bgr, int tallest) {
     std::vector<cv::Mat> ch;
     cv::split(bgr, ch);
-    cv::Mat teal, ground;
+    cv::Mat teal;
     cv::subtract(cv::min(ch[0], ch[1]), ch[2], teal);
-    // the ground worked out at half the size: as good for a level, a quarter
-    // of the work
-    cv::Mat small;
-    cv::resize(teal, small, cv::Size(), 0.5, 0.5, cv::INTER_AREA);
-    cv::morphologyEx(small, small, cv::MORPH_OPEN,
-                     cv::getStructuringElement(cv::MORPH_RECT, cv::Size(1, (tallest / 2) | 1)));
-    cv::resize(small, ground, teal.size(), 0, 0, cv::INTER_LINEAR);
-    cv::Mat twice, ground3;
-    teal.convertTo(twice, CV_16S, 2.0);
-    ground.convertTo(ground3, CV_16S, 3.0, 2.0);
-    return (twice >= ground3) & (teal >= TEAL_OVER_GROUND_LEAST);
+    return standsOutOfGround(teal, tallest);
+}
+
+// A shape's mask with its holes filled: its outline drawn filled, closed by
+// `close` pixels
+cv::Mat filledOutline(const cv::Mat& own, int close) {
+    std::vector<std::vector<cv::Point>> outline;
+    cv::findContours(own.clone(), outline, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_SIMPLE);
+    cv::Mat whole = cv::Mat::zeros(own.size(), CV_8U);
+    cv::drawContours(whole, outline, -1, cv::Scalar(255), cv::FILLED);
+    cv::morphologyEx(whole, whole, cv::MORPH_CLOSE, cv::getStructuringElement(cv::MORPH_RECT, cv::Size(close, close)));
+    return whole;
 }
 
 // The solid teal shapes of a part of the picture, lettering counted in, each
@@ -203,11 +226,7 @@ std::vector<Solid> solidShapes(const cv::Mat& bgr, const cv::Rect& area, int tea
         // its holes filled: the lettering's anti-aliased edges and a
         // rendering's light through a tooltip are neither teal nor pale
         const cv::Mat own = labels(bbox) == i;
-        std::vector<std::vector<cv::Point>> outline;
-        cv::findContours(own.clone(), outline, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_SIMPLE);
-        cv::Mat whole = cv::Mat::zeros(own.size(), CV_8U);
-        cv::drawContours(whole, outline, -1, cv::Scalar(255), cv::FILLED);
-        cv::morphologyEx(whole, whole, cv::MORPH_CLOSE, cv::getStructuringElement(cv::MORPH_RECT, cv::Size(open, open)));
+        cv::Mat whole = filledOutline(own, open);
         // the largest rectangle in it: what hangs on to the box - the pointer
         // at its corner, a tile's rendering beside it - falls away
         const cv::Rect core = grown(largestRectangle(whole), whole, along);
@@ -1014,6 +1033,13 @@ constexpr double BAR_LONG_LEAST = 0.2, BAR_HIGH_LEAST = 0.011;
 // ...and solid: its teal and its lettering at least this share of it
 constexpr double BAR_FILL = 0.85;
 
+// The share of a part that is its own colour (`mask`) or lettering: pale,
+// or lighter in every channel than `level`
+double shareWithLettering(const cv::Mat& part, const cv::Mat& mask, int level) {
+    const cv::Mat counted = mask | (leastChannel(part) > level) | paleOf(part);
+    return cv::countNonZero(counted) / static_cast<double>(part.total());
+}
+
 // A bar's share that is its teal or its lettering. The heading and its icon
 // are pale on the bar - in a dark room too dark for paleOf's level (the 17:22
 // kiosk made 0.3 times as light at three quarters of the size: 0.84), but in
@@ -1028,10 +1054,7 @@ double barShare(const cv::Mat& part, const cv::Mat& teal) {
         }
     }
     if (greens.empty() || part.empty()) return 0;
-    std::nth_element(greens.begin(), greens.begin() + greens.size() / 2, greens.end());
-    const int green = greens[greens.size() / 2];
-    const cv::Mat counted = teal | (leastChannel(part) > green) | paleOf(part);
-    return cv::countNonZero(counted) / static_cast<double>(part.total());
+    return shareWithLettering(part, teal, middleOf(greens));
 }
 
 // The kiosk's light. Its bar's teal - the green right of its heading - is 49
@@ -1077,8 +1100,7 @@ double groundGreen(const cv::Mat& bgr, const cv::Rect& r) {
         }
     }
     if (greens.empty()) return 0;
-    std::nth_element(greens.begin(), greens.begin() + greens.size() / 2, greens.end());
-    return greens[greens.size() / 2];
+    return middleOf(greens);
 }
 double groundGreen(const cv::Mat& part) { return groundGreen(part, cv::Rect(0, 0, part.cols, part.rows)); }
 
@@ -1355,23 +1377,14 @@ constexpr double LEAST_OWN_COLOUR = 3.0;
 constexpr int LIFT_FROM = 40, LIFT_FULL = 110, LIFT_WHITE = 230;
 
 // How colourful a pixel is - its largest channel over its least - standing
-// out of what lies above and below as a bar does: half as much again as the
-// ground a vertical opening `tallest` high leaves there, 4 at least. The
+// out of what lies above and below as a bar does (standsOutOfGround). The
 // bars: 49 over 24 at the station, 9 over 3 on the Ironclad, 32 over 15 on
 // the Carrack.
 cv::Mat colourOverGround(const cv::Mat& bgr, int tallest) {
     std::vector<cv::Mat> ch;
     cv::split(bgr, ch);
     const cv::Mat colour = cv::max(cv::max(ch[0], ch[1]), ch[2]) - cv::min(cv::min(ch[0], ch[1]), ch[2]);
-    cv::Mat quarter, ground;
-    cv::resize(colour, quarter, cv::Size(), 0.5, 0.5, cv::INTER_AREA);
-    cv::morphologyEx(quarter, quarter, cv::MORPH_OPEN,
-                     cv::getStructuringElement(cv::MORPH_RECT, cv::Size(1, (tallest / 2) | 1)));
-    cv::resize(quarter, ground, colour.size(), 0, 0, cv::INTER_LINEAR);
-    cv::Mat twice, ground3;
-    colour.convertTo(twice, CV_16S, 2.0);
-    ground.convertTo(ground3, CV_16S, 3.0, 2.0);
-    return (twice >= ground3) & (colour >= TEAL_OVER_GROUND_LEAST);
+    return standsOutOfGround(colour, tallest);
 }
 
 // A part turned by `degrees` (counter-clockwise on the screen) round its
@@ -1400,9 +1413,7 @@ double colourShare(const cv::Mat& part, const cv::Mat& colour) {
         }
     }
     if (brightest.empty() || part.empty()) return 0;
-    std::nth_element(brightest.begin(), brightest.begin() + brightest.size() / 2, brightest.end());
-    const cv::Mat counted = colour | (leastChannel(part) > brightest[brightest.size() / 2]) | paleOf(part);
-    return cv::countNonZero(counted) / static_cast<double>(part.total());
+    return shareWithLettering(part, colour, middleOf(brightest));
 }
 
 struct TiltedSolid {
@@ -1425,11 +1436,7 @@ std::vector<TiltedSolid> tiltedSolids(const cv::Mat& bgr, const cv::Mat& colour,
                             stats.at<int>(i, cv::CC_STAT_WIDTH), stats.at<int>(i, cv::CC_STAT_HEIGHT));
         if (bbox.width < leastAcross || bbox.height < minHigh || bbox.height > bbox.width) continue;
         const cv::Mat own = labels(bbox) == i;
-        std::vector<std::vector<cv::Point>> outline;
-        cv::findContours(own.clone(), outline, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_SIMPLE);
-        cv::Mat whole = cv::Mat::zeros(own.size(), CV_8U);
-        cv::drawContours(whole, outline, -1, cv::Scalar(255), cv::FILLED);
-        cv::morphologyEx(whole, whole, cv::MORPH_CLOSE, cv::getStructuringElement(cv::MORPH_RECT, cv::Size(3, 3)));
+        cv::Mat whole = filledOutline(own, 3);
         const cv::Moments m = cv::moments(whole, true);
         if (m.m00 <= 0) continue;
         const double moments = 0.5 * std::atan2(2.0 * m.mu11, m.mu20 - m.mu02) * 180.0 / CV_PI;
@@ -1534,8 +1541,7 @@ cv::Vec3d middleColour(const cv::Mat& bgr, const cv::Rect& r) {
     cv::Vec3d out(-1, -1, -1);
     for (int k = 0; k < 3; k++) {
         if (ch[k].empty()) return cv::Vec3d(-1, -1, -1);
-        std::nth_element(ch[k].begin(), ch[k].begin() + ch[k].size() / 2, ch[k].end());
-        out[k] = ch[k][ch[k].size() / 2];
+        out[k] = middleOf(ch[k]);
     }
     return out;
 }
@@ -1852,8 +1858,7 @@ double middleGreen(const cv::Mat& bgr, const cv::Rect& r) {
         const cv::Vec3b* row = bgr.ptr<cv::Vec3b>(y);
         for (int x = r.x; x < r.x + r.width; x++) greens.push_back(row[x][1]);
     }
-    std::nth_element(greens.begin(), greens.begin() + greens.size() / 2, greens.end());
-    return greens[greens.size() / 2];
+    return middleOf(greens);
 }
 
 // The light line down each side of a box: the greenest column near its edge,
