@@ -11,8 +11,9 @@
 // placeholder prints 0 % and 0.00 at a mass of its volume x the game's kilograms a SCU, which the tally learns from
 // the panel's own placeholders: a rock that reads 0 % and 0.00 at another mass is given. '0.00 SCU' is no volume.
 // It RESTARTS where two rows contradict their leaders in one look, where one row does so twice running with the same
-// value, and after FIVE_TALLY_NO_READ_LOOKS looks without a read. Looks come in the order they are taken: no clock,
-// no picture and no reader in here. What a row's pixels say of a read comes with the read (FiveLineRead::byPixels).
+// value, after FIVE_TALLY_NO_READ_LOOKS looks without a read, and - not in the spec - where it would give a rock a zero
+// of the panel before it (openingZero). Looks come in the order they are taken: no clock, no picture and no reader in
+// here. What a row's pixels say of a read comes with the read (FiveLineRead::byPixels).
 
 #include <cstddef>
 #include <string>
@@ -117,6 +118,7 @@ private:
         int value = 0;
         int reads = 0;
         int looks = 0;
+        bool besideMass = false;   // a look read it once the stretch had a mass
     };
     // a modifier line reads carried in front of a value of the resistance or the instability
     struct Modifier {
@@ -133,6 +135,13 @@ private:
     void count(const Look& now);
     // a row's leading value where it is settled; false where it is not
     bool settled(int row, int& value) const;
+    // Whether the rock given stands on a zero of the panel before it. The game shows its panel empty until a rock's
+    // figures come, 0.00, 0 % and 0.00, and that 0.00 is no mass: a settled 0 % or 0.00 no look read once the stretch
+    // had a mass is the empty panel's where this look reads the row otherwise, sure or not. The Golem's 2536 kg, 45 %,
+    // 133.30 of 1 December 2026, its labels set anew as StarStrings', was given 0 % on four looks: the 45 % stood under
+    // the bar on the first two. No look of the gate's 8,871 is such a one; two real rocks of 0 % there had their zero
+    // read before their mass too, and the look reads it again.
+    bool openingZero(const FiveReads& look) const;
     // the modifier most line reads of a row's value carried (0: none of them carried one)
     int modifierOf(int row, int value) const;
     // the rock where its three figures are settled, are not the placeholder and the look reads one of them

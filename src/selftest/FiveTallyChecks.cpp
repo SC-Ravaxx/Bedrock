@@ -235,6 +235,30 @@ void checkFiveTally(bool& allPassed) {
                            "5.0 tally: four looks in a row without a read let the rock go, three do not (got " +
                                shown(kept, a) + " after three, " + shown(gone, b) + " after four)");
     }();
+    [&] {
+        // the Golem of 1 December 2026 with StarStrings' labels, three of its looks as read: the zeros the game shows
+        // first, then 2536 kg and 133.30 with the 45 % under the bar, then all three
+        const auto rockLook = [](const char* res, float certainty) {
+            FiveReads look = fiveLook("2536", res, "+35% 133.30", true);
+            look.rows[FiveReads::INST].line = {"+35% 133.30", SURE};
+            look.rows[FiveReads::RES].label.certainty = look.rows[FiveReads::RES].twice.certainty = certainty;
+            return look;
+        };
+        FiveReads zeros = fiveLook("0.00", "0%", "0.00", true);
+        zeros.rows[FiveReads::INST].twice = {};
+        FiveTally tally, zeroRock;
+        RockStats a, b, c;
+        tally.add(zeros, a);
+        const bool early = tally.add(rockLook("+25% 45%", 0.88f), a);
+        const bool own = tally.add(rockLook("+25% 45%", SURE), b);
+        zeroRock.add(zeros, c);
+        const bool zero = zeroRock.add(rockLook("0%", 0.88f), c);
+        allPassed &= check(!early && own && b.mass == 2536 && b.resistance == 45 && about(b.instability, 133.30) && zero &&
+                               c.mass == 2536 && c.resistance == 0,
+                           "5.0 tally: the 0 % the game shows before a rock's figures is not given as the rock's where "
+                           "its look reads 45 % there, sure or not; where it reads 0 % it is (got " + shown(early, a) +
+                               ", then " + shown(own, b) + "; " + shown(zero, c) + ")");
+    }();
     // The log line is written from the reads the tally takes
     [&] {
         SCMiner::FiveLook look;

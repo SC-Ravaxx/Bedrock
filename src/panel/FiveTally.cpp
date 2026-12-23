@@ -109,6 +109,15 @@ bool emptyPanelVolume(int row, int value) {
     return row == FiveReads::VOLUME && value == 0;
 }
 
+// whether a line read of the row shows another figure than `value`, however sure
+bool readsOtherwise(const FiveRowReads& reads, int row, int value) {
+    for (const FiveLineRead* read : {&reads.line, &reads.label, &reads.twice, &reads.third}) {
+        const Figure f = figureOf(row, read->text, false);
+        if (f.fits && f.value != value) return true;
+    }
+    return false;
+}
+
 // the figures of the game's placeholder while it scans: 0 % and 0.00
 bool placeholderShape(const int figure[3]) {
     return figure[FiveReads::RES] == 0 && figure[FiveReads::INST] == 0;
@@ -200,6 +209,7 @@ void FiveTally::count(const Look& now) {
                                    [&](const Count& c) { return c.value == values[i]; });
             if (at == counts_[k].end()) at = counts_[k].insert(at, Count{values[i], 0, 0});
             at->reads++;
+            at->besideMass = at->besideMass || leadingMass() > 0;   // (the mass's row is counted first)
             // (a look counts once for a value: at its first read of it)
             if (std::find(values.begin(), values.begin() + (std::ptrdiff_t)i, values[i]) ==
                 values.begin() + (std::ptrdiff_t)i)
@@ -229,6 +239,14 @@ bool FiveTally::settled(int row, int& value) const {
     if (c.looks < FIVE_TALLY_LOOKS || c.reads < FIVE_TALLY_READS || runnerUp * FIVE_TALLY_LEAD > c.reads) return false;
     value = c.value;
     return true;
+}
+
+bool FiveTally::openingZero(const FiveReads& look) const {
+    const auto opening = [&](int row) {
+        const Count& lead = counts_[row][leaderOf(counts_[row])];
+        return lead.value == 0 && !lead.besideMass && readsOtherwise(look.rows[row], row, 0);
+    };
+    return opening(FiveReads::RES) || opening(FiveReads::INST);
 }
 
 int FiveTally::modifierOf(int row, int value) const {
@@ -308,7 +326,16 @@ bool FiveTally::add(const FiveReads& look, RockStats& rock) {
                std::none_of(std::begin(pending_), std::end(pending_), [](const Pending& p) { return p.set; });
     count(now);
     learnPlaceholder();
-    return given(now, rock);
+    RockStats settledRock;
+    if (!given(now, settledRock)) return false;
+    if (openingZero(look)) {
+        restart();
+        counted_ = true;
+        count(now);
+        if (!given(now, settledRock)) return false;
+    }
+    rock = settledRock;
+    return true;
 }
 
 FiveTally::State FiveTally::state() const {
