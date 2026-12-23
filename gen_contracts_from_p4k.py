@@ -41,8 +41,10 @@ file - for gen_game_texts.py, which marks the game's own texts:
 and one for gen_crafting.py, which turns it into the planner's ranks:
     REPUTATION_JSON    the reputation ladders, the outfits, and per contract -
                        by the names Game.log knows it by - its title, the
-                       rank it asks for, what completing it awards, and for
-                       a gathering order what it wants brought (see the end)
+                       rank it asks for, what completing it awards, for a
+                       gathering order what it wants brought (see the end),
+                       and the Missions window's facts, among them for how
+                       long it is blocked afterwards (see terms_of)
 """
 import io, json, os, re, sys, collections, functools
 
@@ -348,6 +350,15 @@ print(f"{len(mission_types)} mission types ({sum(1 for w in mission_types.values
       f"{len(template_display)} templates that say how they are shown")
 
 
+def override_layer(text, tag):
+    """(attributes, body) of what a handler (`tag` contractParams) or a
+    contract (paramOverrides) overrides, ("", "") when it has no such element.
+    The first is its own: every contract has one <paramOverrides>, and a
+    sub-contract none."""
+    m = re.search(r"<%s\b([^>]*)>(.*?)</%s>" % (tag, tag), text, re.S)
+    return m.groups() if m else ("", "")
+
+
 def kind_layer(attributes, body):
     """What one layer says: (type GUID, "" when it leaves the type alone;
     True or False, None when it leaves legality alone)"""
@@ -358,10 +369,9 @@ def kind_layer(attributes, body):
 
 
 def handler_kind(part):
-    """The handler's layer, out of its <contractParams> - only handlers have
-    one, so the first in the handler's text is its own"""
-    params = re.search(r"<contractParams\b([^>]*)>(.*?)</contractParams>", part, re.S)
-    return kind_layer(params.group(1), params.group(2)) if params else ("", None)
+    """The handler's layer - only handlers have a <contractParams>, so the
+    first in the handler's text is its own"""
+    return kind_layer(*override_layer(part, "contractParams"))
 
 
 def contract_kinds(block, head, handler):
@@ -372,9 +382,7 @@ def contract_kinds(block, head, handler):
     tm = re.search(r'template="([0-9a-f-]{36})"', head)
     kind_type, illegal = template_display.get(tm.group(1) if tm else "", ("", None))
     source = "template" if illegal is not None else "nothing"
-    # every contract has one <paramOverrides>, and a sub-contract none
-    own = re.search(r"<paramOverrides\b([^>]*)>(.*?)</paramOverrides>", block, re.S)
-    own = kind_layer(own.group(1), own.group(2)) if own else ("", None)
+    own = kind_layer(*override_layer(block, "paramOverrides"))
     for layer_type, layer_illegal, layer_name in (handler + ("handler",), own + ("contract",)):
         if layer_type:
             kind_type = layer_type
@@ -1078,6 +1086,39 @@ def offered_on(block, head):
     return {"Career": "board", "Notice": "notice"}.get(m.group(2), "")
 
 
+# ---- what blocks a contract, and for how long -------------------------------
+# Three layers again, each one over the one above it, by the parameter's name:
+#
+#   the handler       <defaultAvailability onceOnly="0" hasPersonalCooldown="1"
+#                       personalCooldownTime="15" abandonedCooldownTime="15" ...>
+#                     <contractParams> <intParamOverrides>
+#                       <ContractIntParam param="PersonalCooldownTime" value="30" />
+#   the contract      <paramOverrides> and the same
+#
+# The example is Ling Family's hauls in the mobiGlas: 30 minutes, not 15. By
+# the first line alone, as read here before, 60 of 5.0's 2,557 contracts were
+# blocked for a wrong time after completing them, and 51 that can be done only
+# once did not say so. (A sub-contract can name terms too; the 11 contracts
+# with such say the same themselves.)
+#
+# canReacceptAfterAbandoning="0" does not mean "gone for good": all 141
+# templates that carry it also carry an abandon cooldown of 1 or 15 minutes. It
+# means "not right away", which the cooldown beside it already says - so
+# nothing is made of the flag, and only the cooldown is carried.
+def terms_of(block, head):
+    """(minutes blocked after completing it, minutes blocked after abandoning
+    it, whether it can only ever be done once) of a contract under a handler
+    (`head`, handler_head)"""
+    avail = re.search(r"<defaultAvailability[^>]*>", head)
+    terms = {name[0].upper() + name[1:]: int(value)
+             for name, value in re.findall(r'(\w+)="(-?\d+)"', avail.group(0) if avail else "")}
+    for _attributes, body in (override_layer(head, "contractParams"), override_layer(block, "paramOverrides")):
+        terms.update((name, int(value)) for name, value in
+                     re.findall(r'<Contract(?:Bool|Int)Param param="(\w+)" value="(-?\d+)"', body))
+    cool_done = terms.get("PersonalCooldownTime", 0) if terms.get("HasPersonalCooldown") else 0
+    return cool_done, terms.get("AbandonedCooldownTime", 0), terms.get("OnceOnly") == 1
+
+
 DANGER = re.compile(r'<MissionProperty[^>]*extendedTextToken="Danger"[^>]*>(.*?)</MissionProperty>', re.S)
 
 
@@ -1191,28 +1232,6 @@ for path in walk(os.path.join("contracts", "contractgenerator")):
         # ...and its layer of the contracts' tab and legality
         handler_layer = handler_kind(part)
 
-        # <defaultAvailability ... abandonedCooldownTime="45" ...> - how long
-        # the contract is blocked, and whether it can be taken again at all
-        avail = re.search(r"<defaultAvailability[^>]*>", part)
-        cool_done = cool_abandon = 0
-        once_only = False
-        if avail:
-            a = avail.group(0)
-
-            def num(name):
-                m = re.search(name + r'="(\d+)"', a)
-                return int(m.group(1)) if m else 0
-
-            cool_done = num("personalCooldownTime")
-            cool_abandon = num("abandonedCooldownTime")
-            once_only = 'onceOnly="1"' in a
-            # canReacceptAfterAbandoning="0" does not mean "gone for good": all
-            # 141 templates that carry it also carry an abandon cooldown of 1 or 15
-            # minutes. It means "not right away", which the cooldown beside it
-            # already says - so nothing is made of the flag, and only the cooldown
-            # is carried.
-            if 'hasPersonalCooldown="0"' in a:
-                cool_done = 0
         # A handler holds <CareerContract> entries, <Contract> entries, or
         # both, so the split is at either. Splitting at CareerContract alone
         # glues every plain Contract onto the one before it, and the merged
@@ -1280,6 +1299,9 @@ for path in walk(os.path.join("contracts", "contractgenerator")):
             # only maxGroupSize in a contract is an NPC spawn's group size.)
             facts = contract_facts(block)
             axes, difficulty, score, risk_words = facts["axes"], facts["difficulty"], facts["score"], facts["risk"]
+
+            # What blocks it for this player once done, or given up
+            cool_done, cool_abandon, once_only = terms_of(block, h_head)
 
             # <ContractGenerationParams_Legacy maxInstancesPerPlayer="1"
             #  respawnTime="5" respawnTimeVariation="2" /> - how long after a
@@ -1567,16 +1589,7 @@ def mission_facts(block, head, part, handler, debug, org):
     if gp:
         respawn = int((re.search(r'respawnTime="(\d+)"', gp.group(0)) or [None, 0])[1])
         respawn_var = int((re.search(r'respawnTimeVariation="(\d+)"', gp.group(0)) or [None, 0])[1])
-    cool_done = cool_abandon = 0
-    once_only = False
-    avail = re.search(r"<defaultAvailability[^>]*>", part)
-    if avail:
-        a = avail.group(0)
-        cool_done = int((re.search(r'personalCooldownTime="(\d+)"', a) or [None, 0])[1])
-        cool_abandon = int((re.search(r'abandonedCooldownTime="(\d+)"', a) or [None, 0])[1])
-        once_only = 'onceOnly="1"' in a
-        if 'hasPersonalCooldown="0"' in a:
-            cool_done = 0
+    cool_done, cool_abandon, once_only = terms_of(block, handler_head(part))
     return {"systems": named, "region": region_of(debug), "type": mission_types.get(kinds[0][0], ""),
             "illegal": bool(kinds[0][1]), "description": clean_title(desc_key, org) if desc_key else "",
             "axes": facts["axes"], "score": facts["score"], "risk": facts["risk"], "ships": facts["ships"],

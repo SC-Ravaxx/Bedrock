@@ -1006,6 +1006,30 @@ void checkMissionBook(bool& allPassed) {
                                    "#[CLAIMNUMBER]: [ship] Salvage Rights, 15 contracts in Stanton, Pyro and Nyx, the Hard "
                                    "ones with a briefing of their own");
     }
+    // What blocks a contract once it is done, each over the one before: its
+    // handler's defaultAvailability (15 minutes for Ling's relocation at the
+    // guild's board), the handler's contractParams (30 for the same in the
+    // mobiGlas), the contract's own paramOverrides. Read off the first alone,
+    // the relocation had 15 in both, the intel no block, the evaluation could
+    // be done again
+    {
+        const auto factsOf = [](const std::string& key) {
+            for (int i = 0; i < SCMiner::REP_CONTRACT_COUNT; i++) {
+                if (key == REP_CONTRACTS[i].key) return MISSION_FACTS[i];
+            }
+            return SCMiner::MissionFacts{};
+        };
+        const int mobiGlas = factsOf("LingFamilyHauling_Delivery/"
+                                     "ITG_S_LingFamilyHauling_Delivery_Nyx_RelocatePersonalEffects_Small").cooldown;
+        const int board = factsOf("LingFamilyHauling_CareerBoard/"
+                                  "CB_ITG_L_LingFamilyHauling_Delivery_Nyx_RelocatePersonalEffects_Small").cooldown;
+        allPassed &= check(mobiGlas == 30 && board == 15, "Ling Cargo Relocation is blocked for 30 min once done in the "
+                                                          "mobiGlas, for 15 at the guild's board");
+        allPassed &= check(factsOf("InterSec_RecoverData/IDS_RecoverEncryptedData").cooldown == 60,
+                           "Retrieve Additional Smuggler Intel is blocked for 60 min once done");
+        allPassed &= check(factsOf("EckhartSecurity_KillNPC/EckhartSecurity_Mercenary_Intro").onceOnly,
+                           "Eckhart's Security Contractor Evaluation can be done only once");
+    }
 }
 
 void checkQualitySlider(bool& allPassed) {
