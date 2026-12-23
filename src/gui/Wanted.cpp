@@ -214,12 +214,14 @@ std::wstring MinerGUI::orderWords() const {
 
 std::wstring MinerGUI::contractMoment(const CraftSource& src) const {
     bool running = false;
-    long long finished = 0;
+    long long blockedUntil = 0;
     for (const ContractNow& c : contractsNow_) {
         if (!c.contract || std::strcmp(c.contract->title, src.title) != 0) continue;
         if (src.repFaction >= 0 && c.contract->faction >= 0 && c.contract->faction != src.repFaction) continue;
         if (c.running) running = true;
-        else finished = (std::max)(finished, c.finishedAt);
+        else if (const long long wait = 60LL * MISSION_FACTS[c.contract - REP_CONTRACTS].cooldown) {
+            blockedUntil = (std::max)(blockedUntil, c.finishedAt + wait);
+        }
     }
     if (running) return tr(L"Accepted");
     // Back once the outfit's own block on a contract just finished has run
@@ -229,9 +231,8 @@ std::wstring MinerGUI::contractMoment(const CraftSource& src) const {
     // again within three minutes; of those blocked for 45 minutes, none
     // before 93. The block is on the very contract finished: the same
     // mission at another place may be on the board all the while.
-    const long long wait = (long long)src.cooldown * 60;
-    if (finished <= 0 || wait <= 0) return L"";
-    const long long left = finished + wait - (long long)std::time(nullptr);
+    if (!blockedUntil) return L"";
+    const long long left = blockedUntil - (long long)std::time(nullptr);
     if (left > 45) return tr(L"Available in ~") + std::to_wstring((left + 59) / 60) + tr(L" min");
     if (left > -60) return tr(L"Available shortly");
     return L"";

@@ -369,6 +369,7 @@ for b in sorted(blueprints, key=lambda x: (x["_type"], x["output_name"])):
             "reputation": rep,
             "poolItems": [x for x in (row.get("poolItems") or []) if x],
             "cooldown": int(row.get("cooldown") or 0),
+            "cooldownMax": int(row.get("cooldownMax") or 0),
             "onceOnly": bool(row.get("onceOnly")),
             "respawn": int(row.get("respawn") or 0),
             "respawnVar": int(row.get("respawnVar") or 0),
@@ -543,8 +544,9 @@ with io.open(out, "w", encoding="utf-8", newline="\n") as f:
     w("    const char* briefing;  // what the contract asks for, as the game states it\n")
     w("    uint16_t minutes;      // time limit, 0 when it has none\n")
     w("    uint8_t difficulty;    // hardest of the four difficulty axes, 1..7, 0 unknown\n")
-    w("    uint16_t cooldown;     // minutes blocked after completing it\n")
-    w("    bool onceOnly;         // can only ever be done once\n")
+    # (the row stands for every contract of one title and outfit that pays the blueprint)
+    w("    uint16_t cooldown, cooldownMax;   // minutes blocked after completing it: the least and the most of its contracts\n")
+    w("    bool onceOnly;         // can only ever be done once, every one of its contracts\n")
     w("    uint8_t chance;        // the contract's own roll in %, 100 = always\n")
     w("    uint8_t poolSize;      // blueprints sharing this reward pool\n")
     w("    uint8_t skill, load, risk, know;   // the four difficulty axes, 1..7\n")
@@ -734,12 +736,12 @@ with io.open(out, "w", encoding="utf-8", newline="\n") as f:
 
     w("inline const CraftSource CRAFT_SOURCES[] = {\n")
     for src in sources:
-        w('    {"%s", "%s", "%s", "%s", "%s", "%s", %d, %d, %d, %s, %d, %d, '
+        w('    {"%s", "%s", "%s", "%s", "%s", "%s", %d, %d, %d, %d, %s, %d, %d, '
           '%d, %d, %d, %d, %s, "%s", %d, "%s", %d, %d, %d, %d, %d, %s, %d, %d, %d, %d, %d, %d, %d},\n'
           % (esc(src["title"]), esc(src["faction"]), esc(src["system"]),
              esc(src["standing"] or ""), esc(src["type"]), esc(src.get("description") or ""),
              min(65535, src.get("minutes") or 0), min(7, src.get("difficulty") or 0),
-             min(65535, max(0, src.get("cooldown") or 0)),
+             min(65535, src.get("cooldown") or 0), min(65535, src.get("cooldownMax") or 0),
              "true" if src.get("onceOnly") else "false",
              min(100, src.get("chance") or 100), min(255, src.get("poolSize") or 0),
              min(7, (src.get("axes") or {}).get("mechanicalSkill", 0)),

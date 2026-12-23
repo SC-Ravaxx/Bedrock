@@ -79,7 +79,7 @@ void MinerGUI::paintContractCard(Gdiplus::Graphics& g, int cw, int ch, const Cra
     int lines = 2;   // payout and blueprint chance are on every card
     if (src.reputation[0]) lines++;
     if (src.ships) lines++;
-    if (src.cooldown) lines++;
+    if (src.cooldownMax) lines++;
     if (src.respawn) lines++;
     if (src.onceOnly) lines++;
     wanted += lines * scaleF(21) + scaleF(6);
@@ -206,7 +206,7 @@ void MinerGUI::paintContractCard(Gdiplus::Graphics& g, int cw, int ch, const Cra
     } else {
         row(tr(L"BLUEPRINT CHANCE"), tr(L"Always, while not owned"));
     }
-    if (src.cooldown) row(tr(L"AFTER COMPLETION"), tr(L"Blocked ") + std::to_wstring(src.cooldown) + tr(L" min"));
+    if (src.cooldownMax) row(tr(L"AFTER COMPLETION"), blockedText(src.cooldown, src.cooldownMax));
     // The wait a player actually sees after a run: the contract comes off
     // the board and is generated again this many minutes after it ends,
     // give or take the variation. The personal block above is "0" on most

@@ -1055,6 +1055,25 @@ void checkMissionBook(bool& allPassed) {
         allPassed &= check(again && evaluation && B::termsOf(*evaluation).onceOnly,
                            "a mission is once only where all of its contracts are: Eckhart's evaluation, not Adagio's "
                            "Claim #, CFP's Call for Help or Hockrow's Project Hyperion");
+        // A row of a recipe stands for those of them that pay the blueprint:
+        // it blocks as they do, within what the mission's card says
+        int ambush = 0, helpAgain = 0, astray = 0;
+        for (int i = 0; i < SCMiner::CRAFT_SOURCE_COUNT; i++) {
+            const SCMiner::CraftSource& s = SCMiner::CRAFT_SOURCES[i];
+            const std::string title = s.title;
+            if (title == "Dangerous Ambush" && s.cooldown == 15 && s.cooldownMax == 60) ambush++;
+            if (title == "Call for Help: [LOCATION]" && !s.onceOnly) helpAgain++;
+            const auto* m = mission(s.faction, title);
+            const B::Terms terms = m ? B::termsOf(*m) : B::Terms{};
+            if (!m || s.cooldown < terms.cooldown.low || s.cooldownMax > terms.cooldown.high ||
+                s.cooldown > s.cooldownMax || (terms.onceOnly && !s.onceOnly)) {
+                astray++;
+            }
+        }
+        allPassed &= check(ambush > 0 && helpAgain > 0 && astray == 0,
+                           "a recipe's contracts block as their mission's card says: Eckhart's Dangerous Ambush 15-60 min, "
+                           "Call for Help not once only where a contract of it comes again (" +
+                               std::to_string(astray) + " rows astray)");
     }
 }
 

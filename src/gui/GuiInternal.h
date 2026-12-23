@@ -154,6 +154,10 @@ std::wstring groupNameW(const std::string& name);
 
 // 1,234,567: the digits grouped by three, then the sign ("-126,000")
 std::wstring formatNumber(long long value);
+// "300", or "100–300" where the least and the most differ
+std::wstring spanText(long long low, long long high);
+// How long a contract is blocked: "Blocked 30 min", "Blocked 15–30 min"
+std::wstring blockedText(int low, int high);
 // A file name offered to save under: `stem`, today's date and `ending` ("Bedrock data 2026-12-19.bedrock")
 std::wstring datedFileName(const std::wstring& stem, const std::wstring& ending);
 // The Wallet's aUEC: 1,234,567, a minus sign (U+2212) before a loss; signedUec puts a + before a gain

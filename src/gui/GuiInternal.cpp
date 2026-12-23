@@ -148,6 +148,12 @@ std::wstring formatNumber(long long value) {
     return negative ? L"-" + digits : digits;
 }
 
+std::wstring spanText(long long low, long long high) {
+    return formatNumber(low) + (high != low ? L"\u2013" + formatNumber(high) : std::wstring());
+}
+
+std::wstring blockedText(int low, int high) { return tr(L"Blocked ") + spanText(low, high) + tr(L" min"); }
+
 std::wstring aUec(long long v) {
     std::wstring s = std::to_wstring(v < 0 ? -v : v);
     for (int i = (int)s.size() - 3; i > 0; i -= 3) s.insert((size_t)i, L",");

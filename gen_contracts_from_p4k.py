@@ -1448,6 +1448,7 @@ for path in walk(os.path.join("contracts", "contractgenerator")):
                         "contract": contract_id,
                         "pool": pool,
                         "cooldown": cool_done,
+                        "cooldownMax": cool_done,          # another where the row's contracts differ
                         "onceOnly": once_only,
                         "respawn": respawn,
                         "respawnVar": respawn_var,
@@ -1489,6 +1490,11 @@ for tag, rows in per_tag.items():
                     cur["regions"].append(part)
             if r.get("contract") and r["contract"] not in cur["contracts"]:
                 cur["contracts"].append(r["contract"])
+            # What blocks the player can differ: the least and the most of the
+            # minutes, once only where every one of them is
+            cur["cooldown"] = min(cur["cooldown"], r["cooldown"])
+            cur["cooldownMax"] = max(cur["cooldownMax"], r["cooldown"])
+            cur["onceOnly"] = cur["onceOnly"] and r["onceOnly"]
             cur["repVariants"].append({"standing": r["standing"]["name"], "awards": r.get("repAwards") or {}})
             cur["kinds"].extend(r["kinds"])
         else:

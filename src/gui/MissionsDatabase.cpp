@@ -21,18 +21,8 @@ std::wstring groupedNumber(long long v) {
     return (v < 0 ? L"-" : L"") + digits;
 }
 
-// "300", or "100–300" where a mission's contracts differ
-std::wstring spanText(long long low, long long high) {
-    return groupedNumber(low) + (high != low ? L"\u2013" + groupedNumber(high) : std::wstring());
-}
-
-// "+300", "+100–300"
+// "+300", or "+100–300" where a mission's contracts differ
 std::wstring gainText(long long low, long long high) { return L"+" + spanText(low, high); }
-
-// "Blocked 30 min", "Blocked 15–30 min"
-std::wstring blockedText(const MissionBook::Span& minutes) {
-    return tr(L"Blocked ") + spanText(minutes.low, minutes.high) + tr(L" min");
-}
 
 // A ladder by the game's name for it - or, where the game has no words for
 // it ("ShipCombat_HeadHunters"), by its own name in words: Ship Combat
@@ -519,13 +509,13 @@ void MinerGUI::paintMissionsDb(Gdiplus::Graphics& g, int cw, int ch) {
         }
         // what blocks the player afterwards: for all of the mission's contracts
         const MissionBook::Terms terms = MissionBook::termsOf(e);
-        if (terms.cooldown.high) row(tr(L"AFTER COMPLETION"), blockedText(terms.cooldown), &textBrush);
+        if (terms.cooldown.high) row(tr(L"AFTER COMPLETION"), blockedText(terms.cooldown.low, terms.cooldown.high), &textBrush);
         if (f.respawn) {
             std::wstring back = std::to_wstring(f.respawn) + tr(L" min after it ends");
             if (f.respawnVar) back += L"  (\u00B1" + std::to_wstring(f.respawnVar) + L")";
             row(tr(L"OFFERED AGAIN"), back, &textBrush);
         }
-        if (terms.abandon.high) row(tr(L"AFTER ABANDONING"), blockedText(terms.abandon), &textBrush);
+        if (terms.abandon.high) row(tr(L"AFTER ABANDONING"), blockedText(terms.abandon.low, terms.abandon.high), &textBrush);
         if (terms.onceOnly) row(tr(L"REPEATABLE"), tr(L"No - Once only"), &redBrush);
         // The career it is a rung of: the contracts its handler offers, by
         // rank - what came before it and what it leads to
