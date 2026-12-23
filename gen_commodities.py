@@ -12,48 +12,38 @@ as a GUID -
         shopName[SCShop_Admin_lt_base_g] ... amount[4431420.000000]
         resourceGUID[98aa6a70-80e7-41d7-9128-9692053d57a2] ... quantity[296]
 
-- and the game's files say what that is, twice over:
+- the one of a ResourceType record, whose displayName is the name the terminal
+shows. A terminal deals in cargo boxes: a type no box is made for (Electricity,
+CarbonDioxide) is left out, and so is one with no name yet.
 
-  * records/entities/commodities/<kind>/<name>.xml is the commodity as a
-    thing in a box. Its ResourceContainer names the resource it is made of
-    (defaultComposition/ResourceContainerDefaultCompositionEntry@entry), its
-    SCItemPurchasableParams the name a terminal shows (@displayName, a key of
-    global.ini).
-  * what is mined has no such record for every ore - Iron, Tin and the ores
-    of 4.8 are sold without one - and comes from resource_guids.json, the 37
-    GUIDs the crafting tables are built with.
-
-Where both name a GUID the crafting tables' spelling wins, so a trade reads
-as the recipes do. Two records can share a resource (three kinds of SLAM,
-MedPens and their counterfeit); such a GUID takes every name it has, the
-shortest first.
+resource_guids.json, the 37 GUIDs the crafting tables are built with, adds the
+gems and plants whose GUID is no ResourceType's; where both have one, the
+crafting tables' spelling wins, so a trade reads as the recipes do.
 """
-import glob, io, json, os, re, sys
+import io, json, os, sys
+
+from dcb_records import Dcb
 
 extract, ini_path, guid_file, out = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
-records = os.path.join(extract, "Data", "libs", "foundry", "records")
 
 ini = {}
 for raw in io.open(ini_path, encoding="utf-8-sig", errors="replace"):
     if "=" in raw:
         key, value = raw.split("=", 1)
-        ini[key.strip().lower()] = value.strip()
+        ini[key.strip().lower().split(",")[0]] = value.strip()   # ("<key>,P=": a text with a parameter)
 
-names = {}
-for path in sorted(glob.glob(os.path.join(records, "entities", "commodities", "**", "*.xml"), recursive=True)):
-    s = io.open(path, encoding="utf-8", errors="replace").read()
-    shown = re.search(r'<SCItemPurchasableParams displayName="@([^"]+)"', s)
-    name = ini.get(shown.group(1).lower(), "") if shown else ""
-    if not name or name.startswith("@") or name.startswith("<="):
+table, unnamed = {}, []
+for record, guid, fields in Dcb(os.path.join(extract, "Data", "Game2.dcb")).records("ResourceType"):
+    if not any(fields["defaultCargoContainers"].values()):
         continue
-    for guid in re.findall(r'<ResourceContainerDefaultCompositionEntry entry="([0-9a-f-]{36})"', s):
-        if name not in names.setdefault(guid, []):
-            names[guid].append(name)
-
-table = {guid: " / ".join(sorted(found, key=lambda n: (len(n), n))) for guid, found in names.items()}
-mined = json.load(io.open(guid_file, encoding="utf-8"))
-for guid, name in mined.items():
+    name = ini.get(fields["displayName"].lstrip("@").lower(), "")
+    if not name or name.startswith("<="):
+        unnamed.append(record)
+        continue
     table[guid] = name
+boxed = len(table)
+mined = json.load(io.open(guid_file, encoding="utf-8"))
+table.update(mined)
 
 rows = sorted(table.items(), key=lambda kv: (kv[1].lower(), kv[0]))
 with io.open(out, "w", encoding="utf-8", newline="\n") as f:
@@ -62,8 +52,8 @@ with io.open(out, "w", encoding="utf-8", newline="\n") as f:
     f.write("//\n")
     f.write("// What a trade terminal deals in, by the GUID the game's log names it with\n")
     f.write("// (resourceGUID[...] in a commodity buy or sell request) and by its English\n")
-    f.write("// name: the commodity records of the game's files, and the mined ores of\n")
-    f.write("// resource_guids.json where a record of their own is missing.\n")
+    f.write("// name: the game's ResourceType records that come in cargo boxes, and the\n")
+    f.write("// gems and plants of resource_guids.json that have no such record.\n")
     f.write("\n")
     f.write("namespace SCMiner {\n")
     f.write("\n")
@@ -81,5 +71,5 @@ with io.open(out, "w", encoding="utf-8", newline="\n") as f:
     f.write("\n")
     f.write("}  // namespace SCMiner\n")
 
-print("%d commodities: %d out of the game's records, %d mined ores (%d of them in both)" % (
-    len(rows), len(names), len(mined), len(set(names) & set(mined))))
+print("%d commodities: %d resource types in boxes, %d more of resource_guids.json; without a name: %s" % (
+    len(rows), boxed, len(rows) - boxed, ", ".join(sorted(unnamed)) or "none"))
