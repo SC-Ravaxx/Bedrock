@@ -75,6 +75,61 @@ void checkGameTextPacks(bool& allPassed, const std::filesystem::path& channel) {
     std::filesystem::remove(place, ec);
 }
 
+// LIVE, HOTFIX and the PTU as folders of their own, each with the game of `zip` in it: LIVE's and HOTFIX's texts both
+// carry the marks whichever is played, a pack in either kept, and the PTU's do not. (The texts Bedrock keeps go to the
+// data folder checkGameTexts has set.)
+void checkTextsOfHotfix(bool& allPassed, const std::string& zip) {
+    using SCMiner::GameTexts;
+    using Folders = std::vector<std::filesystem::path>;
+    const TempFolder channels("hotfix");
+    const std::filesystem::path live = channels.path() / "LIVE", hotfix = channels.path() / "HOTFIX",
+                                ptu = channels.path() / "PTU";
+    std::error_code ec;
+    const auto patched = [&ec](const std::filesystem::path& folder, std::chrono::seconds ago) {
+        const auto now = std::filesystem::file_time_type::clock::now();
+        std::filesystem::last_write_time(folder / "Data.p4k", now - ago, ec);
+    };
+    for (const auto& folder : {live, hotfix, ptu}) {
+        writeFile(folder / "Data.p4k", zip);
+        patched(folder, std::chrono::hours(1));
+    }
+    const auto folders = [](const std::filesystem::path& followed) {
+        return GameTexts::foldersOf(followed, GameTexts::PATCH_OVER);
+    };
+    const bool together = folders(live) == Folders{live, hotfix} && folders(hotfix) == Folders{hotfix, live} &&
+                          folders(ptu) == Folders{ptu};
+    patched(hotfix, std::chrono::seconds(20));
+    const bool patching = folders(live) == Folders{live} && folders(hotfix) == Folders{hotfix, live};
+    patched(hotfix, std::chrono::hours(1));
+    allPassed &= check(together && patching,
+                       "the marks go into LIVE's folder and HOTFIX's whichever is played, not into the PTU's beside "
+                       "them, nor into one whose patch is still being written");
+
+    const auto place = [](const std::filesystem::path& folder) {
+        return folder / "data" / "Localization" / "english" / "global.ini";
+    };
+    const auto marked = [&](const std::filesystem::path& folder) {
+        return readFile(place(folder)).find("=A contract <EM4>[BP") != std::string::npos;
+    };
+    const std::string pack = "\xEF\xBB\xBFsome_pack_key=Ein Paket\r\n";
+    writeFile(place(hotfix), pack);
+    const std::vector<bool> none(SCMiner::CRAFT_BLUEPRINT_COUNT);
+    const std::vector<GameTexts::Outcome> wrote = GameTexts::writeEach(folders(live), none, true, false);
+    const bool both = wrote.size() == 2 && wrote[0].written && wrote[1].written && marked(live) && marked(hotfix) &&
+                      readFile(place(hotfix)).compare(0, pack.size(), pack) == 0 &&
+                      !std::filesystem::exists(place(ptu), ec);
+    for (const auto& folder : GameTexts::channelsBeside(live)) GameTexts::remove(folder);
+    allPassed &= check(both && !std::filesystem::exists(place(live), ec) && readFile(place(hotfix)) == pack,
+                       "one write marks the contracts in LIVE's texts and in HOTFIX's, a pack in one of them kept, and "
+                       "unticked both are as they were");
+#ifndef _WIN32
+    std::filesystem::remove_all(hotfix, ec);
+    std::filesystem::create_directory_symlink(live, hotfix, ec);
+    allPassed &= check(!ec && folders(live) == Folders{live} && folders(hotfix) == Folders{hotfix},
+                       "HOTFIX as a link to LIVE is one folder, and its texts are written once");
+#endif
+}
+
 // Real contracts' texts as the game reads them, no blueprint owned: the terms under what a contract brings, a title's
 // amounts by rank, and in the BLUEPRINTS part the figure behind a rank and a blueprint paid before the end
 // (gen_game_texts.py: term_lines, by_rank, rank_text, paid_while_running)
@@ -885,6 +940,7 @@ void checkGameTexts(bool& allPassed) {
                                "Bedrock's file under a game patched since is found out - not while the patch runs, "
                                "not for anyone else's file; the channels beside LIVE are those with a Data.p4k");
         }
+        checkTextsOfHotfix(allPassed, zip);
         checkGameTextTerms(allPassed);
         checkTextMerge(allPassed, title, withP);
         checkTranslationMerge(allPassed, title, withP);

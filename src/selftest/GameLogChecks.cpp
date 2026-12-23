@@ -140,6 +140,10 @@ void checkGameLogPlaces(bool& allPassed) {
                            "later, never while both were written alike, never back; the exe's own channel stays "
                            "however new another log is");
     }
+    const auto received = [](const char* name) {
+        return std::string("<2026-11-18T10:00:00.000Z> [Notice] <SHUDEvent_OnNotification> Added notification "
+                           "\"Received Blueprint: ") + name + ": \" [3] to queue. New queue size: 1\n";
+    };
     {
         // ...and a library switched to another channel's log keeps what it
         // read in the one before: a backup read and not yet saved (saved
@@ -149,10 +153,6 @@ void checkGameLogPlaces(bool& allPassed) {
         fs::create_directories(live / "logbackups", ec);
         fs::create_directories(ptu, ec);
         fs::create_directories(root / "data", ec);
-        const auto received = [](const char* name) {
-            return std::string("<2026-11-18T10:00:00.000Z> [Notice] <SHUDEvent_OnNotification> Added notification "
-                               "\"Received Blueprint: ") + name + ": \" [3] to queue. New queue size: 1\n";
-        };
         writeFile(live / "logbackups" / "Game Build(1) 01.log", received("FS-9 LMG"));
         writeFile(live / "logbackups" / "Game Build(1) 02.log", "<nothing>\n");
         writeFile(live / "Game.log", "<LIVE>\n");
@@ -173,6 +173,29 @@ void checkGameLogPlaces(bool& allPassed) {
         allPassed &= check(kept.find("FS-9 LMG") != std::string::npos && kept.find("history_until") != std::string::npos,
                            "a library switched from LIVE's log to the PTU's saves what it read of LIVE's backups "
                            "and had not saved yet to LIVE's file first");
+    }
+    {
+        // LIVE and HOTFIX, each a folder of its own: one server, one character, so one library out of both folders'
+        // logs, kept in LIVE's file, whichever of the two is played
+        const fs::path root = temp.path() / "Two folders";
+        const fs::path live = root / "LIVE", hotfix = root / "HOTFIX";
+        writeFile(live / "logbackups" / "Game Build(1) 01.log", received("FS-9 LMG"));
+        writeFile(live / "Game.log", "<LIVE>\n");
+        writeFile(hotfix / "logbackups" / "Game Build(2) 01.log", received("Marlin"));
+        writeFile(hotfix / "Game.log", received("Tundra"));
+        bool one = true;
+        for (const fs::path& played : {live, hotfix}) {
+            const TempFolder data("two_folders_data");   // from nothing each time
+            const DataFolder ownData(data.made());
+            SCMiner::BlueprintLibrary lib;
+            lib.load();
+            lib.setGameLog(played / "Game.log");
+            do lib.poll(); while (lib.historyPending());
+            for (const char* name : {"FS-9 LMG", "Marlin", "Tundra"}) one = one && lib.owned(blueprintRow(name));
+            one = one && lib.live() && lib.fileName() == SCMiner::BlueprintLibrary::FILE_NAME;
+        }
+        allPassed &= check(one, "LIVE and HOTFIX in folders of their own are one library: a blueprint out of either's "
+                                "logs is owned whichever is played, in LIVE's file");
     }
 #ifdef _WIN32
     {

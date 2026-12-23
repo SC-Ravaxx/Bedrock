@@ -21,6 +21,7 @@
 #include <ctime>
 #include <fstream>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <sstream>
 #include <string_view>
@@ -489,6 +490,17 @@ void leaveOtherLanguages(const std::filesystem::path& channel, const std::string
     for (const std::string& other : others) removeFrom(channel, other);
 }
 
+// When a channel's Data.p4k was last written to, once it has stood still for
+// `settled`. Nothing before: the launcher's patch is not over, and what stands
+// in the archive then is neither build.
+std::optional<std::filesystem::file_time_type> patchedAt(const std::filesystem::path& channel,
+                                                         std::chrono::seconds settled) {
+    std::error_code ec;
+    const auto archive = std::filesystem::last_write_time(GameTexts::placeFor(channel, {"Data.p4k"}), ec);
+    if (ec || std::filesystem::file_time_type::clock::now() - archive < settled) return std::nullopt;
+    return archive;
+}
+
 }  // namespace
 
 std::vector<std::filesystem::path> GameTexts::spellings(const std::filesystem::path& base,
@@ -829,19 +841,15 @@ GameTexts::Outcome GameTexts::remove(const std::filesystem::path& channel) {
 }
 
 long long GameTexts::outdatedSince(const std::filesystem::path& channel, std::chrono::seconds settled) {
-    std::error_code ec;
-    const auto archive = std::filesystem::last_write_time(placeFor(channel, {"Data.p4k"}), ec);
-    if (ec) return 0;
-    // still being written to: the launcher's patch is not over, and what
-    // stands in the archive now is neither build
-    if (std::filesystem::file_time_type::clock::now() - archive < settled) return 0;
+    const std::optional<std::filesystem::file_time_type> archive = patchedAt(channel, settled);
+    if (!archive) return 0;
     for (const auto& one : spellings(channel, targetSteps(languageOf(channel)))) {
         std::error_code e;
         const auto written = std::filesystem::last_write_time(one, e);
-        if (e || written >= archive) continue;
+        if (e || written >= *archive) continue;
         // read only now: ten megabytes, and nearly always the newer one
         std::string present;
-        if (WholeFile::read(one, present) && isOurs(present)) return (long long)archive.time_since_epoch().count();
+        if (WholeFile::read(one, present) && isOurs(present)) return (long long)archive->time_since_epoch().count();
     }
     return 0;
 }
@@ -860,6 +868,29 @@ std::vector<std::filesystem::path> GameTexts::channelsBeside(const std::filesyst
         if (listed) continue;
         if (std::filesystem::exists(placeFor(it->path(), {"Data.p4k"}), e)) out.push_back(it->path());
     }
+    return out;
+}
+
+bool GameTexts::oneLibrary(const std::filesystem::path& a, const std::filesystem::path& b) {
+    const auto library = [](const std::filesystem::path& folder) {
+        return AppPaths::fileChannel(GameFiles::textOf(folder.filename()));
+    };
+    return library(a) == library(b);
+}
+
+std::vector<std::filesystem::path> GameTexts::foldersOf(const std::filesystem::path& channel,
+                                                        std::chrono::seconds settled) {
+    std::vector<std::filesystem::path> out = channelsBeside(channel);
+    std::erase_if(out, [&](const std::filesystem::path& one) {
+        return one != channel && !(oneLibrary(one, channel) && patchedAt(one, settled));
+    });
+    return out;
+}
+
+std::vector<GameTexts::Outcome> GameTexts::writeEach(const std::vector<std::filesystem::path>& folders,
+                                                     const std::vector<bool>& owned, bool marks, bool names) {
+    std::vector<Outcome> out;
+    for (const auto& folder : folders) out.push_back(write(folder, owned, marks, names));
     return out;
 }
 

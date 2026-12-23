@@ -444,10 +444,8 @@ void Application::setGameNamesWanted(bool wanted) {
 
 void Application::gameTextsChosen() {
     saveRegionConfig();
-    if (gameTextsJob_.busy()) {
-        // a write in flight finishes first - it must not land after a removal
-        gameTextsNote_ = gameTextsJob_.take("[game texts] write").value_or(GameTexts::Outcome{}).note;
-    }
+    // a write in flight finishes first - it must not land after a removal
+    if (gameTextsJob_.busy()) takeGameTexts();
     const bool wanted = gameTextsWanted_ || gameNamesWanted_;
     if (wanted) {
         gameTextsDue_ = true;
@@ -474,17 +472,25 @@ void Application::gameTextsChosen() {
     }
 }
 
+// A write's outcomes, waited for where it is not done yet: each channel's for
+// the console, the followed one's for the window
+void Application::takeGameTexts() {
+    // (an exception in the job: not written, and why - as a write that failed says)
+    std::string why;
+    const std::optional<std::vector<GameTexts::Outcome>> came = gameTextsJob_.take("[game texts] write", &why);
+    const std::vector<GameTexts::Outcome> done = came.value_or(std::vector{GameTexts::Outcome{false, why}});
+    for (size_t i = 0; i < done.size(); i++) {
+        std::cout << "\nGame texts: " << gameTextsFolders_[i].filename().string() << " - " << done[i].note << std::endl;
+    }
+    gameTextsNote_ = done.front().note;
+}
+
 // Collects a write that has finished, and starts one that is owed: only once
 // the whole library is known (the old logs read), and off the UI thread - the
 // first write of a game build reads the game's text out of Data.p4k.
 void Application::serviceGameTexts() {
     if (gameTextsJob_.ready()) {
-        // (an exception in the job: not written, and why - as a write that failed says)
-        std::string why;
-        const std::optional<GameTexts::Outcome> came = gameTextsJob_.take("[game texts] write", &why);
-        const GameTexts::Outcome done = came.value_or(GameTexts::Outcome{false, why});
-        gameTextsNote_ = done.note;
-        std::cout << "\nGame texts: " << done.note << std::endl;
+        takeGameTexts();
         if (gui_) gui_->setGameTexts(gameTextsWanted_, gameTextsNote_);
     }
     if (!(gameTextsWanted_ || gameNamesWanted_) || !gameTextsDue_ || gameTextsJob_.busy()) return;
@@ -493,10 +499,11 @@ void Application::serviceGameTexts() {
     gameTextsDue_ = false;
     std::vector<bool> owned(CRAFT_BLUEPRINT_COUNT);
     for (int b = 0; b < CRAFT_BLUEPRINT_COUNT; b++) owned[b] = library_.owned(b);
-    const std::filesystem::path channel = library_.gameLog().parent_path();
+    gameTextsFolders_ = GameTexts::foldersOf(library_.gameLog().parent_path(), GameTexts::PATCH_OVER);
     const bool marks = gameTextsWanted_, names = gameNamesWanted_;
-    const bool going =
-        gameTextsJob_.start([channel, owned, marks, names]() { return GameTexts::write(channel, owned, marks, names); });
+    const bool going = gameTextsJob_.start([folders = gameTextsFolders_, owned, marks, names]() {
+        return GameTexts::writeEach(folders, owned, marks, names);
+    });
     if (!going) gameTextsDue_ = true;   // no thread to be had: still owed, to the next round
 }
 
@@ -506,31 +513,43 @@ void Application::serviceGameTexts() {
 // the patch added or changed is missing from the game until then, and on a
 // channel Bedrock does not follow at the moment (the PTU while the log is
 // LIVE's) until it is played with Bedrock open.
-// So every half minute: on the channel followed the file is written anew,
-// out of the patched game; on any other it is taken away - that channel's
-// library is not the one at hand - and the game shows its own text there
-// until it is played with Bedrock open again, rather than an old one.
+// So every half minute: on the channel followed, and on HOTFIX beside LIVE -
+// the same library -, the file is written anew, out of the patched game; on
+// any other it is taken away - that channel's library is not the one at hand -
+// and the game shows its own text there until it is played with Bedrock open
+// again, rather than an old one. A HOTFIX the last write did not have yet, put
+// in since or still being patched then, gets its file as well.
 void Application::keepGameTextsFresh() {
     const auto now = std::chrono::steady_clock::now();
     if (now - lastGameTextsCheck_ < std::chrono::seconds(30)) return;
     lastGameTextsCheck_ = now;
     if (library_.gameLog().empty()) return;
     const std::filesystem::path followed = library_.gameLog().parent_path();
+    const bool wanted = gameTextsWanted_ || gameNamesWanted_;
+    const auto writeAnew = [&] {
+        gameTextsDue_ = true;
+        gameTextsDueAt_ = now;
+    };
     for (const auto& channel : GameTexts::channelsBeside(followed)) {
-        const long long patch = GameTexts::outdatedSince(channel, std::chrono::minutes(2));
+        const long long patch = GameTexts::outdatedSince(channel, GameTexts::PATCH_OVER);
         if (patch == 0) continue;
         long long& answered = gameTextsAnswered_[channel.string()];
         if (answered == patch) continue;
         answered = patch;
-        if (channel == followed && (gameTextsWanted_ || gameNamesWanted_)) {
-            std::cout << "\nGame texts: the game was updated - written anew from its own text" << std::endl;
-            gameTextsDue_ = true;
-            gameTextsDueAt_ = now;
+        if (wanted && GameTexts::oneLibrary(channel, followed)) {
+            std::cout << "\nGame texts: " << channel.filename().string()
+                      << " was updated - written anew from its own text" << std::endl;
+            writeAnew();
         } else {
             const GameTexts::Outcome taken = GameTexts::remove(channel);
             std::cout << "\nGame texts: " << channel.filename().string() << " was updated - " << taken.note << std::endl;
         }
     }
+    const std::vector<std::filesystem::path> folders = GameTexts::foldersOf(followed, GameTexts::PATCH_OVER);
+    const bool joined = std::any_of(folders.begin(), folders.end(), [this](const std::filesystem::path& folder) {
+        return std::find(gameTextsFolders_.begin(), gameTextsFolders_.end(), folder) == gameTextsFolders_.end();
+    });
+    if (wanted && joined) writeAnew();
 }
 
 // The log's words in the languages the game has files for, and the scan panel's

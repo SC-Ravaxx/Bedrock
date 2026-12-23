@@ -49,6 +49,8 @@ namespace SCMiner {
 // sets (g_language), english where it sets none. Where that folder has no pack,
 // the game's own text in that language is written, if Data.p4k has one. Bedrock's
 // file in the folder of a language the player has left goes, its pack back.
+// Where HOTFIX is a folder of its own beside LIVE's, each has its file,
+// whichever is played: one server, one character, one library (foldersOf).
 //
 // Whose file it is decides everything: one Bedrock wrote (that last line, or
 // the list heading an older hand-made one carried) is rewritten and, when the
@@ -116,6 +118,18 @@ public:
     // with a Data.p4k of its own: this one first, and a junction to one of
     // them (HOTFIX to LIVE, the usual case) not again.
     static std::vector<std::filesystem::path> channelsBeside(const std::filesystem::path& channel);
+    // Two channel folders with one library: LIVE's and HOTFIX's, one server and
+    // one character (AppPaths::fileChannel) - or a channel and itself
+    static bool oneLibrary(const std::filesystem::path& a, const std::filesystem::path& b);
+    // The folders the marks go into while Bedrock follows `channel`: that one
+    // first, then the one beside it that has the same library, so HOTFIX shows
+    // them from its first start on, and LIVE what was learnt there. Not one a
+    // patch is being written to: its Data.p4k has not stood still for `settled`.
+    static std::vector<std::filesystem::path> foldersOf(const std::filesystem::path& channel,
+                                                        std::chrono::seconds settled);
+    // write() into each of `folders`, an outcome for each in their order
+    static std::vector<Outcome> writeEach(const std::vector<std::filesystem::path>& folders,
+                                          const std::vector<bool>& owned, bool marks, bool names);
 
     // The game's own English text for this channel, out of its Data.p4k - or out
     // of the copy kept from the last time. False where there is none.
@@ -164,6 +178,8 @@ public:
     static std::filesystem::path keptText(const std::filesystem::path& channel,
                                           const std::string& language = "english");
 
+    // How long a Data.p4k has stood still once the launcher's patch is over
+    static constexpr std::chrono::minutes PATCH_OVER{2};
     static constexpr const char* MARKER_KEY = "bedrock_game_texts";
     // ...and the copy of a language pack's global.ini while Bedrock's file is
     // in its place: global.ini.before-bedrock, in the same folder

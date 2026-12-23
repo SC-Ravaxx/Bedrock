@@ -714,7 +714,9 @@ private:
     bool settingsHeld_ = false;      // a backup was put back: region_config.txt is its until the next start
     bool gameTextsDue_ = true;       // a write is owed - once per run, and after each change
     std::chrono::steady_clock::time_point gameTextsDueAt_{};
-    AppJob<GameTexts::Outcome> gameTextsJob_;        // the write in flight, off the UI thread
+    AppJob<std::vector<GameTexts::Outcome>> gameTextsJob_;   // the write in flight, off the UI thread
+    std::vector<std::filesystem::path> gameTextsFolders_;    // ...the channels it goes into, the followed one first
+    void takeGameTexts();
     void keepGameTextsFresh();
     std::chrono::steady_clock::time_point lastGameTextsCheck_{};
     std::map<std::string, long long> gameTextsAnswered_;   // per channel: the patch already written or cleared for
