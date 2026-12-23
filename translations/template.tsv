@@ -1,4 +1,4 @@
-# Bedrock - the file to start a translation from (Bedrock 3.1.1, 2,460 texts)
+# Bedrock - the file to start a translation from (Bedrock 3.2.0, 2,727 texts)
 #
 # Translated by:
 #
@@ -140,6 +140,54 @@ EVENTS
 # include/OrePlaces.h  placeKindHeading
 OTHER	
 
+# include/WalletKinds.h  file scope
+Fuel and repair	
+
+# include/WalletKinds.h  file scope
+Fines	
+
+# include/WalletKinds.h  file scope
+Transfers	
+
+# include/WalletKinds.h  file scope
+Food and drink	
+
+# include/WalletKinds.h  file scope; include/WalletLog.h  file scope
+Medical	
+
+# include/WalletKinds.h  file scope; include/WalletLog.h  file scope
+Items	
+
+# include/WalletKinds.h  file scope; src/gui/WalletActivityCard.cpp  activityName
+Other	
+
+# include/WalletLog.h  file scope
+Commodities	
+
+# include/WalletLog.h  file scope; src/gui/RefineryWindow.cpp  MinerGUI::paintRefinery; src/gui/WalletActivityCard.cpp  sectionsOf; and 3 more
+Refinery	
+
+# include/WalletLog.h  file scope; src/gui/WalletActivityCard.cpp  activityName; src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Contracts	
+
+# include/WalletLog.h  file scope
+Insurance claims	
+
+# include/WalletLog.h  file scope
+Ammunition	
+
+# include/WalletLog.h  file scope
+Weapons	
+
+# include/WalletLog.h  file scope
+Armor	
+
+# include/WalletLog.h  file scope
+Mining gear	
+
+# include/WalletLog.h  file scope
+Not known	
+
 # src/CommodityTerminal.cpp  commodityLevelWords
 OUT OF STOCK	
 
@@ -161,10 +209,10 @@ VERY HIGH INVENTORY
 # src/CommodityTerminal.cpp  commodityLevelWords
 MAX INVENTORY	
 
-# src/Crews.cpp  hoursAndMinutes
+# src/Crews.cpp  hoursAndMinutes; src/gui/WalletActivityCard.cpp  hoursW
 {0} min	
 
-# src/Crews.cpp  hoursAndMinutes
+# src/Crews.cpp  hoursAndMinutes; src/gui/WalletActivityCard.cpp  hoursW
 {0} h {1} min	
 
 # src/Crews.cpp  hoursAndMinutes
@@ -206,7 +254,7 @@ Cannot write to {0}
 # src/DataBackup.cpp  restoreBlackbox
 No folder for Blackbox backups	
 
-# src/DataBackup.cpp  restoreBlackbox
+# src/DataBackup.cpp  restoreBlackbox; src/GameTexts.cpp  unreadNote
 Cannot read {0}	
 
 # src/Datarunner.cpp  whyNotSend
@@ -314,20 +362,44 @@ not the game's settings file
 # src/GameTexts.cpp  baseText
 No Data.p4k in {0}	
 
-# src/GameTexts.cpp  GameTexts::build
+# src/GameTexts.cpp  gameText
 Game text unreadable: {0}	
 
-# src/GameTexts.cpp  GameTexts::build
+# src/GameTexts.cpp  gameText
+Not written - No texts in {0}	
+
+# src/GameTexts.cpp  putInto
 No known contracts in this game text	
 
-# src/GameTexts.cpp  GameTexts::build
+# src/GameTexts.cpp  putInto
 No component class and grade in this game text	
 
-# src/GameTexts.cpp  GameTexts::write; src/GameTexts.cpp  GameTexts::remove
+# src/GameTexts.cpp  removeFrom
+Cannot put the language pack back: {0}	
+
+# src/GameTexts.cpp  removeFrom
+Cannot remove the file: {0}	
+
+# src/GameTexts.cpp  removeFrom
+Language pack put back - Active from next start	
+
+# src/GameTexts.cpp  removeFrom
+Another pack is installed - Saved copy kept too	
+
+# src/GameTexts.cpp  removeFrom
 Another language file is installed - Left untouched	
 
+# src/GameTexts.cpp  removeFrom
+Game shows its own texts	
+
+# src/GameTexts.cpp  removeFrom
+Removed - Game shows its own texts from next start	
+
 # src/GameTexts.cpp  GameTexts::write
-Game language is {0} - Marks are English only	
+Not written - Another app edits the file	
+
+# src/GameTexts.cpp  GameTexts::write
+Pack unchanged - {0}	
 
 # src/GameTexts.cpp  GameTexts::write
 Cannot place the file: {0}	
@@ -336,18 +408,12 @@ Cannot place the file: {0}
 Written, but g_language = english could not be set in user.cfg	
 
 # src/GameTexts.cpp  GameTexts::write
+Active in language pack from next start	
+
+# src/GameTexts.cpp  GameTexts::write
 Active in game from next start (written {0})	
 
-# src/GameTexts.cpp  GameTexts::remove
-Cannot remove the file: {0}	
-
-# src/GameTexts.cpp  GameTexts::remove
-Game shows its own texts	
-
-# src/GameTexts.cpp  GameTexts::remove
-Removed - Game shows its own texts from next start	
-
-# src/Https.cpp  openRequest; src/Https.cpp  fetch; src/Https.cpp  exchange
+# src/Https.cpp  httpsOnly
 Only https is accepted: {0}	
 
 # src/Https.cpp  openRequest
@@ -440,7 +506,7 @@ Overlay
 # src/PhoneServer.cpp  pageInLanguage
 Window	
 
-# src/PhoneServer.cpp  pageInLanguage; src/gui/NewsWindow.cpp  MinerGUI::drawTour; src/gui/WalletPage.cpp  MinerGUI::railWalletWord; and 2 more
+# src/PhoneServer.cpp  pageInLanguage; src/gui/NewsWindow.cpp  MinerGUI::drawTour; src/gui/WalletPage.cpp  MinerGUI::railWalletWord; and 3 more
 Wallet	
 
 # src/PhoneServer.cpp  pageInLanguage
@@ -553,6 +619,12 @@ heavy
 
 # src/RefineryTerminal.cpp  refineryWorkloadName
 extreme	
+
+# src/SaleCheck.cpp  salePillWords
+BEST IN {0}	
+
+# src/SaleCheck.cpp  salePillWords
+{0} % UNDER {1}	
 
 # src/UexMarket.cpp  readItems; src/app/UexService.cpp  Application::loadUexMarket
 Marketplace items: {0}	
@@ -689,43 +761,10 @@ New version did not start - Installed at {0}
 # src/Wallet.cpp  shortAuec
 \sMil	
 
-# src/WalletLog.cpp  walletKindOf
-Not known	
-
-# src/WalletLog.cpp  walletKindOf
-Contracts	
-
-# src/WalletLog.cpp  walletKindOf
-Insurance claims	
-
-# src/WalletLog.cpp  walletKindOf; src/gui/InfoCards.cpp  MinerGUI::drawKeysCard; src/gui/RefineryWindow.cpp  MinerGUI::paintRefinery; and 3 more
-Refinery	
-
-# src/WalletLog.cpp  walletKindOf
-Items	
-
-# src/WalletLog.cpp  walletKindOf
-Commodities	
-
-# src/WalletLog.cpp  walletKindOf
-Mining gear	
-
-# src/WalletLog.cpp  walletKindOf
-Ammunition	
-
-# src/WalletLog.cpp  walletKindOf
-Medical	
-
-# src/WalletLog.cpp  walletKindOf
-Weapons	
-
-# src/WalletLog.cpp  walletKindOf
-Armor	
-
 # src/WhereToBuy.cpp  UexShops::read
 Shop list unreadable: {0}	
 
-# src/WhereToBuy.cpp  shopLine
+# src/WhereToBuy.cpp  shopLine; src/gui/WalletActivityCard.cpp  sectionsOf
 {0} more	
 
 # src/app/Application.cpp  Application::runWithGUI
@@ -818,8 +857,11 @@ No {0} on the marketplace
 # src/app/UexService.cpp  Application::loadUexShops
 none kept	
 
-# src/app/UexService.cpp  Application::loadUexShops
+# src/app/UexService.cpp  Application::loadUexShops; src/app/UexService.cpp  Application::loadUexShipPrices
 UEX sent nothing	
+
+# src/app/UexService.cpp  Application::serviceUexReports
+Not sent ({0})	
 
 # src/app/UexService.cpp  Application::serviceUexReports
 UEX did not accept this key	
@@ -829,9 +871,6 @@ Datarunner off
 
 # src/app/UexService.cpp  Application::serviceUexReports
 This build has no UEX app token	
-
-# src/app/UexService.cpp  Application::serviceUexReports
-Not sent ({0})	
 
 # src/app/UexService.cpp  Application::serviceUexReports
 Refinery job at {0}	
@@ -902,7 +941,7 @@ Grind Planner
 # src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList
 Show them in the game's contracts	
 
-# src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList; src/gui/SettingsWindow.cpp  MinerGUI::paintSettings
+# src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList; src/gui/NewsWindow.cpp  MinerGUI::drawTour; src/gui/SettingsWindow.cpp  MinerGUI::paintSettings
 Show class and grade in component names	
 
 # src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList
@@ -962,7 +1001,7 @@ EVERY BLUEPRINT
 # src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList
 \sowned	
 
-# src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList; src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner; src/gui/OreFinderWindow.cpp  MinerGUI::paintGemMenu; and 1 more
+# src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList; src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner; src/gui/OreFinderWindow.cpp  MinerGUI::paintGemMenu; and 2 more
 All	
 
 # src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList
@@ -1013,13 +1052,13 @@ No results. Esc to clear the search.
 # src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList; src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail; src/gui/RefineryWindow.cpp  MinerGUI::paintRefineryOrders; and 1 more
 \sh\s	
 
-# src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList; src/gui/BlueprintsRecipe.cpp  MinerGUI::paintContractCard; src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail; and 5 more
+# src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList; src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail; src/gui/GrindList.cpp  MinerGUI::paintGrindList; and 3 more
 \smin	
 
 # src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList; src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail; src/gui/GearPage.cpp  MinerGUI::drawGearPage; and 1 more
 \ss	
 
-# src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList; src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail; src/gui/RefineryWindow.cpp  MinerGUI::paintRefineryOrders; and 1 more
+# src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList; src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail; src/gui/RefineryWindow.cpp  MinerGUI::paintRefineryOrders; and 2 more
 \sSCU	
 
 # src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList
@@ -1082,7 +1121,7 @@ Best:\s
 # src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList; src/gui/RefineryWindow.cpp  MinerGUI::paintRefineryOrders; src/gui/RefineryWindow.cpp  MinerGUI::paintRefinery
 \sd\s	
 
-# src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList; src/gui/RefineryWindow.cpp  MinerGUI::paintRefineryOrders; src/gui/RefineryWindow.cpp  MinerGUI::paintRefinery
+# src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList; src/gui/GuiInternal.cpp  waitText; src/gui/RefineryWindow.cpp  MinerGUI::paintRefineryOrders; and 1 more
 \sh	
 
 # src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList
@@ -1094,7 +1133,7 @@ REFINED · SCU
 # src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList
 COST · aUEC	
 
-# src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList
+# src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList; src/gui/WalletActivityCard.cpp  sectionsOf
 TIME	
 
 # src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList; src/gui/Wanted.cpp  MinerGUI::rockPartQuality
@@ -1170,16 +1209,10 @@ Always, while not owned
 AFTER COMPLETION	
 
 # src/gui/BlueprintsRecipe.cpp  MinerGUI::paintContractCard; src/gui/MissionsDatabase.cpp  MinerGUI::paintMissionsDb
-Blocked\s	
-
-# src/gui/BlueprintsRecipe.cpp  MinerGUI::paintContractCard; src/gui/MissionsDatabase.cpp  MinerGUI::paintMissionsDb
 \smin after it ends	
 
 # src/gui/BlueprintsRecipe.cpp  MinerGUI::paintContractCard; src/gui/MissionsDatabase.cpp  MinerGUI::paintMissionsDb
 OFFERED AGAIN	
-
-# src/gui/BlueprintsRecipe.cpp  MinerGUI::paintContractCard; src/gui/MissionsDatabase.cpp  MinerGUI::paintMissionsDb
-AFTER ABANDONING	
 
 # src/gui/BlueprintsRecipe.cpp  MinerGUI::paintContractCard; src/gui/MissionsDatabase.cpp  MinerGUI::paintMissionsDb
 REPEATABLE	
@@ -1292,7 +1325,7 @@ Slot
 # src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail
 \s  Min quality\s	
 
-# src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail; src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
+# src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail
 B	
 
 # src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail
@@ -1505,7 +1538,7 @@ Report
 # src/gui/CommunityPage.cpp  MinerGUI::drawCrews
 Copy handle	
 
-# src/gui/CommunityPage.cpp  MinerGUI::drawCrews; src/gui/SettingsWindow.cpp  MinerGUI::paintSettings
+# src/gui/CommunityPage.cpp  MinerGUI::drawCrews; src/gui/SettingsWindow.cpp  MinerGUI::paintSettings; src/gui/WalletSplitPanel.cpp  MinerGUI::drawWalletSplit
 Copied	
 
 # src/gui/CommunityPage.cpp  MinerGUI::drawLinkPlace
@@ -1601,13 +1634,13 @@ Bedrock notes
 # src/gui/DataFiles.cpp  MinerGUI::exportNotes; src/gui/DataFiles.cpp  MinerGUI::importNotes
 Bedrock notes (*.txt)	
 
-# src/gui/DataFiles.cpp  MinerGUI::exportNotes; src/gui/DataFiles.cpp  MinerGUI::importNotes; src/gui/DataFiles.cpp  MinerGUI::backUpData; and 3 more
+# src/gui/DataFiles.cpp  MinerGUI::exportNotes; src/gui/DataFiles.cpp  MinerGUI::importNotes; src/gui/DataFiles.cpp  MinerGUI::backUpData; and 4 more
 All files	
 
 # src/gui/DataFiles.cpp  MinerGUI::exportNotes
 Export notes	
 
-# src/gui/DataFiles.cpp  MinerGUI::exportNotes; src/gui/DataFiles.cpp  MinerGUI::backUpData
+# src/gui/DataFiles.cpp  MinerGUI::exportNotes; src/gui/DataFiles.cpp  MinerGUI::backUpData; src/gui/NotesWindow.cpp  MinerGUI::drawNotes
 Cannot write to\s	
 
 # src/gui/DataFiles.cpp  MinerGUI::exportNotes
@@ -1961,7 +1994,7 @@ Back
 # src/gui/DatarunnerPage.cpp  MinerGUI::drawDatarunnerCard; src/gui/LoadoutCard.cpp  MinerGUI::drawLoadoutCard; src/gui/ScanPage.cpp  MinerGUI::drawLookingPanel
 Type to filter	
 
-# src/gui/DatarunnerPage.cpp  MinerGUI::drawDatarunnerCard; src/gui/LoadoutCard.cpp  MinerGUI::drawLoadoutCard
+# src/gui/DatarunnerPage.cpp  MinerGUI::drawDatarunnerCard; src/gui/LoadoutCard.cpp  MinerGUI::drawLoadoutCard; src/gui/WalletGoalCard.cpp  MinerGUI::drawWalletGoalPicker
 No match	
 
 # src/gui/FeedbackPage.cpp  MinerGUI::drawFeedbackPage
@@ -2048,19 +2081,19 @@ SIZE\s
 # src/gui/GearPage.cpp  MinerGUI::drawGearPage
 \s ·  UEX	
 
-# src/gui/GearPage.cpp  MinerGUI::drawGearPage
+# src/gui/GearPage.cpp  MinerGUI::drawGearPage; src/gui/WalletGoalCard.cpp  MinerGUI::drawWalletGoalPicker
 Loading from UEX	
 
-# src/gui/GearPage.cpp  MinerGUI::drawGearPage
+# src/gui/GearPage.cpp  MinerGUI::drawGearPage; src/gui/WalletGoalCard.cpp  MinerGUI::drawWalletGoalPicker
 UEX unreachable:\s	
 
-# src/gui/GearPage.cpp  MinerGUI::drawGearPage; src/gui/WalletPage.cpp  MinerGUI::drawWalletPage
+# src/gui/GearPage.cpp  MinerGUI::drawGearPage; src/gui/WalletGoalCard.cpp  goalNameW; src/gui/WalletPage.cpp  MinerGUI::drawWalletPage
 aUEC	
 
 # src/gui/GearPage.cpp  MinerGUI::drawGearPage
 LESS	
 
-# src/gui/GearPage.cpp  MinerGUI::drawGearPage
+# src/gui/GearPage.cpp  MinerGUI::drawGearPage; src/gui/Overlay.cpp  MinerGUI::drawCompactRock
 %.0f m	
 
 # src/gui/GearPage.cpp  MinerGUI::drawGearPage
@@ -2316,7 +2349,7 @@ YOU HAVE TO BE IN ONE OF
 Each payout awards a recipe not yet owned, so one run per blueprint. Only Rayari's three sets pay out by chance, at 25 %.	
 
 # src/gui/GrindList.cpp  MinerGUI::paintGrindList
-Click a row for missing blueprints  ·  Scroll with mouse wheel  ·  G / Esc: Close	
+Click a row for missing blueprints  ·  Scroll with mouse wheel  ·  Esc: Close	
 
 # src/gui/GrindPlanner.cpp  MinerGUI::drawGrindWarning
 Before you start: your library	
@@ -2332,6 +2365,18 @@ OK
 
 # src/gui/GrindPlanner.cpp  MinerGUI::createGrind
 Bedrock · Missions	
+
+# src/gui/GuiInternal.cpp  waitText
+\sdays	
+
+# src/gui/GuiInternal.cpp  blockedText
+Blocked\s	
+
+# src/gui/GuiInternal.cpp  availableText
+Available shortly	
+
+# src/gui/GuiInternal.cpp  availableText
+Available in ~	
 
 # src/gui/GuiInternal.cpp  contractTitle
 \scontract	
@@ -2393,53 +2438,17 @@ under an hour ago
 # src/gui/GuiInternal.cpp  reportAge
 {0} days ago	
 
-# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard; src/gui/WindowFrame.cpp  MinerGUI::createControls
+# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard; src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard; src/gui/WindowFrame.cpp  MinerGUI::createControls
 Keys	
 
 # src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
 WINDOWS	
 
 # src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
-F	
-
-# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard; src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner; src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard; and 2 more
-Ore Finder	
-
-# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
-– Locations and prices per ore	
-
-# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
-R	
-
-# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
-– Refining yield, cost and time per station	
-
-# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
-– All recipes and owned blueprints	
-
-# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
-G	
-
-# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard; src/gui/MissionsDatabase.cpp  MinerGUI::paintMissionsHead; src/gui/NewsWindow.cpp  MinerGUI::drawTour; and 2 more
-Missions	
-
-# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
-– Every mission, and the Grind Planner	
-
-# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
-N	
-
-# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard; src/gui/NotesWindow.cpp  MinerGUI::drawNotes; src/gui/WindowFrame.cpp  MinerGUI::createControls; and 1 more
-Notes	
-
-# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
-– Personal notebook	
+– Compact view over the game	
 
 # src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
 O	
-
-# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
-– Compact view over the game	
 
 # src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
 Ctrl +	
@@ -2460,24 +2469,6 @@ Ctrl 0
 Default size	
 
 # src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
-SCANNING	
-
-# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
-L	
-
-# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
-Live scanning on / off	
-
-# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
-S	
-
-# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
-Single scan	
-
-# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
-Scan rate	
-
-# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
 GLOBAL, ALSO IN GAME	
 
 # src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
@@ -2485,6 +2476,12 @@ Ctrl+Alt+S
 
 # src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
 Bug report snapshot, saved to debug\\	
+
+# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard; src/gui/NotesWindow.cpp  MinerGUI::drawNotes
+Delete	
+
+# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
+Open windows in front of the game, again back to it	
 
 # src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
 CLOSING	
@@ -2495,17 +2492,14 @@ Esc
 # src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
 Close current window	
 
-# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard; src/gui/OreFinderWindow.cpp  MinerGUI::paintMarketColumn
-Q	
-
-# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
-Quit	
-
 # src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
 IN WINDOWS	
 
 # src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
 Type to search · Arrow keys move the quality sliders	
+
+# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard; src/gui/NotesWindow.cpp  MinerGUI::drawNotes; src/gui/WindowFrame.cpp  MinerGUI::createControls; and 1 more
+Notes	
 
 # src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
 Type to start a note · Drag a note onto a folder to move it	
@@ -2515,9 +2509,6 @@ Ctrl+V pastes a picture from the clipboard into the note
 
 # src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
 Type an ore, location or recipe and press Enter to link it	
-
-# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
-F, B, N and O also work here	
 
 # src/gui/InfoCards.cpp  MinerGUI::drawKeysCard; src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner; src/gui/RefineryWindow.cpp  MinerGUI::paintRefinery
 Game data 5.0	
@@ -2726,6 +2717,9 @@ Live on
 # src/gui/MinerGUI.cpp  MinerGUI::setLiveModeActive; src/gui/WindowFrame.cpp  MinerGUI::createControls
 Live off	
 
+# src/gui/MissionsDatabase.cpp  MinerGUI::paintMissionsHead; src/gui/NewsWindow.cpp  MinerGUI::drawTour; src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard; and 1 more
+Missions	
+
 # src/gui/MissionsDatabase.cpp  MinerGUI::paintMissionsHead
 Database	
 
@@ -2781,16 +2775,22 @@ No mission with these filters
 Show in Grind Planner	
 
 # src/gui/MissionsDatabase.cpp  MinerGUI::paintMissionsDb
+AFTER ABANDONING	
+
+# src/gui/MissionsDatabase.cpp  MinerGUI::paintMissionsDb
 Any rank	
 
 # src/gui/MissionsDatabase.cpp  MinerGUI::paintMissionsDb
 Partly unverified	
 
 # src/gui/MissionsDatabase.cpp  MinerGUI::paintMissionsDb
-Click a row for its briefing  ·  Scroll with mouse wheel  ·  G / Esc: Close	
+Click a row for its briefing  ·  Scroll with mouse wheel  ·  Esc: Close	
 
 # src/gui/NewsWindow.cpp  MinerGUI::createNews; src/gui/NewsWindow.cpp  MinerGUI::openNews
 Bedrock 2.5	
+
+# src/gui/NewsWindow.cpp  MinerGUI::openNews; src/gui/SettingsWindow.cpp  MinerGUI::explainedRow; src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Bedrock explained	
 
 # src/gui/NewsWindow.cpp  MinerGUI::openNews
 Bedrock 3.1	
@@ -2847,10 +2847,7 @@ Tick “Show them in the game’s contracts” at the top of the Blueprints wind
 How it works: Star Citizen reads its texts from a language file at startup. Bedrock writes that file - the game’s own English text from your game files, with only these lists added - and updates it whenever you receive a new blueprint.	
 
 # src/gui/NewsWindow.cpp  MinerGUI::paintNews
-Limitation: the game reads only one language file. If you use a translation or another language pack, Bedrock leaves it untouched and the lists are not shown.	
-
-# src/gui/NewsWindow.cpp  MinerGUI::paintNews
-To use Bedrock’s file instead, move the pack’s global.ini out of StarCitizen\\LIVE\\data\\Localization\\english and keep it to restore later. Then tick the box. Unticking it removes Bedrock’s file again.	
+Other language packs stay in use, translations too. In an English pack, contracts with Bedrock’s marks show Bedrock’s text; a translation keeps its own, with the marks added. The original is saved beside it as global.ini.before-bedrock and comes back when you untick the box.	
 
 # src/gui/NewsWindow.cpp  MinerGUI::paintNews
 Bedrock also has a new look: every window has been redesigned with cards and frosted glass.	
@@ -2882,8 +2879,92 @@ Known issue: rock detection can take a moment, sometimes longer. A fix without c
 # src/gui/NewsWindow.cpp  MinerGUI::paintNews
 Example: MOLE, 12 m from a 22,593 kg tin deposit	
 
+# src/gui/NewsWindow.cpp  file scope
+Or press Delete: Bedrock’s open windows come in front of the game, and Delete again goes back to it.	
+
+# src/gui/NewsWindow.cpp  file scope
+On Linux it needs the game under X11 or XWayland, or its screen shared, or its window in full screen.	
+
+# src/gui/NewsWindow.cpp  EXPLAINED
+O, or the Overlay button, turns the main window into the overlay – small, and over the game. Full on the overlay turns it back.	
+
+# src/gui/NewsWindow.cpp  EXPLAINED
+It shows the signature’s matches. While the game’s scan panel is open it shows the rock: its figures, the ores in it with their quality and SCU, whether your laser breaks it – in the MOLE with which head – and whether it needs a gadget.	
+
+# src/gui/NewsWindow.cpp  EXPLAINED
+The last line shows your ship and its loadout.	
+
+# src/gui/NewsWindow.cpp  EXPLAINED
+Example rock	
+
+# src/gui/NewsWindow.cpp  EXPLAINED
+Windows over the game	
+
+# src/gui/NewsWindow.cpp  EXPLAINED
+Hold F, as in the game, and click an icon beside the overlay.	
+
+# src/gui/NewsWindow.cpp  EXPLAINED
+The icons open the Refinery, Ore Finder, Blueprints, Missions, Wallet and Notes; a second click closes them. The game keeps the keyboard. In the mobiGlas the pointer works the same.	
+
+# src/gui/NewsWindow.cpp  EXPLAINED
+Every other click goes through the overlay to the game.	
+
+# src/gui/NewsWindow.cpp  EXPLAINED
+Or untick Settings › Overlay › Clicks go through to the game: the overlay’s buttons then work without Alt-Tab.	
+
+# src/gui/NewsWindow.cpp  EXPLAINED
+Size and place	
+
+# src/gui/NewsWindow.cpp  EXPLAINED
+Settings › Overlay sets its opacity, its text size and its size – the icons beside it grow with it. On the overlay, drag its lower right corner, or change the text size with Ctrl + and Ctrl -.	
+
+# src/gui/NewsWindow.cpp  EXPLAINED
+To move it, bring Bedrock in front and drag it anywhere: over the game it stays put. The six dots under the icons move them on their own; a double click on them puts them back beside the overlay.	
+
+# src/gui/NewsWindow.cpp  EXPLAINED
+Both keep their place after a restart.	
+
+# src/gui/NewsWindow.cpp  EXPLAINED; src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Ore under the signal marker	
+
+# src/gui/NewsWindow.cpp  EXPLAINED
+While you scan, Bedrock writes the ore a signature stands for under the marker – Bexalite ×3 under 10,800 – and moves it with the marker as you look around, for an exact match only. A target ore blinks red for 10 seconds.	
+
+# src/gui/NewsWindow.cpp  EXPLAINED
+On or off under Settings › Overlay › Ore under the signal marker.	
+
+# src/gui/NewsWindow.cpp  EXPLAINED
+The game’s language file	
+
+# src/gui/NewsWindow.cpp  EXPLAINED
+Your contract list shows which contracts pay out blueprints – [BP] in the title, the ones you don’t own yet in blue – and most say how hard they are and what they bring, many also where they go.	
+
+# src/gui/NewsWindow.cpp  EXPLAINED
+Components carry class, size and grade – Mil/1/D Tundra – and missiles their tracking signal and size, [IR10].	
+
+# src/gui/NewsWindow.cpp  EXPLAINED
+Bedrock keeps the file up to date with your blueprints and after each patch.	
+
+# src/gui/NewsWindow.cpp  EXPLAINED
+Other language packs stay in use, translations too. In an English pack, contracts with Bedrock’s marks show Bedrock’s text; a translation keeps its own, with the marks added. The original is saved beside it as global.ini.before-bedrock and comes back when you untick both boxes.	
+
+# src/gui/NewsWindow.cpp  EXPLAINED
+The rock scanner works with any pack in Latin letters. Refinery and trade terminals, the Fabricator and your ship’s laser and modules are read in English only.	
+
 # src/gui/NewsWindow.cpp  MinerGUI::drawTour; src/gui/UexCard.cpp  MinerGUI::drawUexCard
 Done	
+
+# src/gui/NewsWindow.cpp  MinerGUI::drawTour
+explained	
+
+# src/gui/NewsWindow.cpp  MinerGUI::drawTour
+Use Bedrock’s language file	
+
+# src/gui/NewsWindow.cpp  MinerGUI::drawTour; src/gui/SettingsWindow.cpp  MinerGUI::paintSettings
+Show blueprints in the game's contracts	
+
+# src/gui/NewsWindow.cpp  MinerGUI::drawTour
+Also at the top of the Blueprints window and under Settings › Star Citizen.	
 
 # src/gui/NewsWindow.cpp  MinerGUI::drawTour
 Turn on Game Telemetry.	
@@ -3131,7 +3212,7 @@ Sound for target ores
 # src/gui/NewsWindow.cpp  MinerGUI::drawTour
 Settings › General: Play a sound for target ores – a ping when the signature scan finds an ore you are looking for. Choose sound takes a WAV or MP3 of your own, 5 seconds at most.	
 
-# src/gui/NewsWindow.cpp  MinerGUI::drawTour
+# src/gui/NewsWindow.cpp  MinerGUI::drawTour; src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 LIVE and PTU	
 
 # src/gui/NewsWindow.cpp  MinerGUI::drawTour
@@ -3294,9 +3375,6 @@ Empty
 Confirm delete	
 
 # src/gui/NotesWindow.cpp  MinerGUI::drawNotes
-Delete	
-
-# src/gui/NotesWindow.cpp  MinerGUI::drawNotes
 Rename	
 
 # src/gui/NotesWindow.cpp  MinerGUI::drawNotes
@@ -3340,6 +3418,9 @@ Moved to trash
 
 # src/gui/NotesWindow.cpp  MinerGUI::handleNotesMessage
 Could not be moved	
+
+# src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner; src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard; src/gui/WindowFrame.cpp  MinerGUI::createControls; and 1 more
+Ore Finder	
 
 # src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
 Select a place before the trip · Ores mined there, highest chance first	
@@ -3504,10 +3585,10 @@ game data 5.0
 UEX account · Reporting on	
 
 # src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
-F / Esc: Close	
+Esc: Close	
 
 # src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
-F / Esc: Close  ·  Tick an ore to highlight it in scans	
+Esc: Close  ·  Tick an ore to highlight it in scans	
 
 # src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
 \s ·  Scroll for more places	
@@ -3603,6 +3684,9 @@ Ag\nAg
 \saUEC /\s	
 
 # src/gui/OreFinderWindow.cpp  MinerGUI::paintMarketColumn
+Q	
+
+# src/gui/OreFinderWindow.cpp  MinerGUI::paintMarketColumn
 Click a listing to open it on uexcorp.space and message the player	
 
 # src/gui/OreFinderWindow.cpp  MinerGUI::paintMarketColumn
@@ -3649,6 +3733,9 @@ RES
 
 # src/gui/Overlay.cpp  MinerGUI::drawCompactRock; src/gui/SettingsWindow.cpp  MinerGUI::drawOverlaySample
 INST	
+
+# src/gui/Overlay.cpp  MinerGUI::drawCompactRock
+DIST	
 
 # src/gui/Overlay.cpp  MinerGUI::drawCompactRock
 RECOMMENDED LOADOUT -\s	
@@ -3719,7 +3806,7 @@ Reading older game logs
 # src/gui/PluginsPage.cpp  MinerGUI::pluginListPieces
 Update to {0}	
 
-# src/gui/PluginsPage.cpp  MinerGUI::pluginListPieces
+# src/gui/PluginsPage.cpp  MinerGUI::pluginListPieces; src/gui/SettingsWindow.cpp  MinerGUI::explainedRow
 Open	
 
 # src/gui/PluginsPage.cpp  MinerGUI::pluginListPieces
@@ -3867,7 +3954,7 @@ No station above base yield
 \s  ·   Yield only	
 
 # src/gui/RefineryWindow.cpp  MinerGUI::paintRefinery
-R / Esc: Close  ·  Yields verified against a real work order  ·  Cost and time measured for aluminium, other ores scaled	
+Esc: Close  ·  Yields verified against a real work order  ·  Cost and time measured for aluminium, other ores scaled	
 
 # src/gui/RockHeads.cpp  MinerGUI::headPlace
 LEFT	
@@ -4406,6 +4493,12 @@ RARITY
 # src/gui/SettingsWindow.cpp  MinerGUI::drawMainSample
 2 LASERS REQUIRED	
 
+# src/gui/SettingsWindow.cpp  MinerGUI::explainedRow
+HELP	
+
+# src/gui/SettingsWindow.cpp  MinerGUI::explainedRow
+The overlay, its icons and the game’s language file	
+
 # src/gui/SettingsWindow.cpp  MinerGUI::paintSettings
 Changes apply immediately	
 
@@ -4479,9 +4572,6 @@ Not changed -\s
 GAME TEXTS	
 
 # src/gui/SettingsWindow.cpp  MinerGUI::paintSettings
-Show blueprints in the game's contracts	
-
-# src/gui/SettingsWindow.cpp  MinerGUI::paintSettings
 COLOURS	
 
 # src/gui/SettingsWindow.cpp  MinerGUI::paintSettings
@@ -4522,6 +4612,12 @@ Show in screen captures
 
 # src/gui/SettingsWindow.cpp  MinerGUI::paintSettings
 OBS and Discord see it too; Bedrock can't read the game under it	
+
+# src/gui/SettingsWindow.cpp  MinerGUI::paintSettings
+Clicks go through to the game	
+
+# src/gui/SettingsWindow.cpp  MinerGUI::paintSettings
+While the game is in front. Off: the overlay's buttons work without Alt-Tab	
 
 # src/gui/SettingsWindow.cpp  MinerGUI::paintSettings
 PHONE OR TABLET	
@@ -4742,6 +4838,108 @@ Refinery jobs…
 # src/gui/UexCard.cpp  MinerGUI::drawUexCard
 Skip	
 
+# src/gui/WalletActivityCard.cpp  activityName
+Mining	
+
+# src/gui/WalletActivityCard.cpp  activityName
+Trading	
+
+# src/gui/WalletActivityCard.cpp  nameW; src/gui/WalletPage.cpp  walletWhatW
+cargo	
+
+# src/gui/WalletActivityCard.cpp  nameW; src/gui/WalletPage.cpp  walletWhatW
+Contract completed	
+
+# src/gui/WalletActivityCard.cpp  sectionsOf
+ORE SOLD	
+
+# src/gui/WalletActivityCard.cpp  sectionsOf
+CONTRACTS	
+
+# src/gui/WalletActivityCard.cpp  sectionsOf; src/gui/WalletPage.cpp  walletWhatW
+Insurance claim	
+
+# src/gui/WalletActivityCard.cpp  sectionsOf
+1 order	
+
+# src/gui/WalletActivityCard.cpp  sectionsOf
+orders	
+
+# src/gui/WalletActivityCard.cpp  sectionsOf
+COSTS	
+
+# src/gui/WalletActivityCard.cpp  sectionsOf
+SOLD	
+
+# src/gui/WalletActivityCard.cpp  sectionsOf
+BOUGHT	
+
+# src/gui/WalletActivityCard.cpp  sectionsOf; src/gui/WalletPage.cpp  MinerGUI::drawWalletPage
+EARNED	
+
+# src/gui/WalletActivityCard.cpp  sectionsOf; src/gui/WalletPage.cpp  MinerGUI::drawWalletPage
+SPENT	
+
+# src/gui/WalletActivityCard.cpp  MinerGUI::drawWalletActivity
+BY ACTIVITY	
+
+# src/gui/WalletActivityCard.cpp  MinerGUI::drawWalletActivity
+an hour	
+
+# src/gui/WalletChange.cpp  MinerGUI::drawWalletExport; src/gui/WalletChange.cpp  MinerGUI::exportWalletCsv
+Export CSV	
+
+# src/gui/WalletChange.cpp  MinerGUI::drawWalletKind
+KIND	
+
+# src/gui/WalletChange.cpp  MinerGUI::drawWalletKind
+Not in the game's log	
+
+# src/gui/WalletChange.cpp  MinerGUI::exportWalletCsv
+Bedrock wallet	
+
+# src/gui/WalletChange.cpp  MinerGUI::exportWalletCsv
+CSV file (*.csv)	
+
+# src/gui/WalletGoalCard.cpp  shareW
+{0} %	
+
+# src/gui/WalletGoalCard.cpp  MinerGUI::drawWalletGoalRow; src/gui/WalletGoalCard.cpp  MinerGUI::drawWalletGoalPicker
+GOAL	
+
+# src/gui/WalletGoalCard.cpp  MinerGUI::drawWalletGoalRow
+Set a goal	
+
+# src/gui/WalletGoalCard.cpp  MinerGUI::drawWalletGoalRow
+about {0} h	
+
+# src/gui/WalletGoalCard.cpp  MinerGUI::drawWalletGoalPicker
+Remove goal	
+
+# src/gui/WalletGoalCard.cpp  MinerGUI::drawWalletGoalPicker; src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Ship	
+
+# src/gui/WalletGoalCard.cpp  MinerGUI::drawWalletGoalPicker; src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard; src/gui/WindowFrame.cpp  MinerGUI::drawRail; and 1 more
+Gear	
+
+# src/gui/WalletGoalCard.cpp  MinerGUI::drawWalletGoalPicker
+Amount	
+
+# src/gui/WalletGoalCard.cpp  MinerGUI::drawWalletGoalPicker
+Search ships	
+
+# src/gui/WalletGoalCard.cpp  MinerGUI::drawWalletGoalPicker
+Search gear	
+
+# src/gui/WalletGoalCard.cpp  MinerGUI::drawWalletGoalPicker
+Amount in aUEC	
+
+# src/gui/WalletGoalCard.cpp  MinerGUI::drawWalletGoalPicker
+UEX prices	
+
+# src/gui/WalletGoalCard.cpp  MinerGUI::drawWalletGoalPicker
+cheapest shop	
+
 # src/gui/WalletPage.cpp  walletWhatW
 {0} each	
 
@@ -4749,16 +4947,7 @@ Skip
 Refinery order	
 
 # src/gui/WalletPage.cpp  walletWhatW
-Insurance claim	
-
-# src/gui/WalletPage.cpp  walletWhatW
-Contract completed	
-
-# src/gui/WalletPage.cpp  walletWhatW
 Contract: {0}	
-
-# src/gui/WalletPage.cpp  walletWhatW
-cargo	
 
 # src/gui/WalletPage.cpp  walletWhatW
 Sold {0} SCU {1}	
@@ -4778,11 +4967,29 @@ Sold {0}
 # src/gui/WalletPage.cpp  walletWhatW
 Bought {0}	
 
+# src/gui/WalletPage.cpp  balanceLabel
+BALANCE	
+
 # src/gui/WalletPage.cpp  dayName; src/gui/WalletPage.cpp  MinerGUI::drawWalletPage
 TODAY	
 
 # src/gui/WalletPage.cpp  dayName
 YESTERDAY	
+
+# src/gui/WalletPage.cpp  periodName
+LAST 7 DAYS	
+
+# src/gui/WalletPage.cpp  periodName
+LAST 30 DAYS	
+
+# src/gui/WalletPage.cpp  periodName
+ALL DAYS	
+
+# src/gui/WalletPage.cpp  periodDates
+1 day	
+
+# src/gui/WalletPage.cpp  periodDates
+{0} days	
 
 # src/gui/WalletPage.cpp  MinerGUI::drawWalletPage
 In\s	
@@ -4795,9 +5002,6 @@ In\s
 
 # src/gui/WalletPage.cpp  MinerGUI::drawWalletPage
 In all	
-
-# src/gui/WalletPage.cpp  MinerGUI::drawWalletPage
-BALANCE	
 
 # src/gui/WalletPage.cpp  MinerGUI::drawWalletPage
 since\s	
@@ -4875,16 +5079,52 @@ aUEC an hour
 Nothing	
 
 # src/gui/WalletPage.cpp  MinerGUI::drawWalletPage
-EARNED	
-
-# src/gui/WalletPage.cpp  MinerGUI::drawWalletPage
-SPENT	
-
-# src/gui/WalletPage.cpp  MinerGUI::drawWalletPage
 EARLIER DAYS	
 
-# src/gui/WalletPage.cpp  MinerGUI::drawWalletPage
+# src/gui/WalletPage.cpp  MinerGUI::drawWalletPage; src/gui/WalletPage.cpp  MinerGUI::drawWalletBars
 DAYS	
+
+# src/gui/WalletPage.cpp  MinerGUI::drawWalletPeriodRow
+Today	
+
+# src/gui/WalletPage.cpp  MinerGUI::drawWalletPeriodRow
+7 days	
+
+# src/gui/WalletPage.cpp  MinerGUI::drawWalletPeriodRow
+30 days	
+
+# src/gui/WalletPage.cpp  MinerGUI::drawWalletBars
+WEEKS	
+
+# src/gui/WalletPage.cpp  MinerGUI::drawWalletBars
+Best	
+
+# src/gui/WalletPage.cpp  MinerGUI::drawWalletBars
+week of {0}	
+
+# src/gui/WalletSplitPanel.cpp  MinerGUI::drawWalletSplit
+SPLIT	
+
+# src/gui/WalletSplitPanel.cpp  MinerGUI::drawWalletSplit
+Among	
+
+# src/gui/WalletSplitPanel.cpp  MinerGUI::drawWalletSplit
+players	
+
+# src/gui/WalletSplitPanel.cpp  MinerGUI::drawWalletSplit
+each	
+
+# src/gui/WalletSplitPanel.cpp  MinerGUI::drawWalletSplit
+Refinery order {0} first	
+
+# src/gui/WalletSplitPanel.cpp  MinerGUI::drawWalletSplit
+Copy {0}	
+
+# src/gui/WalletWindow.cpp  MinerGUI::createWalletWindow
+Bedrock · Wallet	
+
+# src/gui/WalletWindow.cpp  MinerGUI::drawWalletWindowHead; src/gui/WindowFrame.cpp  MinerGUI::drawHeader
+aUEC from Game Telemetry	
 
 # src/gui/Wanted.cpp  MinerGUI::rockPartQuality
 Any quality	
@@ -4910,17 +5150,608 @@ Mostly\s
 # src/gui/Wanted.cpp  MinerGUI::contractMoment
 Accepted	
 
-# src/gui/Wanted.cpp  MinerGUI::contractMoment
-Available in ~	
-
-# src/gui/Wanted.cpp  MinerGUI::contractMoment
-Available shortly	
-
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 What’s new	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 Version {0}  ·  Changes since your previous version	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+24 December	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Thanks to everyone who gave feedback and to everyone who joined the	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Bedrock Discord to make talking easier! The conversations inspired	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Bedrock and led to many small reworks and improvements.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Happy Luminalia to everyone!	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+TECHNICAL	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Reader rebuilt	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Bedrock reads the screen with three small neural networks: one finds the	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+scan panel, one reads its lines, and one reads the rest, like terminals,	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+signatures and your loadout. Until now a part of OpenCV, a big image	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+library, ran them. Now an engine of Bedrock’s own does, written for just	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+these three.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Why: running the networks is nearly all the work in reading a rock, and	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+OpenCV’s part is made to run almost any network. That made it slow with	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+ours, and it brought 19 MB of files along.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+What it brings: Bedrock reads a rock about three times as fast, with about	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+a third less memory. The figures come sooner, and your CPU has more	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+left for the game. The networks are the same, and so is what they read: on	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+8,871 recorded pictures, the new engine read every line as the old	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+one did.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Old mining HUD removed	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Star Citizen 5.0 replaced the mining HUD, but Bedrock still carried every	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+reader for the old one: over 11,000 lines of code. With them gone, there’s	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+one set of readers to adapt when the HUD changes again. The rest of the	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+code was tidied up as well; nothing you see changes.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Less work outside mining ships	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+In a ship without a mining laser, Bedrock scans once a second after a	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+minute without a signature and stops looking for the scan panel. The next	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+signature brings back the full pace. Going by our logs, that halves the	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+time it spends scanning there.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Background jobs	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+When one fails, like loading prices or sending a report, Bedrock carries on	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+without it. In 3.1 that could close Bedrock.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Saving	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Your blueprints, refinery orders, trades and notes are written to a new file	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+before the old one is replaced, so a full disk can’t cut them short.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+NEW	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Any language pack	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Until now you had to choose between a language pack and Bedrock’s	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+marks in the game’s texts, like [BP]. Now Bedrock adds its marks to the	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+pack you use, as long as one of the two boxes under Settings › Star	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Citizen is ticked.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+A translation keeps all its texts and gets the marks behind them, in	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+English. In an English pack, contracts with Bedrock’s marks show the	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+game’s text with them instead of the pack’s; everything else stays the	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+pack’s. Untick both boxes and your pack is back as it was: Bedrock keeps	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+it beside its own file, as global.ini.before-bedrock.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Blueprints and contracts are read from the game’s log in the pack’s	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+language, and the rock scanner knows the pack’s labels in any language	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+with Latin letters. With StarStrings it often missed rocks over bright	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+ground and in the MOLE’s turrets. Refinery and trade terminals, the	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Fabricator and your ship’s laser and modules are read in English only.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Contract terms in the game	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Tick Show blueprints in the game’s contracts under Settings › Star Citizen,	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+and a contract’s description in the game also says what applies: the	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+cooldown, the rank and the reputation it starts at, the region of Pyro, the	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+buy-in, and whether it can’t be shared or comes only once. Where ranks	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+share a title, it shows each one’s reputation, like 100/400 STD.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Its blueprints are grouped by what you see, like Board · HRT · Planet,	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+instead of the game’s internal names. The texts go into LIVE and HOTFIX	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+at once, so they’re there when you switch.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Icons beside the overlay	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+The Refinery, Ore Finder, Blueprints, Missions, Wallet and Notes without	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+leaving the game: hold F, as in the game, and click an icon beside the	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+overlay. A second click closes the window, and the game keeps the	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+keyboard. The six dots under the icons move them; a double click on the	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+dots puts them back.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Or press Delete: Bedrock’s open windows come in front of the game, and	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Delete again goes back to it.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+A frame round the overlay shows when Bedrock is in front. Untick	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Settings › Overlay › Clicks go through to the game, and the overlay’s own	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+buttons work without Alt-Tab.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Distance in the overlay	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+The overlay shows how far away the rock is, in yellow where your laser no	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+longer has its full power. If a rock takes less than your laser’s minimum,	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Bedrock says how far to back away and which laser power to set there,	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+now for much smaller rocks too.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Savings goal	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Click Set a goal under your balance in the Wallet and pick a ship, gear or	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+an amount of aUEC – ships and gear at UEX’s price in the cheapest shop.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+The Wallet then shows how far along you are and about how many hours	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+it takes at what you made an hour in the last 7 days. Only in LIVE’s wallet.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Summary by activity	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+The Wallet’s Summary covers Today, 7 days, 30 days or All. BY ACTIVITY	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+there splits your money into Mining, Contracts, Trading and Other, with	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+the time played and aUEC an hour. Click a row to open it – Mining lists	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+the ore you sold, the contracts, the costs and your time in each ship.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Split an income	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Click an income on the Wallet’s Day tab to split it among 2 to 20 players.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+The matching refinery order is taken off first, and Copy puts one share on	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+the clipboard.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Kinds and export	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Click a change the game’s log doesn’t explain on the Day tab to give it its	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+kind: Fuel and repair, Fines, Transfers, Food and drink, Medical, Items or	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Other. Export CSV, beside the tabs, saves every change to a CSV file.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Sales against UEX	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Beside a sale, the Wallet compares your price with the best on UEX in that	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+system: BEST IN STANTON, or 4 % UNDER CRU-L1 where a terminal pays	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+more. Only in LIVE’s wallet.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Blueprints read at a Fabricator	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+While Bedrock reads a Fabricator, the foot of the main window lists the	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+last ten blueprints it read. New ones are marked New.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Five pages on the overlay, its icons, the ore under the signal marker and	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+the game’s language file. They open once by themselves; later you find	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+them under Settings › General.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+CHANGED	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+PTU money no longer mixes with LIVE’s: the PTU and the other test	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+channels each have a wallet of their own now. HOTFIX shares LIVE’s, as it’s	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+the same character. On the PTU the balance reads BALANCE  ·  PTU. The	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+first start splits your wallet once: its PTU sessions move to PTU’s wallet,	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+and a copy of the old one is kept.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Windows that fit the screen	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Blueprints, Ore Finder, Refinery, Missions, Settings and News open no	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+taller than their screen. Drag the top or bottom edge for another height.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+A window shorter than its page scrolls, with the wheel or the bar on its	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+right. Without a window size of your own, Bedrock picks one for the	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+screen it is on: 100 % on a 1080 px screen.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Only contracts the game offers	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Missions and Blueprints no longer list the 446 contracts the game has	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+switched off.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Cooldowns	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+60 contracts had a wrong one, and 51 that come only once didn’t say so.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Long cooldowns read in hours or days, and the Grind Planner counts	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+them to the end; it used to forget a contract after three hours.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Blueprints list	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Mining lasers and fuel nozzles are under SHIP, trousers under ARMOR &	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+CLOTHING; they stood at the end, under HANDHELD. Every material	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+shows now (Yormandi Eye was missing), and long names end before	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+their count.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+O still switches to the overlay and back. The other single-letter keys in	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Bedrock’s windows are gone: L, B, G, N, F, R and Q. F1 lists the keys that	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+are left.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+FIXED	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Asteroids beside Nyx I	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+In the asteroid field beside Nyx I, Bedrock took asteroids for rocks from its	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+ground: it showed them seconds late, with the wrong ore for their	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+signature, and rated your laser far too weak. It tells them apart by their	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+mass and SCU now.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Laser and modules	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Bedrock didn’t read them off the mining HUD in extraction mode, and	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+could miss them in fracture mode with modules fitted. It reads both now,	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+so its laser power fits your ship.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Rock scans	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Shared scans carry the rock’s composition again. It was missing since 3.1.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Beryl	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Its new quality values in 5.0 hold only in Nyx, but Bedrock expected them	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+everywhere. Rocks with Beryl in Stanton and Pyro show the right	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+composition again, refinery orders keep their Beryl, and in the Ore Finder	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+its quality matches the system you pick.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Raw materials	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Refinery orders left out Raw Ouratite, and the UEX Datarunner raw ice,	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+silicon, ouratite and hephaestanite. Both know them now, by StarStrings’	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+and ExoAE’s names too. And in a translated game, a heavy refinery	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+workload no longer counts as moderate.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+386 of Covalex’s hauls within Stanton were missing. 403 contracts now	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+name their system, hauling titles show their rank and size, and the ship	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+heists in Pyro are listed under Bit Zeros.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Recipes	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+247 armor pieces showed a Damage Mitigation bonus of up to +15 % on	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+a material that gives none, and the Parallax rifles counted Carinite’s	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Impact Force twice. Monolith Helmet Shadowflux and the Dominance-2	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Scattergun were missing. Power plants count their Power Pips in	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+whole pips.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Fabricator in the Greycat MFC	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Bedrock didn’t find the list on its screen, so it marked nothing. It reads	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+it now.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Purchases with auto-loading	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+With auto-loading, a terminal charges a fee on top of the price, and the	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Wallet couldn’t tell what the money was for. It lists the purchase now.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+More goods have their name, like ship ammunition and countermeasures,	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+and a purchase in Levski right after you log in there says Levski instead	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+of Nyx.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Contracts in the Wallet	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+They’re listed by their title alone, without the marks Bedrock or a	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+language pack puts behind it in the game.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Ores in the overlay	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Set to Line, the overlay left out ores that didn’t fit. They go on a second	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+line now.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Overlay on another screen	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Dragged onto a screen with another Windows display scale, the overlay	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+could switch between the two scales without end, and Bedrock froze. It	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+now takes the new screen’s scale once.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Overlay at 125 %	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Letters after an M no longer stand apart, as in ALUM INUM.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Closing	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+While a server didn’t answer, Bedrock kept running after you closed it. It	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+waits three seconds at most now, longer only for its own update or your	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+feedback message.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+LINUX	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Wayland	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+3.1 was meant to read a game running on the Wayland desktop itself, but	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+its AppImage was built without that part. It’s in now: share the game’s	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+window or its screen when your desktop asks. The overlay stays over the	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+full-screen game, and clicks go through it as on Windows.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Game.log	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Bedrock finds it through the running game, wherever the game is	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+installed. Without it, 3.1 read no rocks.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Typing	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Letters typed into a search stay there. In 3.1 a q in it closed Bedrock.	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 19 December	
@@ -4945,9 +5776,6 @@ Plugins: Wikelo 1.0.2 has the trades new in Star Citizen 5.0.
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 Update it under Plugins.	
-
-# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
-NEW	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 Bedrock reads 5.0’s new mining HUD. Every reader is new for it: the rock	
@@ -4978,9 +5806,6 @@ In 5.0 the Golem takes only the Pitman head, and Bedrock offers no other.
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 In 5.0 the Pitman fits the Prospector and the Hyun too.	
-
-# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
-Ore under the signal marker	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 While you scan, Bedrock writes the ore under the game’s signal marker –	
@@ -5325,9 +6150,6 @@ Blackbox backups along.
 Window size is a slider now, 80 to 250 %.	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
-CHANGED	
-
-# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 The overlay now shows in screen captures, in OBS, Discord or Virtual	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
@@ -5335,12 +6157,6 @@ Desktop; Bedrock still doesn’t read the game under it. To keep it out
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 while the scan runs, untick Show in screen captures in Settings › Overlay.	
-
-# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
-FIXED	
-
-# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
-Typing	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 In the fields you type in – the searches, Feedback, a ship’s name – the	
@@ -5636,9 +6452,6 @@ Aslarite, Gold, Quartz, Silicon and Tin now weigh what 501 shared rock
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 scans say they weigh. Thank you for sharing them.	
 
-# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard; src/gui/WindowFrame.cpp  MinerGUI::drawRail; src/gui/WindowFrame.cpp  MinerGUI::drawHeader
-Gear	
-
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 The shop lists load when Bedrock starts, so the page has its prices as soon	
 
@@ -5653,9 +6466,6 @@ Bedrock reads the screen only while Star Citizen runs and isn’t minimized.
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 Before, it went on reading whatever else was there.	
-
-# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
-Rock scans	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 Each rock is sent once, with its list even when the list is read late, and with	
@@ -5712,9 +6522,6 @@ A rock’s SCU stays on the card between looks. It went blank now and
 then, and the SCU of each part of the list with it.	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
-Laser and modules	
-
-# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 4.10.3 added a row to the laser’s table on the Prospector’s and the	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
@@ -5725,9 +6532,6 @@ Golem
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 On an HDR desktop, Bedrock reads the Golem’s rock panel too.	
-
-# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
-Ship	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 When the game’s log misses which ship you boarded, Bedrock tells the	
@@ -6864,9 +7668,6 @@ Every window has been redesigned with cards and frosted glass.
 28 September	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
-LINUX	
-
-# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 Bedrock runs on Linux	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
@@ -7389,9 +8190,6 @@ Star Citizen 5.0  ·
 Crews, Discord and feedback	
 
 # src/gui/WindowFrame.cpp  MinerGUI::drawHeader
-aUEC from Game Telemetry	
-
-# src/gui/WindowFrame.cpp  MinerGUI::drawHeader
 by Ravaxx	
 
 # src/gui/WindowFrame.cpp  MinerGUI::drawHeader
@@ -7399,6 +8197,9 @@ Star Citizen must run in Borderless Window mode
 
 # src/gui/WindowFrame.cpp  MinerGUI::drawHeader
 Set in Options › Graphics › Window Mode - Capture stays black in Fullscreen	
+
+# src/gui/WindowFrame.cpp  MinerGUI::drawKioskReads
+New	
 
 # src/gui/WindowFrame.cpp  MinerGUI::drawFooter
 Backup / restore data	
