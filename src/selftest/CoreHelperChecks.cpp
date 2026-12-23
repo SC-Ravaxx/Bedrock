@@ -213,7 +213,7 @@ void checkCoreHelpers(bool& allPassed) {
         SCMiner::appendJsonText(appended, raw);
         allPassed &= check(SCMiner::jsonText(raw) == want && appended == "x:" + want &&
                                SCMiner::jsonText("") == "\"\"" && SCMiner::UexReports::jsonText(raw) == want &&
-                               SCMiner::Plugins::jsonText(raw) == want && SCMiner::PhoneServer::jsonString(raw) == want,
+                               SCMiner::PhoneServer::jsonString(raw) == want,
                            "JSON text: a quote, a backslash, a line break, CR and tab are escaped by name, other "
                            "control bytes as \\u00xx, DEL and UTF-8 stand as they are - under every old name alike");
         // ...and none of those three reaches Feedback's writer: its texts are

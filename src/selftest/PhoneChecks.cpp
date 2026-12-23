@@ -43,7 +43,7 @@ void checkPhone(bool& allPassed) {
                                routeOf("/0123456789ab/../state") == PhoneServer::Route::NotFound &&
                                routeOf("/favicon.ico") == PhoneServer::Route::NotFound,
                            "phone: without the token, or with a wrong one, nothing is there");
-        allPassed &= check(PhoneServer::jsonString("a\"b\\c\nd\x01") == "\"a\\\"b\\\\c\\nd\\u0001\"",
+        allPassed &= check(SCMiner::jsonText("a\"b\\c\nd\x01") == "\"a\\\"b\\\\c\\nd\\u0001\"",
                            "phone: a string escaped for JSON");
         const std::string t1 = PhoneServer::newToken(), t2 = PhoneServer::newToken();
         allPassed &= check(t1.size() == 12 && PhoneServer::tokenOk(t1) && t1 != t2 && !PhoneServer::tokenOk("0123") &&

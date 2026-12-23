@@ -17,7 +17,6 @@ namespace SCMiner {
 namespace RefineryShare {
 
 std::string body(const Reading& r, const std::string& bedrockVersion, int gameVersion, const std::string& channel) {
-    using UexReports::jsonText;
     std::ostringstream out;
     out << "{\"v\":1,\"bedrock\":" << jsonText(bedrockVersion);
     if (gameVersion > 0) out << ",\"game\":" << jsonText(GameLogLine::versionText(gameVersion));

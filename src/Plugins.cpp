@@ -260,11 +260,6 @@ bool toJson(lua_State* L, int index, std::string& out, int depth, std::string& w
 
 }  // namespace
 
-// (MiniJson.h's, under the name the plugins' callers know)
-std::string jsonText(std::string_view text) {
-    return SCMiner::jsonText(text);
-}
-
 // ---- keys and signatures -----------------------------------------------------
 
 namespace {

@@ -195,8 +195,6 @@ bool needsNewerBedrock(const std::string& needs, const std::string& bedrock);
 // offer's oldest Bedrock, "" or not newer than `bedrock`)
 bool updateOffered(const std::string& installed, const std::string& offered, const std::string& needs,
                    const std::string& bedrock);
-// A text as a JSON string, quotes and all
-std::string jsonText(std::string_view text);
 // A plugin's id or a data file's name: lower-case letters, figures, - and _
 bool plainName(const std::string& name, size_t longest);
 
