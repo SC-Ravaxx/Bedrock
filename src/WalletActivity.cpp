@@ -107,14 +107,14 @@ std::vector<Piece> piecesOf(const Wallet::Change& c, const WalletGoods& goods) {
         return out;
     }
     const std::string kind = walletKindOf(c.what);
-    if (kind == "Contracts") {
+    if (kind == WalletKind::CONTRACTS) {
         const std::string title = startsWith(c.what, "Contract: ") ? c.what.substr(10) : c.what;
         const bool order = gatheringOrder(c.what);
         out.push_back({order ? WalletActivity::Mining : WalletActivity::Contracts, order ? Part::Order : Part::Contract,
                        title, "", 0.0, c.delta});
-    } else if (kind == "Refinery" || kind == "Mining gear") {
+    } else if (kind == WalletKind::REFINERY || kind == WalletKind::MINING_GEAR) {
         out.push_back({WalletActivity::Mining, Part::Cost, kind, "", 0.0, c.delta});
-    } else if (kind == "Insurance claims" && shipMines(afterDot(c.what))) {
+    } else if (kind == WalletKind::CLAIMS && shipMines(afterDot(c.what))) {
         // "Insurance claim · Argo MOLE": a ship that mines
         out.push_back({WalletActivity::Mining, Part::Cost, "Insurance claim", afterDot(c.what), 0.0, c.delta});
     } else {
@@ -224,7 +224,7 @@ WalletGoods walletGoods(const std::vector<Wallet::Session>& sessions, long long 
         for (const Wallet::Change& c : s.changes) {
             const long long played = before + (std::max)(0LL, c.at - s.from);
             expire(played);
-            if (walletKindOf(c.what) == "Insurance claims") {
+            if (walletKindOf(c.what) == WalletKind::CLAIMS) {
                 board.clear();   // (the goods went with a ship)
                 continue;
             }

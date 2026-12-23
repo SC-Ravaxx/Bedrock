@@ -302,15 +302,15 @@ bool eventOf(const RefineryOrder& order, MoneyEvent& out) {
 }
 
 std::string walletKindOf(const std::string& what) {
-    if (what.empty()) return TR_NOOP("Not known");
+    if (what.empty()) return WalletKind::NOT_KNOWN;
     if (isHandKind(what)) return what;   // set by hand: the kind itself
     const auto starts = [&](const char* head) { return what.rfind(head, 0) == 0; };
-    if (starts("Contract")) return TR_NOOP("Contracts");
-    if (starts("Insurance claim")) return TR_NOOP("Insurance claims");
-    if (starts("Refinery order")) return TR_NOOP("Refinery");
-    if (!starts("Bought ") && !starts("Sold ")) return TR_NOOP("Items");
+    if (starts("Contract")) return WalletKind::CONTRACTS;
+    if (starts("Insurance claim")) return WalletKind::CLAIMS;
+    if (starts("Refinery order")) return WalletKind::REFINERY;
+    if (!starts("Bought ") && !starts("Sold ")) return WalletKind::ITEMS;
     // a terminal's deal is in SCU: "Sold 35 SCU Quantainium", two of them together
-    if (what.find(" SCU ") != std::string::npos) return TR_NOOP("Commodities");
+    if (what.find(" SCU ") != std::string::npos) return WalletKind::COMMODITIES;
     // a shop's: the item, without how many and what one cost
     std::string item = what.substr(what.find(' ') + 1);
     const size_t times = item.find(" \xC3\x97 ");
@@ -318,13 +318,13 @@ std::string walletKindOf(const std::string& what) {
     const size_t dot = item.find(" \xC2\xB7 ");
     if (dot != std::string::npos) item.erase(dot);
     for (const MiningLaser& l : MINING_LASERS) {
-        if (item == l.name) return TR_NOOP("Mining gear");
+        if (item == l.name) return WalletKind::MINING_GEAR;
     }
     for (const MiningModule& m : MINING_MODULES) {
-        if (item == m.name) return TR_NOOP("Mining gear");
+        if (item == m.name) return WalletKind::MINING_GEAR;
     }
     for (const MiningGadget& g : MINING_GADGETS) {
-        if (item == g.name) return TR_NOOP("Mining gear");
+        if (item == g.name) return WalletKind::MINING_GEAR;
     }
     const std::string low = TextTools::lowerAscii(item);
     const auto has = [&](std::initializer_list<const char*> words) {
@@ -334,13 +334,13 @@ std::string walletKindOf(const std::string& what) {
         return false;
     };
     // (a rifle's magazine is ammunition, not a rifle)
-    if (has({"magazine", "battery", "ammo", "cartridge", "rounds", "_mag"})) return TR_NOOP("Ammunition");
-    if (has({"medpen", "medgun", "medical", "medkit"})) return TR_NOOP("Medical");
+    if (has({"magazine", "battery", "ammo", "cartridge", "rounds", "_mag"})) return WalletKind::AMMUNITION;
+    if (has({"medpen", "medgun", "medical", "medkit"})) return WalletKind::MEDICAL;
     if (has({"rifle", "pistol", "smg", "shotgun", "sniper", "lmg", "launcher", "knife", "grenade", "railgun"})) {
-        return TR_NOOP("Weapons");
+        return WalletKind::WEAPONS;
     }
-    if (has({"helmet", "armor", "armour", "undersuit", "backpack", " core", " arms", " legs"})) return TR_NOOP("Armor");
-    return TR_NOOP("Items");
+    if (has({"helmet", "armor", "armour", "undersuit", "backpack", " core", " arms", " legs"})) return WalletKind::ARMOR;
+    return WalletKind::ITEMS;
 }
 
 std::string whatMade(long long at, long long delta, const std::vector<MoneyEvent>& events) {

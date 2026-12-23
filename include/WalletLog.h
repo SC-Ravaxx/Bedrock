@@ -24,6 +24,7 @@
 // others by the time alone. In the game of 20 Nov 2026 the balance moved
 // half a second before a claim's line, and with a contract's end.
 //
+#include "Lang.h"
 #include "RefineryOrders.h"
 #include "ShipBook.h"
 #include "TradeBook.h"
@@ -115,10 +116,26 @@ bool eventOf(const RefineryOrder& order, MoneyEvent& out);
 // and whose sign fits, a quarter of a minute either side. "" for none.
 std::string whatMade(long long at, long long delta, const std::vector<MoneyEvent>& events);
 
+// The kinds walletKindOf gives, in English as the wallet's summary keys them:
+// the activity split and the refinery bill compare them, the page shows them
+// translated
+namespace WalletKind {
+inline constexpr const char* COMMODITIES = TR_NOOP("Commodities");
+inline constexpr const char* REFINERY = TR_NOOP("Refinery");
+inline constexpr const char* CONTRACTS = TR_NOOP("Contracts");
+inline constexpr const char* CLAIMS = TR_NOOP("Insurance claims");
+inline constexpr const char* AMMUNITION = TR_NOOP("Ammunition");
+inline constexpr const char* WEAPONS = TR_NOOP("Weapons");
+inline constexpr const char* ARMOR = TR_NOOP("Armor");
+inline constexpr const char* MEDICAL = TR_NOOP("Medical");
+inline constexpr const char* MINING_GEAR = TR_NOOP("Mining gear");
+inline constexpr const char* ITEMS = TR_NOOP("Items");
+inline constexpr const char* NOT_KNOWN = TR_NOOP("Not known");
+}  // namespace WalletKind
+
 // What kind of thing a change was, by what made it (whatMade's words), for
-// the Wallet's summary: "Commodities", "Refinery", "Contracts", "Insurance
-// claims", "Ammunition", "Weapons", "Armor", "Medical", "Mining gear",
-// "Items"; "Not known" where nothing was said; a kind set by hand itself (WalletKinds.h)
+// the Wallet's summary: one of WalletKind's - NOT_KNOWN where nothing was
+// said -, or a kind set by hand itself (WalletKinds.h)
 std::string walletKindOf(const std::string& what);
 
 }  // namespace SCMiner

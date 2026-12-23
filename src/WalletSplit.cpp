@@ -45,7 +45,7 @@ const Wallet::Change* refineryBillFor(const Wallet::Change& income, const std::v
     for (const Wallet::Session& s : sessions) {
         for (const Wallet::Change& c : s.changes) {
             if (c.at >= income.at || income.at - c.at > SPLIT_BILL_WITHIN || (bill && c.at <= bill->at)) continue;
-            if (walletKindOf(c.what) == "Refinery" && samePlace(placeOf(c.what), station)) bill = &c;
+            if (walletKindOf(c.what) == WalletKind::REFINERY && samePlace(placeOf(c.what), station)) bill = &c;
         }
     }
     return bill;
