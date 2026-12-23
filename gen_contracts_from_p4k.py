@@ -43,8 +43,8 @@ and one for gen_crafting.py, which turns it into the planner's ranks:
                        by the names Game.log knows it by - its title, the
                        rank it asks for, what completing it awards, for a
                        gathering order what it wants brought (see the end),
-                       and the Missions window's facts, among them for how
-                       long it is blocked afterwards (see terms_of)
+                       and the facts the Missions window and the game's own
+                       texts tell of it ("mission", see mission_facts)
 """
 import io, json, os, re, sys, collections, functools
 
@@ -333,14 +333,19 @@ for path in walk("missiontype"):
 
 
 template_display = {}    # template GUID -> (type GUID, illegal)
+template_params = {}     # template GUID -> its <additionalParams canBeShared="1" ...>
 for path in template_files():
     text = read(path)
     first_tag = re.match(r"\s*<[^>]*>", text)
     if not first_tag or '__type="ContractTemplate"' not in first_tag.group(0):
         continue
     ref = re.search(r'__ref="([0-9a-f-]{36})"', first_tag.group(0))
+    if not ref:
+        continue
+    params = re.search(r"<additionalParams\b[^>]*>", text)
+    template_params[ref.group(1)] = params.group(0) if params else ""
     shown = re.search(r"<ContractDisplayInfo\b[^>]*>", text)
-    if not ref or not shown:
+    if not shown:
         continue
     kind_type = re.search(r'\stype="([0-9a-f-]{36})"', shown.group(0))
     kind_illegal = re.search(r'\sillegal="([01])"', shown.group(0))
@@ -1086,21 +1091,34 @@ def offered_on(block, head):
     return {"Career": "board", "Notice": "notice"}.get(m.group(2), "")
 
 
-# ---- what blocks a contract, and for how long -------------------------------
+# ---- what a contract overrides ----------------------------------------------
 # Three layers again, each one over the one above it, by the parameter's name:
 #
-#   the handler       <defaultAvailability onceOnly="0" hasPersonalCooldown="1"
-#                       personalCooldownTime="15" abandonedCooldownTime="15" ...>
-#                     <contractParams> <intParamOverrides>
+#   the base          for what blocks a contract, its handler's
+#                       <defaultAvailability onceOnly="0" hasPersonalCooldown="1"
+#                         personalCooldownTime="15" abandonedCooldownTime="15" ...>
+#                     for sharing it, its template's
+#                       <additionalParams canBeShared="1" ...>
+#   the handler       <contractParams> <intParamOverrides>
 #                       <ContractIntParam param="PersonalCooldownTime" value="30" />
 #   the contract      <paramOverrides> and the same
 #
 # The example is Ling Family's hauls in the mobiGlas: 30 minutes, not 15. By
-# the first line alone, as read here before, 60 of 5.0's 2,557 contracts were
+# the base alone, as read here before, 60 of 5.0's 2,557 contracts were
 # blocked for a wrong time after completing them, and 51 that can be done only
 # once did not say so. (A sub-contract can name terms too; the 11 contracts
 # with such say the same themselves.)
-#
+def effective_params(block, head, base):
+    """{parameter: value} for a contract under a handler (`head`,
+    handler_head): the attributes of the tag `base`, over them what the
+    handler overrides, over both what the contract does"""
+    params = {name[0].upper() + name[1:]: int(value) for name, value in re.findall(r'(\w+)="(-?\d+)"', base)}
+    for _attributes, body in (override_layer(head, "contractParams"), override_layer(block, "paramOverrides")):
+        params.update((name, int(value)) for name, value in
+                      re.findall(r'<Contract(?:Bool|Int)Param param="(\w+)" value="(-?\d+)"', body))
+    return params
+
+
 # canReacceptAfterAbandoning="0" does not mean "gone for good": all 141
 # templates that carry it also carry an abandon cooldown of 1 or 15 minutes. It
 # means "not right away", which the cooldown beside it already says - so
@@ -1110,13 +1128,34 @@ def terms_of(block, head):
     it, whether it can only ever be done once) of a contract under a handler
     (`head`, handler_head)"""
     avail = re.search(r"<defaultAvailability[^>]*>", head)
-    terms = {name[0].upper() + name[1:]: int(value)
-             for name, value in re.findall(r'(\w+)="(-?\d+)"', avail.group(0) if avail else "")}
-    for _attributes, body in (override_layer(head, "contractParams"), override_layer(block, "paramOverrides")):
-        terms.update((name, int(value)) for name, value in
-                     re.findall(r'<Contract(?:Bool|Int)Param param="(\w+)" value="(-?\d+)"', body))
+    terms = effective_params(block, head, avail.group(0) if avail else "")
     cool_done = terms.get("PersonalCooldownTime", 0) if terms.get("HasPersonalCooldown") else 0
     return cool_done, terms.get("AbandonedCooldownTime", 0), terms.get("OnceOnly") == 1
+
+
+def can_be_shared(block, tag, head):
+    """Whether a contract (`tag`, its opening tag) under a handler (`head`,
+    handler_head) can be shared: it can unless something says no"""
+    template = re.search(r'template="([0-9a-f-]{36})"', tag)
+    base = template_params.get(template.group(1), "") if template else ""
+    return effective_params(block, head, base).get("CanBeShared") != 0
+
+
+def buy_in(block):
+    """The aUEC to pay for taking a contract, 0 for none. Nothing overrides
+    <contractResults contractBuyInAmount="13500" timeToComplete=...>"""
+    m = re.search(r'<contractResults [^>]*?contractBuyInAmount="([\d.]+)"', block)
+    return int(float(m.group(1))) if m else 0
+
+
+def blueprint_while_running(block):
+    """Whether a blueprint of the contract comes while it runs. A reward's five
+    flags are the ends it is for, the first a contract completed, the second
+    one in progress. In 5.0 that is what the player is to make for it: the
+    Metamaterial Tests of seven of Wikelo's vehicle trades, the propulsor of
+    Foxwell's Orison Relief"""
+    return any(re.findall(r'<Bool value="(\d)"', reward)[1:2] == ["1"] for reward in
+               re.findall(r"<BlueprintRewards [^>]*(?<!/)>(.*?)</BlueprintRewards>", block, re.S))
 
 
 DANGER = re.compile(r'<MissionProperty[^>]*extendedTextToken="Danger"[^>]*>(.*?)</MissionProperty>', re.S)
@@ -1575,8 +1614,11 @@ rep_out = os.environ.get("REPUTATION_JSON", "")
 # says the same thing in both windows.
 def mission_facts(block, head, part, handler, debug, org):
     """Where it runs, its tab and legality, its briefing, how hard it is, how
-    soon it comes back and what blocks it - and which handler offers it: the
-    contracts of one handler are the rungs of one career"""
+    soon it comes back and what blocks it, what taking it costs, whether it
+    can be shared and whether a blueprint comes while it runs - and which
+    handler offers it: the contracts of one handler are the rungs of one
+    career"""
+    h_head = handler_head(part)
     facts = contract_facts(block)
     kinds = contract_kinds(block, head, handler_kind(part))
     md = re.search(r'<ContractStringParam param="Description" value="@?([^"\s]+)"', block)
@@ -1589,12 +1631,13 @@ def mission_facts(block, head, part, handler, debug, org):
     if gp:
         respawn = int((re.search(r'respawnTime="(\d+)"', gp.group(0)) or [None, 0])[1])
         respawn_var = int((re.search(r'respawnTimeVariation="(\d+)"', gp.group(0)) or [None, 0])[1])
-    cool_done, cool_abandon, once_only = terms_of(block, handler_head(part))
+    cool_done, cool_abandon, once_only = terms_of(block, h_head)
     return {"systems": named, "region": region_of(debug), "type": mission_types.get(kinds[0][0], ""),
             "illegal": bool(kinds[0][1]), "description": clean_title(desc_key, org) if desc_key else "",
             "axes": facts["axes"], "score": facts["score"], "risk": facts["risk"], "ships": facts["ships"],
             "respawn": respawn, "respawnVar": respawn_var, "cooldown": cool_done, "abandon": cool_abandon,
-            "onceOnly": once_only, "handler": handler}
+            "onceOnly": once_only, "buyIn": buy_in(block), "shareable": can_be_shared(block, head, h_head),
+            "bpWhileRunning": blueprint_while_running(block), "handler": handler}
 
 
 def mission_contractor(block, need, h_outfit, h_any, h_contractor):
