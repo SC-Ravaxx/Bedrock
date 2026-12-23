@@ -112,17 +112,14 @@ void Application::onOverlayMoved(int x, int y, int w, int h) {
     signatureRegion_.width = w;
     signatureRegion_.height = h;
 
-    // Update the GUI
     if (gui_) {
         gui_->setRegionValues(x, y, w, h);
     }
 
-    // Persist the region
     saveRegionConfig();
 }
 
 void Application::createOverlayWindow(HINSTANCE hInstance) {
-    // Register the window class
     WNDCLASSEXA wc = {};
     wc.cbSize = sizeof(WNDCLASSEXA);
     wc.lpfnWndProc = OverlayProc;

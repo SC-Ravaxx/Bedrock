@@ -1,3 +1,6 @@
+// The one Application: the scan loop, the window's callbacks and every service beside them - UEX, the community,
+// the refinery, the wallet, the plugins and more. Its members are grouped by service; each service's code is a file of
+// its own in src/app/.
 #pragma once
 
 #include <set>
@@ -66,7 +69,6 @@ public:
     Application();
     ~Application();
 
-    // Initializes all components
     bool initialize();
     // The aim box for a game drawn in this viewport, in the proportions of
     // the setup it was measured on (see the definition). margin gets the
@@ -84,16 +86,13 @@ public:
     // Runs the console main loop
     void run();
 
-    // Runs with the GUI
     void runWithGUI(HINSTANCE hInstance);
 
-    // Stops the application
     void stop();
 
     // Manual scan (for hotkey triggers)
     void triggerScan();
 
-    // Toggle live mode on/off
     void toggleLiveMode();
 
     // Auto-tracking of the signature label (for head tracking / Tobii)
@@ -1250,8 +1249,6 @@ private:
     // picture inside the search window drags the lock along with it, through
     // the runs of frames where the value itself cannot be read.
     cv::Mat lockPatch_;
-    // Detecting a lock that has settled on cockpit furniture: the same value
-    // at the same pixel, scan after scan
     // Scans the lock has been carried by picture matching alone, without a
     // reading confirming it, and whether the last match failed
     int followOnly_ = 0;
@@ -1261,6 +1258,8 @@ private:
     // The previous scan of the allowed area, greyscale, for measuring how far
     // the view turned between two scans
     cv::Mat previousView_;
+    // Detecting a lock that has settled on cockpit furniture: the same value
+    // at the same pixel, scan after scan
     int stuckValue_ = 0;
     cv::Rect stuckRect_;
     int stuckCount_ = 0;
@@ -1446,7 +1445,6 @@ private:
     // Live mode scan (quiet, only reports changes)
     void processScanLive();
 
-    // Scan with GUI update
     void processScanWithGUI();
 
     // Prints the results to the console

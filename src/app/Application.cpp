@@ -145,7 +145,6 @@ void Application::leaveRequestsAtClose() {
 }
 
 bool Application::initialize() {
-    // Load the saved capture region first
     loadRegionConfig();
     // (developer builds: BEDROCK_LANG goes before region_config.txt's language)
     Lang::fromEnvironment();
@@ -193,7 +192,6 @@ bool Application::initialize() {
     std::cout << "  Mining Companion for Star Citizen" << std::endl;
     std::cout << "=========================================\n" << std::endl;
 
-    // Initialize the OCR engine
     OCRConfig ocrConfig;
     ocrConfig.tessdataPath = "./tessdata";
     ocrConfig.language = "eng";
@@ -296,7 +294,6 @@ void Application::run() {
                         std::cout << report << std::endl;
                     }
 
-                    // Resume live mode if it was active
                     if (wasLive) {
                         liveModeActive_ = true;
                         std::cout << "\n[LIVE] mode resumed..." << std::endl;
@@ -371,7 +368,6 @@ void Application::runWithGUI(HINSTANCE hInstance) {
     if (!DEV_ENV("SCMINER_NORMAL_PRIORITY")) SetPriorityClass(GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS);
 #endif
 
-    // Create the GUI
     gui_ = std::make_unique<MinerGUI>();
     if (!gui_->initialize(hInstance)) {
         std::cerr << "Failed to create the GUI!" << std::endl;
@@ -402,7 +398,6 @@ void Application::runWithGUI(HINSTANCE hInstance) {
         reshowSignature();
     });
 
-    // Live mode callback
     gui_->setPlaceOverrideCallback([this](const std::string& place) { setPlaceOverride(place); });
     // The Blueprints window's box that puts the marks into the game's texts,
     // and the one beside it for the names
@@ -586,7 +581,6 @@ void Application::runWithGUI(HINSTANCE hInstance) {
     screenCapture_.setYield(breathe);
     ocrEngine_.setYield(breathe);
 
-    // Capture region callback - applies the region and runs a test scan
     // AUTO: back to the box derived from the game's viewport
     gui_->setRegionAutoCallback([this]() {
         aimAuto_ = true;
@@ -596,6 +590,7 @@ void Application::runWithGUI(HINSTANCE hInstance) {
         updateOverlayPosition();
     });
 
+    // Capture region callback - applies the region and runs a test scan
     gui_->setRegionChangedCallback([this](int x, int y, int w, int h) {
         signatureRegion_.x = x;
         signatureRegion_.y = y;

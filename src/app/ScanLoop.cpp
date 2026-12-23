@@ -147,8 +147,8 @@ void Application::processScanWithGUI() {
     // In a replayed scan log of ~3,600 readings, a confirmed reading found its
     // partner one second old half the time, and five seconds old at the 95th
     // percentile. The exceptions are the cockpit's own furniture. "111,000" is
-    // the mining gauge - "0.00 SCU/S" with the gauge arc for a pin, named in
-    // goodEnough above - and "10,110" is the MOLE's right-hand display, whose
+    // the mining gauge - "0.00 SCU/S" with the gauge arc for a pin - and
+    // "10,110" is the MOLE's right-hand display, whose
     // thin tick marks read as ones and zeroes beside an icon that passes for a
     // pin at 81 %. Both are table values, so two agreeing readings are enough
     // to show them; both turn up once a minute or so, far outside the aim box,
@@ -790,7 +790,6 @@ void Application::processScanWithGUI() {
 
     auto results = analyzer_.analyzeSignature(scannedValue);
 
-    // Update the GUI
     if (gui_) {
         gui_->updateResults(scannedValue, results, confidence, analyzer_.outOfPlace());
     }

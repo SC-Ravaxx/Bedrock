@@ -44,15 +44,14 @@
 namespace SCMiner {
 namespace app_detail {
 
-// The OCR floor lives in MiningData.h, shared with the offline benchmark
-
 // The rolling record: five clips of a minute, overwriting each other
 constexpr int RECORD_SEGMENT_SECONDS = 60;
 constexpr int RECORD_SEGMENTS = 5;
 // Nothing under debug/ may grow without bound - this build goes to other
 // people's machines. The ring overwrites itself (~450 MB for five lossless
 // minutes), the image rings are 40 and 20 deep, the scan log rotates at
-// SCAN_LOG_MAX_BYTES, and the copies Ctrl+Alt+K makes of the ring are capped:
+// SCAN_LOG_MAX_BYTES and the rock logs at ROCK_LOG_MAX_BYTES, and the copies
+// Ctrl+Alt+K makes of the ring are capped:
 // the newest few stay (keeps= in region_config.txt, default 3), older ones
 // go, and together they stay under keepgb= (default 2 GB). Recording and
 // keeping also refuse to fill a drive.

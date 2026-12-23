@@ -488,10 +488,8 @@ void Application::processScan() {
                   << std::endl;
     }
 
-    // Prepare for OCR
     auto candidates = screenCapture_.preprocessCandidates(signatureImage);
 
-    // Recognize the number
     auto recognizedValue = ocrEngine_.recognizeBest(
         candidates, readingPolicy());
 
@@ -504,10 +502,8 @@ void Application::processScan() {
     std::cout << "Recognized signature: " << scannedValue
               << " (confidence: " << ocrEngine_.getLastConfidence() << "%)" << std::endl;
 
-    // Run the analysis
     auto results = analyzer_.analyzeSignature(scannedValue);
 
-    // Show the results
     displayResults(results, scannedValue);
 }
 
@@ -546,10 +542,8 @@ void Application::processScanLive() {
         return;  // fail silently in live mode
     }
 
-    // Prepare for OCR
     auto candidates = screenCapture_.preprocessCandidates(signatureImage);
 
-    // Recognize the number
     auto recognizedValue = ocrEngine_.recognizeBest(
         candidates, readingPolicy());
 
@@ -564,13 +558,10 @@ void Application::processScanLive() {
         return;  // same signature, do not repeat
     }
 
-    // New signature detected!
     lastRecognizedSignature_ = scannedValue;
 
-    // Run the analysis
     auto results = analyzer_.analyzeSignature(scannedValue);
 
-    // Show compact results
     displayResultsCompact(results, scannedValue);
 }
 namespace app_detail {
