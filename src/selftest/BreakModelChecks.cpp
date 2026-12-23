@@ -33,20 +33,49 @@ void checkBreakModel(bool& allPassed) {
         return;
     }
     // Too strong up close: where to stand. A Helix I (minimum 20 %, full
-    // power to 15 m, none from 45 m) on a rock that needs 5 % of it holds
-    // at 45 % where it puts out a ninth of its power - 41.7 m on the
-    // straight line; one that needs 30 % is not too strong at all.
+    // power to 15 m, none from 45 m) on a rock that needs 5 % of it holds at
+    // 42 m, where it puts out a tenth of its power, at 50 %; one that needs
+    // 30 % is not too strong at all.
     {
         const SCMiner::MiningLaser* helix = SCMiner::laserById("thcn_helix_s1");
+        const auto said = [](const SCMiner::DistanceAdvice& a) {
+            return whole(a.metres) + " m at " + whole(a.throttle) + " %";
+        };
         const SCMiner::DistanceAdvice back = SCMiner::distanceFor(*helix, 0.05f);
-        allPassed &= check(back.backOff && std::abs(back.throttle - 45.0f) < 0.01f &&
-                               std::abs(back.metres - (45.0f - (0.05f / 0.45f) * 30.0f)) < 0.01f && !back.tooLittle,
-                           "a rock needing 5 % of a Helix I: back off to about " +
-                               std::to_string((int)back.metres) + " m and hold near 45 %");
+        allPassed &= check(back.backOff && !back.tooLittle && back.metres == 42.0f &&
+                               std::abs(back.throttle - 50.0f) < 0.1f,
+                           "a rock needing 5 % of a Helix I: back off to " + said(back));
         allPassed &= check(!SCMiner::distanceFor(*helix, 0.30f).backOff,
                            "...and one needing 30 % needs no distance");
-        allPassed &= check(SCMiner::distanceFor(*helix, 0.02f).tooLittle,
-                           "...and one needing 2 % is past what a distance can help");
+        // 51 kg of quartz on Nyx I, 23 December 2026: 74 W, 1.6 % of a Helix I with Focus III and Rieger-C3
+        const SCMiner::DistanceAdvice quartz = SCMiner::distanceFor(*helix, 51 * SCMiner::ROCKS_V5.decayPerMass / 4631);
+        allPassed &= check(!quartz.tooLittle && quartz.metres == 43.0f && std::abs(quartz.throttle - 23.95f) < 0.1f,
+                           "...one needing 1.6 %: " + said(quartz));
+        // ...and as little as the 356 kg of ice below needed, which stood at 43.4 m
+        const SCMiner::DistanceAdvice ice = SCMiner::distanceFor(*helix, 0.0117f);
+        allPassed &= check(!ice.tooLittle && ice.metres == 44.0f,
+                           "...one needing 1.2 %, as a rock that was held: " + said(ice));
+        const SCMiner::MiningLaser* pitman = SCMiner::laserById("drak_golem_s1");
+        allPassed &= check(SCMiner::distanceFor(*helix, 0.01f).tooLittle && pitman &&
+                               SCMiner::distanceFor(*pitman, 0.02f).tooLittle,
+                           "...and one needing 1 %, or 2 % of the Golem's Pitman, is past what a distance can help");
+        // Every laser: the lighter the rock the further out, and the power given is what it takes at those metres
+        std::string wrong;
+        for (int l = 0; l < SCMiner::MINING_LASER_COUNT; l++) {
+            const SCMiner::MiningLaser& laser = SCMiner::MINING_LASERS[l];
+            float last = 0;
+            for (float share = laser.throttleMin - 0.001f; share > 0.001f; share -= 0.001f) {
+                const SCMiner::DistanceAdvice a = SCMiner::distanceFor(laser, share);
+                if (a.tooLittle) break;
+                const float there = SCMiner::rangeFalloff(laser, a.metres) * a.throttle / 100.0f;
+                if (a.metres < last || std::abs(there - share) > 0.0001f || a.throttle < laser.throttleMin * 100.0f) {
+                    wrong += std::string(" ") + laser.name + " " + said(a);
+                }
+                last = a.metres;
+            }
+        }
+        allPassed &= check(wrong.empty(), "for every laser a lighter rock is held no nearer, and the laser power said "
+                                          "is what it takes at those metres" + wrong);
         allPassed &= check(std::abs(SCMiner::rangeFalloff(*helix, SCMiner::distanceForFalloff(*helix, 0.37f)) - 0.37f) < 0.001f,
                            "distanceForFalloff undoes rangeFalloff");
     }

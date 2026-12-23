@@ -366,9 +366,11 @@ MinerGUI::RockVerdict MinerGUI::rockVerdict() const {
         v.instruction = text;
         std::wstring note;
         if (back.backOff && !back.tooLittle) {
+            // what to do, and under it why
+            note = v.instruction;
             printInto(text, 256, tr(L"Back away to near %.0f meters, then set laser power near %.0f %% to steady "
                           L"the charge"), back.metres, back.throttle);
-            note = text;
+            v.instruction = text;
         } else {
             note = tr(L"Charge will rise even at minimum power");
         }

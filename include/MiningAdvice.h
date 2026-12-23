@@ -125,24 +125,43 @@ inline float distanceForFalloff(const MiningLaser& laser, float falloff) {
 // ranges.
 struct DistanceAdvice {
     bool backOff = false;      // up close the rock climbs at the laser's minimum
-    float metres = 0;          // about where it holds at `throttle`
-    float throttle = 0;        // per cent
+    float metres = 0;          // where it holds at `throttle`: whole metres, as the LASER RANGE gauge has them
+    float throttle = 0;        // per cent, the power that belongs to those metres
     bool tooLittle = false;    // so little is needed that only the last metres of reach would do
 };
+
+// The last tenth of the power is the last few metres before nothing. A rock
+// that needs less is held there with less power first, down to
+// BACK_OFF_ROOM over the laser's minimum, and only then further out.
+inline constexpr float BACK_OFF_FALLOFF = 0.10f;
+inline constexpr float BACK_OFF_ROOM = 0.03f;
+
+// How far out that goes: to 5 % of the power - 356 kg of ice stood at 20-24 %
+// up to 43.4 m of a Helix I's 45, 5.3 % of it - and no nearer the laser's end
+// than those 1.5 m: the Golem's Pitman, gone within 5 m, keeps to the tenth
+inline float leastFalloffHeld(const MiningLaser& laser) {
+    return std::clamp(1.5f / (laser.zeroRange - laser.fullRange), 0.05f, BACK_OFF_FALLOFF);
+}
 
 inline DistanceAdvice distanceFor(const MiningLaser& laser, float shareUpClose) {
     DistanceAdvice out;
     if (shareUpClose <= 0.0f || shareUpClose >= laser.throttleMin) return out;
     out.backOff = true;
-    float target = laser.throttleMin + 0.25f;
-    if (target < 0.35f) target = 0.35f;
-    if (target > 0.60f) target = 0.60f;
-    const float falloff = shareUpClose / target;
-    out.throttle = target * 100.0f;
-    out.metres = distanceForFalloff(laser, falloff);
-    // under a tenth of the power is the last few metres before nothing - a
-    // hand's breadth of drift there is the difference between holding and not
-    out.tooLittle = falloff < 0.10f;
+    out.tooLittle = true;
+    const float least = laser.throttleMin + BACK_OFF_ROOM;
+    if (shareUpClose < least * leastFalloffHeld(laser)) return out;
+    const float roomy = std::clamp(laser.throttleMin + 0.25f, 0.35f, 0.60f);
+    const float target = std::clamp(shareUpClose / BACK_OFF_FALLOFF, least, roomy);
+    const float exact = distanceForFalloff(laser, shareUpClose / target);
+    // the whole metre by it at which the laser can be set to what the rock needs there
+    for (const float metres : {std::round(exact), std::floor(exact), std::ceil(exact)}) {
+        const float throttle = shareUpClose / (std::max)(rangeFalloff(laser, metres), 0.001f);
+        if (throttle < laser.throttleMin || throttle > 1.0f) continue;
+        out.metres = metres;
+        out.throttle = throttle * 100.0f;
+        out.tooLittle = false;
+        break;
+    }
     return out;
 }
 
