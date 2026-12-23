@@ -47,6 +47,18 @@
 #include "GameFiles.h"
 #include "DevCommands.h"
 
+namespace {
+// The capture path as --capture and --grabtiming name it
+const char* grabPathName(SCMiner::ScreenCapture::Source source) {
+    switch (source) {
+        case SCMiner::ScreenCapture::Source::DxgiHdr: return "Desktop Duplication, HDR (float, tone mapped here)";
+        case SCMiner::ScreenCapture::Source::Dxgi: return "Desktop Duplication, SDR";
+        case SCMiner::ScreenCapture::Source::Gdi: return "GDI BitBlt (duplication unavailable)";
+        default: return "nothing captured";
+    }
+}
+}  // namespace
+
 #ifdef BEDROCK_DEV_TOOLS
 
 #ifdef _WIN32
@@ -130,18 +142,6 @@ int runHideCheck() {
 }
 #endif
 
-namespace {
-// The capture path as --grabtiming names it
-const char* grabPathName(SCMiner::ScreenCapture::Source source) {
-    switch (source) {
-        case SCMiner::ScreenCapture::Source::DxgiHdr: return "Desktop Duplication, HDR (float, tone mapped here)";
-        case SCMiner::ScreenCapture::Source::Dxgi: return "Desktop Duplication, SDR";
-        case SCMiner::ScreenCapture::Source::Gdi: return "GDI BitBlt (duplication unavailable)";
-        default: return "nothing captured";
-    }
-}
-}  // namespace
-
 // --grabtiming <w> <h> <times>: what one capture of a w x h piece of the
 // game's viewport (the screen's middle without the game) costs - the glance
 // captures its own small piece on every scan. A line for the first grab's
@@ -224,14 +224,8 @@ int runCaptureCheck() {
         return 1;
     }
 
-    const char* how = "?";
-    switch (capture.lastSource()) {
-        case SCMiner::ScreenCapture::Source::DxgiHdr: how = "Desktop Duplication, HDR (float, tone mapped here)"; break;
-        case SCMiner::ScreenCapture::Source::Dxgi:    how = "Desktop Duplication, SDR"; break;
-        case SCMiner::ScreenCapture::Source::Gdi:     how = "GDI BitBlt (duplication unavailable)"; break;
-        default: break;
-    }
-    std::cout << "Capture path  : " << how << std::endl;
+    // (a frame came back, so one of the three paths took it)
+    std::cout << "Capture path  : " << grabPathName(capture.lastSource()) << std::endl;
     if (!capture.captureNote().empty()) {
         std::cout << "  duplication : " << capture.captureNote() << std::endl;
     }
