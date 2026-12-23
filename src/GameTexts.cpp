@@ -149,10 +149,6 @@ std::string stemAfter(const std::string& lowerKey, const std::string& word) {
     return s;
 }
 
-bool endsWith(const std::string& s, const std::string& end) {
-    return s.size() >= end.size() && s.compare(s.size() - end.size(), end.size(), end) == 0;
-}
-
 // --- The texts Bedrock writes (merge) ---
 
 // A text of the game's that is Bedrock's to write: a contract's, with the mark
@@ -690,10 +686,10 @@ std::unordered_map<std::string, std::string> GameTexts::namePrefixes(const std::
     std::unordered_map<std::string, std::string> out;
     for (const std::string& key : nameKeys) {
         const std::string s = stemAfter(key, "item_name");
-        const std::string other = endsWith(s, "_scitem") ? s.substr(0, s.size() - 7) : s + "_scitem";
+        const std::string other = TextTools::endsWith(s, "_scitem") ? s.substr(0, s.size() - 7) : s + "_scitem";
         auto found = byDescription.find(s);
         if (found == byDescription.end()) found = byDescription.find(other);
-        if (found == byDescription.end() && endsWith(s, "_short")) {
+        if (found == byDescription.end() && TextTools::endsWith(s, "_short")) {
             const auto missile = byDescription.find(s.substr(0, s.size() - 6));
             if (missile != byDescription.end() && missile->second[0] == '[') found = missile;
         }

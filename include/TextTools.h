@@ -27,6 +27,10 @@ std::string trimmedLine(std::string_view text);
 std::string lowerAscii(std::string text);
 // ...and a to z in upper case, the same way
 std::string upperAscii(std::string text);
+// Upper or lower case as .NET's invariant culture has them for the names that
+// come up: ASCII, and the accented letters of Latin-1 (U+00C0..U+00DE and
+// U+00E0..U+00FE, but for the two signs between). The text keeps its length.
+std::string recased(const std::string& s, bool upper);
 
 // Equal, with A-Z and a-z taken for the same letters; every other byte has
 // to match.

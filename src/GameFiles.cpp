@@ -58,38 +58,13 @@ constexpr const char* INFO_FILE = "backup-info.txt";
 
 // ---- names ----------------------------------------------------------------
 
-// Upper and lower case as .NET's invariant culture has them for the names
-// that come up: ASCII, and the accented letters of Latin-1 (U+00C0..U+00DE
-// and U+00E0..U+00FE, but for the two signs between)
-std::string recased(const std::string& s, bool upper) {
-    std::string out;
-    out.reserve(s.size());
-    for (size_t i = 0; i < s.size(); i++) {
-        const unsigned char c = static_cast<unsigned char>(s[i]);
-        if (c < 0x80) {
-            const std::string ascii(1, static_cast<char>(c));
-            out += upper ? TextTools::upperAscii(ascii) : TextTools::lowerAscii(ascii);
-        } else if (c == 0xC3 && i + 1 < s.size()) {
-            unsigned char d = static_cast<unsigned char>(s[i + 1]);
-            if (upper && d >= 0xA0 && d <= 0xBE && d != 0xB7) d = static_cast<unsigned char>(d - 0x20);
-            if (!upper && d >= 0x80 && d <= 0x9E && d != 0x97) d = static_cast<unsigned char>(d + 0x20);
-            out += static_cast<char>(c);
-            out += static_cast<char>(d);
-            i++;
-        } else {
-            out += static_cast<char>(c);
-        }
-    }
-    return out;
-}
-
 bool sameText(const std::string& a, const std::string& b) {
-    return recased(a, true) == recased(b, true);
+    return TextTools::recased(a, true) == TextTools::recased(b, true);
 }
 
 // .NET's StringComparer.OrdinalIgnoreCase, as SC Blackbox sorts
 bool ordinalIgnoreCaseLess(const std::string& a, const std::string& b) {
-    return recased(a, true) < recased(b, true);
+    return TextTools::recased(a, true) < TextTools::recased(b, true);
 }
 
 // A name a folder or file can have on every system: no separators or
@@ -695,7 +670,7 @@ std::vector<Channel> channels(const fs::path& gameFolder) {
         f.channel.name = textOf(d.filename());
         f.channel.folder = d;
         const fs::path real = fs::weakly_canonical(d, ec2);
-        f.real = recased(textOf(ec2 ? d : real), true);
+        f.real = TextTools::recased(textOf(ec2 ? d : real), true);
         f.link = pointsElsewhere(d);
         found.push_back(std::move(f));
     }
@@ -734,9 +709,9 @@ std::string channelOf(const fs::path& folder) {
     const std::string own = textOf(folder.filename());
     for (const Channel& c : channels(folder)) {
         const auto named = [&](const std::string& name) { return sameText(name, own); };
-        if (named(c.name) || std::any_of(c.aliases.begin(), c.aliases.end(), named)) return recased(c.name, true);
+        if (named(c.name) || std::any_of(c.aliases.begin(), c.aliases.end(), named)) return TextTools::recased(c.name, true);
     }
-    return recased(own, true);
+    return TextTools::recased(own, true);
 }
 
 std::vector<std::string> names(const fs::path& user) {
@@ -1098,7 +1073,7 @@ Hashes hashesOf(const Set& files) {
     std::stable_sort(order.begin(), order.end(), ordinalIgnoreCaseLess);
     std::string all, keybinds, characters;
     for (const std::string& rel : order) {
-        const std::string line = recased(rel, false) + "|" + sha256(files.at(rel).data) + "\n";
+        const std::string line = TextTools::recased(rel, false) + "|" + sha256(files.at(rel).data) + "\n";
         const Kind k = kindOf(rel);
         if (k == Kind::Character) {
             characters += line;
@@ -1133,7 +1108,7 @@ Where where() {
             from = nl + 1;
             const size_t eq = line.find('=');
             if (eq == std::string::npos || eq == 0) continue;
-            const std::string key = recased(TextTools::trimmed(line.substr(0, eq)), false);
+            const std::string key = TextTools::recased(TextTools::trimmed(line.substr(0, eq)), false);
             const std::string value = TextTools::trimmed(line.substr(eq + 1));
             if (key == "backupfolder" && !value.empty()) {
 #ifdef _WIN32
