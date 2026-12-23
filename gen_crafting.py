@@ -247,46 +247,19 @@ for b in sorted(blueprints, key=lambda x: (x["_type"], x["output_name"])):
             # 1,521 of the game's 5,692 curves sit beyond the first.
             eff_start = len(effects)
             for mod in (asp.get("modifiers") or []):
-                rng = mod.get("modifier_range") or {}
-                qrng = mod.get("quality_range") or {}
-                at_min = rng.get("at_min_quality")
-                at_max = rng.get("at_max_quality")
-                q_min = qrng.get("min")
-                q_max = qrng.get("max")
-
-                # Some modifiers give no straight range but a list of
-                # segments, and 476 of them give neither. Measured over the
-                # whole dump: the segmented ones are either the same straight
-                # line by another name (0-500: 0.8->1.0, 501-1000: 1.0->1.2)
-                # or flat at 1.0 - a stat the bench names but quality does not
-                # move. A range still missing is taken as flat at 1.0; read as
-                # zero it would show "x0.000  -100 %".
-                segments = mod.get("value_segments") or []
-                if (at_min is None or at_max is None) and segments:
-                    at_min = segments[0].get("modifier_at_start")
-                    at_max = segments[-1].get("modifier_at_end")
-                    if q_min is None:
-                        q_min = segments[0].get("quality_min")
-                    if q_max is None:
-                        q_max = segments[-1].get("quality_max")
-                if at_min is None or at_max is None:
-                    at_min = at_max = 1.0        # quality changes nothing here
-                if q_min is None:
-                    q_min = 0
-                if not q_max:
-                    q_max = 1000
+                factor, quality = mod["modifier_range"], mod["quality_range"]
                 effects.append({
                     "stat": mod.get("label") or "",
-                    "atMin": at_min,
-                    "atMax": at_max,
+                    "atMin": factor["at_min_quality"],
+                    "atMax": factor["at_max_quality"],
                     # "higher"/"lower"/"neutral": whether a bigger number is
                     # the good one. Recoil and quantum fuel burn read the
                     # other way.
-                    "better": (4 if mod.get("unreadable")
-                               else {"higher": 0, "lower": 1}.get(mod.get("better_when"), 2)),
+                    "better": 4 if mod["empty"] else {"higher": 0, "lower": 1}.get(mod.get("better_when"), 2),
                     "prop": mod.get("property_key") or "",
-                    "qMin": q_min,
-                    "qMax": q_max,
+                    "qMin": quality["min"],
+                    "qMax": quality["max"],
+                    "steps": mod["value_steps"],
                 })
             slots.append({
                 "slot": asp.get("name") or "",
@@ -430,13 +403,13 @@ for b in sorted(blueprints, key=lambda x: (x["_type"], x["output_name"])):
 #    and the exceptions are counted rather than believed.
 direction = collections.defaultdict(collections.Counter)
 for sl in effects:
-    # an unreadable curve votes on nothing
+    # a value nothing is done to votes on nothing
     if sl["stat"] and sl["prop"] and sl["better"] != 4:
         direction[sl["prop"]][sl["better"]] += 1
 flipped = 0
 for sl in effects:
-    # 4 is not a direction but a missing curve, and the majority must not
-    # overwrite it back into an ordinary slot
+    # 4 is not a direction but a value nothing is done to, and the majority
+    # must not overwrite it back into an ordinary slot
     if not (sl["stat"] and sl["prop"]) or sl["better"] == 4:
         continue
     votes = direction[sl["prop"]]
@@ -465,6 +438,17 @@ for sl in effects:
         sl["atMin"] = sl["atMax"] = 1.0
         sl["better"] = 3          # marks "the game data here is not usable"
         implausible += 1
+
+# The steps of the values quality adds whole points to: 150 slots share three
+# ladders of them, so each is written once.
+step_rows = []
+step_first = {}          # a ladder, ((quality, points), ...) -> its first row
+for e in effects:
+    ladder = tuple(tuple(step) for step in e["steps"])
+    if ladder and ladder not in step_first:
+        step_first[ladder] = len(step_rows)
+        step_rows += ladder
+    e["stepFirst"] = step_first.get(ladder, 0)
 
 class_names = sorted({r["cls"] for r in rows if r["cls"]})
 class_index = {c: i for i, c in enumerate(class_names)}
@@ -502,7 +486,7 @@ with io.open(out, "w", encoding="utf-8", newline="\n") as f:
     w("// say - so quality 500 leaves the stat at stock, 1000 gives the full\n")
     w("// bonus and 1 the full penalty. That mapping is per slot, not per\n")
     w("// material, and it is what the bench shows when you pick an ore.\n")
-    w("#include <cstdint>\n#include <cstdlib>\n#include <string>\n#include <vector>\n\n")
+    w("#include <cmath>\n#include <cstdint>\n#include <cstdlib>\n#include <string>\n#include <vector>\n\n")
     w("namespace SCMiner {\n\n")
 
     w("struct CraftMaterial {\n")
@@ -517,12 +501,20 @@ with io.open(out, "w", encoding="utf-8", newline="\n") as f:
     w("    uint16_t bands[8];\n};\n\n")
 
     w("// One value a slot moves, and what quality does to it. A slot can move\n")
-    w("// more than one: 997 of them move two and 262 move three.\n")
+    w("// more than one, three at most so far.\n")
     w("struct CraftEffect {\n")
     w("    int16_t stat;        // index into CRAFT_STAT_NAMES, -1 when unnamed\n")
-    w("    uint8_t better;      // 0 higher, 1 lower, 2 neither, 3 not usable, 4 unknown\n")
+    w("    uint8_t better;      // 0 higher, 1 lower, 2 neither, 3 not usable, 4 nothing done to it\n")
     w("    float atMin, atMax;  // the factor at qMin and at qMax\n")
-    w("    uint16_t qMin, qMax; // the quality range the factors belong to\n};\n\n")
+    w("    uint16_t qMin, qMax; // the quality range the factors belong to\n")
+    w("    uint16_t stepFirst;  // first row in CRAFT_STEPS, for a value that goes by whole points\n")
+    w("    uint8_t stepCount;   // ... and how many steps it has, 0 for one that goes by a factor\n};\n\n")
+
+    w("// One step of a value quality adds whole points to instead of multiplying\n")
+    w("// it - a power plant's Power Pips: -1 below 400, 0 from there, +1 from 900.\n")
+    w("struct CraftStep {\n")
+    w("    uint16_t from;       // the quality it starts at\n")
+    w("    int8_t points;       // what it adds\n};\n\n")
 
     w("struct CraftSlot {\n")
     w("    int16_t slot;        // index into CRAFT_SLOT_NAMES, -1 when unnamed\n")
@@ -685,11 +677,16 @@ with io.open(out, "w", encoding="utf-8", newline="\n") as f:
              m["count"], esc(b.get("rarity") or ""), ", ".join(str(int(x)) for x in row)))
     w("};\n\n")
 
+    w("inline const CraftStep CRAFT_STEPS[] = {\n")
+    for quality, points in step_rows:
+        w("    {%d, %d},\n" % (quality, points))
+    w("};\n\n")
+
     w("inline const CraftEffect CRAFT_EFFECTS[] = {\n")
     for e in effects:
-        w("    {%d, %d, %.4ff, %.4ff, %d, %d},\n"
+        w("    {%d, %d, %.4ff, %.4ff, %d, %d, %d, %d},\n"
           % (stat_index.get(e["stat"], -1), e.get("better", 2), e["atMin"], e["atMax"],
-             e["qMin"], e["qMax"]))
+             e["qMin"], e["qMax"], e["stepFirst"], len(e["steps"])))
     w("};\n")
     w("inline constexpr int CRAFT_EFFECT_COUNT = %d;\n\n" % len(effects))
 
@@ -928,37 +925,35 @@ inline constexpr int CRAFT_QUALITY_BASE = 500;      // stats stay at stock
 inline constexpr int CRAFT_QUALITY_MAX = 1000;      // full bonus
 inline constexpr int CRAFT_QUALITY_BANDS = 8;
 
-// A slot whose two ends are the same moves nothing: the game names the stat,
-// but quality does not change it. Measured on this dump: 621 of the slots.
-inline bool effectMovesStat(const CraftEffect& e) {
-    return e.stat >= 0 && e.atMin != e.atMax;
+// The whole points a stepped value gets at this material quality
+inline int effectPoints(const CraftEffect& e, int quality) {
+    int points = 0;
+    for (int i = 0; i < e.stepCount; i++) {
+        const CraftStep& step = CRAFT_STEPS[e.stepFirst + i];
+        if (i == 0 || quality >= (int)step.from) points = step.points;
+    }
+    return points;
 }
 
-// Whether a change is an improvement. Recoil, quantum fuel burn and one
-// damage-mitigation figure count DOWN as better - 305 slots here - and
-// painting those green for going up says the opposite of the truth.
+// How far quality moves the value from one end to the other: in points for a
+// stepped one, else in the factor
+inline double effectSpan(const CraftEffect& e) {
+    if (e.stepCount) return effectPoints(e, CRAFT_QUALITY_MAX) - effectPoints(e, CRAFT_QUALITY_MIN);
+    return std::fabs((double)e.atMax - (double)e.atMin);
+}
+
+// A value whose two ends are the same is named on the slot and not moved by it
+inline bool effectMovesStat(const CraftEffect& e) { return e.stat >= 0 && effectSpan(e) > 0; }
+
 // A slot the game data cannot be trusted on: three armour slots carry a
 // factor of 9.0 where every other value of that property sits between 0.8
 // and 1.15. Named, but shown as unusable rather than as a number.
 inline bool effectDataBroken(const CraftEffect& e) { return e.better == 3; }
 
-// A slot whose curve is in the game files but could not be read out of them:
-// the extractor fails on 476 of these arrays. The stat is named and the
-// quality does move it - by how much is simply not known here, and saying
-// "any quality will do" would be the one answer that is certainly wrong.
-inline bool effectCurveUnknown(const CraftEffect& e) { return e.better == 4; }
-
-inline bool changeIsGood(const CraftEffect& e, double factor) {
-    if (e.better == 1) return factor < 1.0;
-    if (e.better == 0) return factor > 1.0;
-    return false;
-}
-
-inline bool changeIsBad(const CraftEffect& e, double factor) {
-    if (e.better == 1) return factor > 1.0;
-    if (e.better == 0) return factor < 1.0;
-    return false;
-}
+// A value the game files name on a slot and do nothing to: where its range
+// should be, 490 of them hold a reference to nothing. An armor's Support
+// Structure names Damage Mitigation so, which its Carapace moves.
+inline bool effectLeftEmpty(const CraftEffect& e) { return e.better == 4; }
 
 // The factor a slot applies at this material quality. Linear between the two
 // ends the game gives, and clamped outside them: quality 500 of a 0.9-1.1
@@ -1003,7 +998,7 @@ print("wrote %s: %d blueprints, %d materials, %d slots (%d named), %d stats, %d 
 print("  sizes on %d, grades on %d (%s), classes on %d (%s)"
       % (sized, graded, "/".join(grade_letters), classed, ", ".join(class_names)))
 lower = sum(1 for e in effects if e.get("better") == 1)
-flat = sum(1 for e in effects if e["stat"] and e["atMin"] == e["atMax"])
+flat = sum(1 for e in effects if e["stat"] and e["atMin"] == e["atMax"] and not e["steps"])
 print("  %d values moved across %d slots (%d slots move more than one)"
       % (len(effects), len(slots), sum(1 for s in slots if s["effCount"] > 1)))
 print("  where lower is better: %d, where quality changes nothing: %d" % (lower, flat))

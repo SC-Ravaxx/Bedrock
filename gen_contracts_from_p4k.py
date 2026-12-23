@@ -57,6 +57,11 @@ def read(path):
     return io.open(path, encoding="latin-1", errors="replace").read()
 
 
+def attribute(tag, name):
+    m = re.search(r'\s%s="([^"]*)"' % name, tag)
+    return m.group(1) if m else ""
+
+
 def walk(sub):
     root = os.path.join(records, sub)
     for base, _dirs, files in os.walk(root):
@@ -218,9 +223,10 @@ if names_file and os.path.exists(names_file):
 guid_to_tag = {}
 for path in walk(os.path.join("crafting", "blueprints")):
     text = read(path)
-    m = re.search(r'<(\w+)\.(BP_CRAFT_[\w]+)[^>]*__ref="([0-9a-f-]{36})"', text)
+    # (most are BP_CRAFT_..., a few are not: BP_HRST_LaserScatterGun_S2)
+    m = re.search(r'<CraftingBlueprintRecord\.(\w+)[^>]*__ref="([0-9a-f-]{36})"', text)
     if m:
-        guid_to_tag[m.group(3)] = m.group(2)
+        guid_to_tag[m.group(2)] = m.group(1)
 print(f"{len(guid_to_tag)} blueprints with a tag")
 
 # ---- pool GUID -> [blueprint GUIDs with weight] --------------------------
@@ -614,14 +620,28 @@ def fill_contractor_slots(raw, org, depth=0, hint=None):
     return re.sub(r"~mission\(Contractor\|([A-Za-z0-9_]+)\)", one, raw)
 
 
-def clean_title(key, org=None):
+def fill_word_slots(raw, words):
+    """Every ~mission(X) in a string that the contract has words of its own
+    for (`words`, word_slots), as the game puts them in: "Junior Rank - Direct
+    Small Cargo Haul". Of several it draws one: all are given, side by side,
+    where the slot is the whole string, else the slot stays."""
+    def one(m):
+        own = words.get(m.group(1), [])
+        return own[0] if len(own) == 1 else " / ".join(own) if own and m.group(0) == raw.strip() else m.group(0)
+
+    return re.sub(r"~mission\((\w+)\)", one, raw)
+
+
+def clean_title(key, org=None, words=None):
     """The stored string is a template: placeholders like ~mission(Location)
     and a markup tail with the reward hints. Both go. Given the outfit, its
-    own slots are filled first - see fill_contractor_slots."""
+    own slots are filled first - see fill_contractor_slots -, given the
+    contract's own words, theirs - see fill_word_slots."""
     raw = titles.get((key or "").lstrip("@").lower())
     if not raw:
         return ""
     raw = fill_contractor_slots(raw, org, hint=(key or "").lstrip("@"))
+    raw = fill_word_slots(raw, words or {})
     # a name the outfit gives in game and the files do not: the slot's own
     # words, "[Prisoner Break]" for ~mission(Contractor|PrisonerBreakTitle);
     # a briefing the files do not have is none
@@ -656,6 +676,25 @@ for path in walk(os.path.join("factions", "factionreputation")):
             name = tag.group(1) if tag else ""
         faction_names[ref.group(1)] = name
 print(f"{len(faction_names)} factions")
+
+
+@functools.lru_cache(maxsize=None)
+def outfit_named(key):
+    """The faction a Contractor string names, "" for none: the one whose
+    organization has the string (@mission_contractor_0003, "Covalex Independent
+    Contractors": Covalex), else the one of that very name (@cfp_from, "Citizens
+    for Prosperity"), else the one whose own name starts on the same word
+    (@rayari_from, "Rayari Inc.": Rayari Incorporated)"""
+    for o in organizations:
+        if key.lower() in o["keys"] and faction_names.get(o["faction"]):
+            return o["faction"]
+    name = clean_title(key).lower()
+    for same in (lambda other: other == name,
+                 lambda other: name and other.split()[0] == name.split()[0] and key.lower().startswith(name.split()[0])):
+        found = [guid for guid, other in faction_names.items() if " " in other and same(other.lower())]
+        if len(found) == 1:
+            return found[0]
+    return ""
 
 # reputation/standings/**/*.xml : the rank a contract asks for
 standing_names = {}
@@ -925,21 +964,107 @@ def region_of(debug_name):
     return m.group(1) if m else ""
 
 
-def systems_of_pool(pool_name):
-    """The pool name is the honest answer: BP_REWARDS_StantonFoxwellHard is
-    the Stanton version of a contract that also exists for Pyro and Nyx, and
-    a name ending in PyroNyx means those two - not "everywhere"."""
-    return [w for w in ("Stanton", "Pyro", "Nyx") if w.lower() in (pool_name or "").lower()]
+SYSTEMS = ("Stanton", "Pyro", "Nyx")
 
 
-def system_of(debug_name):
-    """The generator names its contracts after where they run:
-    HH_Pyro_RegionA_E_... , CFP_Stanton_... - so the system is in the name."""
-    low = (debug_name or "").lower()
-    hits = [s for s in ("pyro", "stanton", "nyx") if s in low]
-    if len(hits) == 1:
-        return hits[0].capitalize()
-    return "Multi" if len(hits) > 1 else ""
+def systems_in(name):
+    """The systems a name says: HH_Pyro_RegionA_E_... is Pyro's, and so is
+    what is on the pool BP_REWARDS_PyroNyx, and Nyx's"""
+    return [s for s in SYSTEMS if s.lower() in (name or "").lower()]
+
+
+# Where the player has to be to be offered a contract: a place on the starmap
+#   <ContractPrerequisite_Location locationAvailable="GUID" />
+# whose record names its parent, up to the system's star, or a locality
+#   <ContractPrerequisite_Locality localityAvailable="GUID" />
+# records/missiondata/pu_missionlocality/**, a list of such places; Pyro's
+# regions are localities too (MissionLocality.RegionA).
+starmap = {}             # place GUID -> (its record's name, its parent's GUID)
+tagged = collections.defaultdict(list)      # tag -> the places on the starmap that have it, GUIDs
+for path in walk("starmap"):
+    m = re.match(r"\s*(<StarMapObject\.(\w+)[^>]*>)", read(path))
+    if m:
+        place = attribute(m.group(1), "__ref")
+        starmap[place] = (m.group(2), attribute(m.group(1), "parent"))
+        tagged[attribute(m.group(1), "locationHierarchyTag")].append(place)
+
+
+def system_of_place(guid):
+    """{the system} a place on the starmap is in"""
+    seen = set()
+    while starmap.get(guid, ("", ""))[1] and guid not in seen:
+        seen.add(guid)
+        guid = starmap[guid][1]
+    return set(systems_in(starmap.get(guid, ("", ""))[0]))
+
+
+localities = {}          # locality GUID -> (the systems its places are in, its region: "A" for RegionA)
+for path in walk(os.path.join("missiondata", "pu_missionlocality")):
+    text = read(path)
+    ref = re.search(r'__ref="([0-9a-f-]{36})"', text)
+    places = re.findall(r'<Reference value="([0-9a-f-]{36})"', text)
+    if ref:
+        localities[ref.group(1)] = (set().union(*map(system_of_place, places)), region_of(text[:text.find(" ")]))
+print(f"{len(localities)} localities, {len(starmap)} places")
+
+
+def asked_for(text):
+    """(systems, regions of Pyro) the prerequisites in a piece of a contract
+    file ask the player to be in: in all of them at once"""
+    asked = [localities[g] for g in re.findall(r'localityAvailable="([0-9a-f-]{36})"', text) if g in localities]
+    asked += [(system_of_place(g), "") for g in re.findall(r'locationAvailable="([0-9a-f-]{36})"', text)]
+    systems = [s for s, _region in asked if s]
+    return (set.intersection(*systems) if systems else set()), {r for _s, r in asked} - {""}
+
+
+def offered_in(block, head):
+    """(systems, regions of Pyro) a contract under a handler (`head`,
+    handler_head) is offered in: where the contract or one of its
+    sub-contracts asks for, each of which can ask for another place - Eckhart's
+    defences for one planet of Stanton each -, and the handler does too. Two
+    that shut each other out - six of Foxwell's defences ask for Nyx on the
+    handler - say nothing."""
+    subs = re.findall(r"<SubContract\b.*?</SubContract>", block, re.S)
+    own = [asked_for(text) for text in [re.sub(r"<SubContract\b.*?</SubContract>", "", block, flags=re.S)] + subs]
+    systems, regions = (set().union(*sets) for sets in zip(*own))
+    everywhere, handler_regions = asked_for(head)
+    return (systems & everywhere if systems and everywhere else systems or everywhere), regions | handler_regions
+
+
+# A stop is searched for by tags, and those the starmap knows say where:
+#   <MissionPropertyValue_Location> ... <positiveTags> <Reference value="TAG" />
+STOP = re.compile(r"<MissionPropertyValue_Location\b.*?</MissionPropertyValue_Location>", re.S)
+SEARCHED = re.compile(r"<positiveTags>(.*?)</positiveTags>", re.S)
+
+
+def placed_in(block):
+    """{the systems} a contract's stops are in"""
+    tags = {tag for stop in STOP.findall(block) for searched in SEARCHED.findall(stop)
+            for tag in re.findall(r'"([0-9a-f-]{36})"', searched)}
+    return set().union(*(system_of_place(place) for tag in tags for place in tagged.get(tag, [])))
+
+
+@functools.lru_cache(maxsize=None)
+def systems_of_generator(name):
+    """The systems a generator is at home in: its name says one
+    (NoticeBoard_Nyx1), or places on the starmap are named after it
+    (TheCollector, Wikelo: TheCollectorAsteroid_Stanton1, 2 and 4)"""
+    return systems_in(name) or systems_in(" ".join(place for place, _parent in starmap.values()
+                                                   if name and place.lower().startswith(name.lower())))
+
+
+def runs_in(debug, block, head, generator, pool_name=""):
+    """(systems, region of Pyro) a contract runs in: what its name says - of
+    "Pyro/Nyx" where it is offered, a name that says one system stands against
+    the rest -, else where it is offered, else what its pool's name says, else
+    where its stops are, else where its generator is at home. 5.0's boards
+    ("..._CareerBoard") offer theirs in every system they stand in, and the
+    files say nothing of it."""
+    named, (offered, regions) = systems_in(debug), offered_in(block, head)
+    said = (named, offered, systems_in(pool_name), placed_in(block), systems_of_generator(generator))
+    systems = [s for s in named if s in offered] or [s for s in SYSTEMS if s in next(filter(None, said), ())]
+    region = region_of(debug) or region_of(pool_name) or (min(regions) if len(regions) == 1 else "")
+    return systems, region
 
 
 # ---- the generator files ---------------------------------------------------
@@ -1027,9 +1152,96 @@ def long_middles(path):
     return middles
 
 
+# ---- contracts kept as entries of the mission broker ------------------------
+# Covalex's hauls within Stanton, 402 of 5.0's contracts, are references in its
+# generator file and no more:
+#   <ContractLegacy id="GUID" notForRelease="0" debugName="HaulCargo_AToB_Stanton1_Intro" missionBrokerEntry="GUID">
+# Title, rank, reputation and terms are the entry's, records/missionbroker/**:
+#   <MissionBrokerEntry.HaulCargo_AToB_Stanton1_Intro title="@.." missionGiver="@.." type="GUID" onceOnly="1" ...>
+# Unread, they were missing here, and a title they share with the hauls to
+# other systems - "Junior Rank - Direct Small Cargo Haul" - counted as one that
+# always pays a blueprint. None of the 402 pays one: of 236 completed in the
+# player's logs, 234 were followed by none. So each is written out as the
+# <Contract> it stands for and read as the others are.
+LEGACY = re.compile(r"<ContractLegacy\s.*?</ContractLegacy>", re.S)
+
+
+@functools.lru_cache(maxsize=None)
+def broker_entries():
+    """{GUID: path} of the mission broker's entries"""
+    paths = {attribute(read(path)[:4096], "__ref"): path for path in walk("missionbroker")}
+    print(f"{len(paths)} entries of the mission broker")
+    return paths
+
+
+def legacy_as_contract(legacy):
+    """A <ContractLegacy> as the <Contract> it stands for, in the elements
+    that are read here"""
+    opening = legacy[:legacy.find(">") + 1]
+    entry = read(broker_entries()[attribute(opening, "missionBrokerEntry")])
+    says = functools.partial(attribute, entry[:entry.find(">") + 1])
+    kept_back = "1" in (attribute(opening, "notForRelease"), says("notForRelease"))
+    strings = [("Title", says("title")), ("Description", says("description")), ("Contractor", says("missionGiver"))]
+    flags = [("Illegal", "0" if says("lawfulMission") == "1" else "1"), ("CanBeShared", says("canBeShared")),
+             ("OnceOnly", says("onceOnly"))]
+    # (Its waits are left out, the game does not keep them: in logs from before 5.0 51 of 81 of these hauls were taken
+    # again before the 5 to 20 minutes after completing one were over, 22 of 34 before the 60 or 1,440 after
+    # abandoning one. What the other contracts ask after completing them holds: none of 202 such pairs came early.)
+    minutes = [("PersonalCooldownTime", "0"), ("AbandonedCooldownTime", "0")]
+    asks = []
+    for rank in re.findall(r"<SReputationMissionGiverRequirementParams[^>]*>", entry):
+        least = attribute(rank, "standing")
+        most = least if attribute(rank, "comparison") == "EqualTo" else ""       # else GreaterThanOrEqualTo
+        asks.append('<ContractPrerequisite_Reputation factionReputation="%s" scope="%s" minStanding="%s"%s />'
+                    % (attribute(rank, "factionReputation"), attribute(rank, "reputationScope"), least,
+                       ' maxStanding="%s"' % most if most else ""))
+    for name, at in (("Locality", "localityAvailable"), ("Location", "locationMissionAvailable")):
+        if says(at):
+            asks.append('<ContractPrerequisite_%s %s="%s" />' % (name, at.replace("Mission", ""), says(at)))
+    # (of the five ends the entry can award on, a completed one is first, and the only one any of them has)
+    awards = ['<contractResultReputationAmounts factionReputation="%s" reputationScope="%s" reward="%s" />'
+              % tuple(attribute(award, name) for name in ("factionReputation", "reputationScope", "reward"))
+              for award in re.findall(r"<SReputationAmountParams[^>]*>", entry)]
+    parts = ['<Contract id="%s" notForRelease="%d" debugName="%s">'
+             % (attribute(opening, "id"), kept_back, attribute(opening, "debugName")),
+             '<paramOverrides missionTypeOverride="%s">' % says("type")]
+    parts += ['<ContractStringParam param="%s" value="%s" />' % pair for pair in strings]
+    parts += ['<ContractBoolParam param="%s" value="%s" />' % pair for pair in flags]
+    parts += ['<ContractIntParam param="%s" value="%s" />' % pair for pair in minutes]
+    # (two hauls of waste leave their pick-up unnamed; their briefing calls it Location, as every haul's does)
+    parts += [places.replace('"PickupLocation_BP">', '"PickupLocation_BP" extendedTextToken="Location">')
+              for places in re.findall(r"<properties>.*?</properties>", entry, re.S)[:1]] + ["</paramOverrides>"] + asks
+    parts += re.findall(r"<ContractGenerationParams_Legacy[^>]*>", legacy)
+    parts += ['<contractResults contractBuyInAmount="%s" timeToComplete="0">' % says("missionBuyInAmount")]
+    if awards:
+        parts += ['<ContractResult_LegacyReputation><missionResults><Bool value="1" /></missionResults>'] + awards
+        parts += ["</ContractResult_LegacyReputation>"]
+    return "\n".join(parts + ["</contractResults>", "</Contract>"])
+
+
+def print_left_open(contracts):
+    """What stays open about the contracts on offer, by generator: a gap in
+    the reading shows here first. Of 5.0's 2,497 on offer, 171 name no system,
+    44 no outfit, 2 no title but their debug name"""
+    offered = {key: rec for key, rec in contracts.items() if rec["mission"]["offered"]}
+    gaps = (("no system", lambda key, rec: not rec["mission"]["systems"]),
+            ("no outfit", lambda key, rec: not rec["mission"]["contractor"]),
+            ("no title but the debug name", lambda key, rec: rec["title"] == key.split("/", 1)[1]))
+    for what, is_open in gaps:
+        by = collections.Counter(key.split("/", 1)[0] for key, rec in offered.items() if is_open(key, rec))
+        print("%d of %d on offer have %s: %s" % (sum(by.values()), len(offered), what,
+                                                 ", ".join("%s %d" % n for n in by.most_common())))
+    slots = collections.Counter(slot for rec in offered.values() for slot in set(re.findall(r"\[[A-Z|]+\]", rec["title"])))
+    print("slots left to the game in their titles: %s" % ", ".join("%s %d" % n for n in slots.most_common()))
+
+
 def read_generator(path):
     """A generator file's text as read() gives it, without the middles of its
-    long blocks"""
+    long blocks, what it keeps in the mission broker written out"""
+    return LEGACY.sub(lambda m: legacy_as_contract(m.group()), without_middles(path))
+
+
+def without_middles(path):
     if os.path.getsize(path) <= LONG_BLOCK:
         return read(path)
     kept, at = [], 0
@@ -1082,6 +1294,83 @@ def handler_strings(part):
     title = re.search(r'<ContractStringParam param="Title" value="@?([^"\s]+)"', head)
     desc = re.search(r'<ContractStringParam param="Description" value="@?([^"\s]+)"', head)
     return (title.group(1) if title else ""), (desc.group(1) if desc else "")
+
+
+def strings_in(text):
+    """{parameter: key} of the strings a piece of a contract file sets: Title,
+    Description, Contractor ..."""
+    return dict(re.findall(r'<ContractStringParam param="(\w+)" value="@?([^"\s]+)"', text))
+
+
+def texts_of(block, tag, head):
+    """[(title key, briefing key)] the game can show for a contract (`tag`,
+    its opening tag) under a handler (`head`, handler_head): first its own,
+    else its handler's, for a title else its template's. After it those of
+    the sub-contracts that bring others - Citizens for Prosperity's defence of
+    a ship in Nyx is called "Help Ambushed Convoy" in one of its three, and
+    94 such titles and 71 briefings went unread here before"""
+    own, (h_title, h_desc) = strings_in(override_layer(block, "paramOverrides")[1]), handler_strings(head)
+    template = re.search(r'template="([0-9a-f-]{36})"', tag)
+    title = own.get("Title") or h_title or (template_titles.get(template.group(1), "") if template else "")
+    texts = [(title, own.get("Description") or h_desc)]
+    for sub in re.findall(r"<SubContract\b[^>]*>(.*?)</SubContract>", block, re.S):
+        other = strings_in(sub)
+        texts.append((other.get("Title") or texts[0][0], other.get("Description") or texts[0][1]))
+    return list(dict.fromkeys(texts))
+
+
+# A slot's words: the options of the property that goes by its name,
+#   <MissionProperty extendedTextToken="ReputationRank"> ...
+#     <MissionPropertyValueOption_StringHash textId="@RepStanding_TransportGuild_Rank2" .../>
+WORD_SLOT = re.compile(r'<MissionProperty\b[^>]*extendedTextToken="(\w+)"[^>]*>(.*?)</MissionProperty>', re.S)
+
+
+def word_slots(block, head):
+    """{slot: [the words the game can put in for it]} of a contract under a
+    handler (`head`, handler_head), the contract's own over its handler's"""
+    slots = {}
+    for text in (head, block):
+        for slot, body in WORD_SLOT.findall(text):
+            keys = re.findall(r'<MissionPropertyValueOption_StringHash textId="@([^"\s]+)"', body)
+            words = [w for w in map(clean_title, dict.fromkeys(keys)) if w]
+            if words:
+                slots[slot] = words
+    return slots
+
+
+SLOT_ALONE = re.compile(r"\[[^\]]*\]")      # "[TITLE]", "[DESCRIPTION]": a notice board's, whose sub-contracts name them
+
+
+def title_of(block, tag, head, org):
+    """A contract's title as the game shows it, "" for none. Where its
+    sub-contracts bring titles of their own the game shows one of them: all
+    are given, side by side, as an outfit's are (see fill_contractor_slots) -
+    without the slot alone that the contract itself has then"""
+    words = word_slots(block, head)
+    shown = [" ".join(clean_title(key, org, words).replace(r"\n", " ").split()) for key, _desc in texts_of(block, tag, head)]
+    shown = list(dict.fromkeys(filter(None, shown)))
+    return " / ".join([title for title in shown if not SLOT_ALONE.fullmatch(title)] or shown)
+
+
+def briefing_of(block, tag, head, org):
+    """A contract's briefing with the words the contract has for its slots -
+    the size of the containers a haul comes in -, "" for none"""
+    text = clean_title(texts_of(block, tag, head)[0][1], org, word_slots(block, head))
+    return "" if SLOT_ALONE.fullmatch(text) else text
+
+
+def contractor_of(block, head, outfit):
+    """Who offers a contract under a handler (`head`, handler_head), by name:
+    the outfit the game names under its title - the contract's own Contractor
+    string, else its handler's -, else `outfit` (offering_outfit), else that
+    string as it reads. "" where it is a slot the game fills in, as the notice
+    boards' ~mission(Owner). By the outfit alone, as read here before, Bit
+    Zeros' 24 ship heists went under Headhunters and Citizens For Prosperity,
+    whose rank they ask for."""
+    key = strings_in(override_layer(block, "paramOverrides")[1]).get("Contractor") or strings_in(head).get("Contractor", "")
+    name = clean_title(key)
+    return (faction_names.get(outfit_named(key), "") if key else "") or faction_names.get(outfit, "") \
+        or ("" if name.startswith("[") else name)
 
 
 AVAILABILITY = re.compile(r'hideInMobiGlas="(\d)"\s+missionBoardAvailability="(\w+)"')
@@ -1196,6 +1485,20 @@ def wanted_goods(block, head):
 
 # ---- contracts -----------------------------------------------------------
 
+def key_records(block, head, gen_name):
+    """ALL_CONTRACT_KEYS' records of a contract under a handler (`head`,
+    handler_head): one for each pair of texts the game can show for it"""
+    tag = block[:block.find(">") + 1]
+    debug = (re.search(r'debugName="([^"]*)"', block) or [None, ""])[1]
+    record = {"debug": debug, "contract": gen_name + "/" + debug if gen_name and debug else "",
+              "standing": standing_names.get((re.search(r'minStanding="([0-9a-f-]{36})"', block) or [None, ""])[1], ""),
+              "bp": "blueprintPool" in block, "unreleased": not is_offered(tag, head),
+              "rep": reputation_of(block), "offered": offered_on(block, head), "danger": danger_keys(block, head),
+              "wants": wanted_goods(block, tag),
+              **{k: v for k, v in contract_facts(block).items() if k in ("score", "level", "ships", "from", "to")}}
+    return [{"titleKey": title, "descKey": desc, **record} for title, desc in texts_of(block, tag, head)]
+
+
 per_tag = collections.defaultdict(list)
 contract_pools = {}      # a contract's own id -> the pools it pays out of, in the files' order
 contract_files = 0
@@ -1210,33 +1513,10 @@ for path in walk(os.path.join("contracts", "contractgenerator")):
     if "BlueprintRewards" not in text:
         # cut at the handlers first: a contract's block would run on into the
         # next handler's own strings and take them for its
-        _blocks = [(b, handler_strings(p), handler_head(p)) for p in handler_parts(text)
-                   for b in re.split(r"(?=<(?:Career)?Contract\s)", p)]
-        for _blk, (_ht, _hd), _hh in _blocks:
-            if not re.match(r"<(?:Career)?Contract\s", _blk):
-                continue
-            _head = _blk[:_blk.find(">") + 1]
-            _tk = ""
-            _mt = re.search(r'<ContractStringParam param="Title" value="@?([^"\s]+)"', _blk)
-            if _mt:
-                _tk = _mt.group(1)
-            elif _ht:
-                _tk = _ht
-            else:
-                _tm = re.search(r'template="([0-9a-f-]{36})"', _head)
-                if _tm:
-                    _tk = template_titles.get(_tm.group(1), "")
-            _md = re.search(r'<ContractStringParam param="Description" value="@?([^"\s]+)"', _blk)
-            _dbg = (re.search(r'debugName="([^"]*)"', _blk) or [None, ""])[1]
-            all_records.append({"titleKey": _tk, "descKey": _md.group(1) if _md else _hd,
-                                "debug": _dbg, "contract": gen_name + "/" + _dbg if gen_name and _dbg else "",
-                                "standing": standing_names.get((re.search(r'minStanding="([0-9a-f-]{36})"', _blk) or [None, ""])[1], ""),
-                                "bp": "blueprintPool" in _blk, "unreleased": not is_offered(_head, _hh),
-                                "rep": reputation_of(_blk),
-                                "offered": offered_on(_blk, _hh), "danger": danger_keys(_blk, _hh),
-                                "wants": wanted_goods(_blk, _head),
-                                **{k: v for k, v in contract_facts(_blk).items() if k in ("score", "level", "ships", "from", "to")}})
-    if "BlueprintRewards" not in text:
+        for part in handler_parts(text):
+            for block in re.split(r"(?=<(?:Career)?Contract\s)", part):
+                if re.match(r"<(?:Career)?Contract\s", block):
+                    all_records += key_records(block, handler_head(part), gen_name)
         continue
     contract_files += 1
     # A file holds one or more handlers, and the FACTION is declared on the
@@ -1253,8 +1533,6 @@ for path in walk(os.path.join("contracts", "contractgenerator")):
         parts = [text]
 
     for part in parts:
-        # the title and briefing it gives contracts that name none
-        h_title_key, h_desc_key = handler_strings(part)
         h_head = handler_head(part)
         handler_faction = ""
         hm = re.search(r'factionReputation="([0-9a-f-]{36})"', part)
@@ -1267,17 +1545,9 @@ for path in walk(os.path.join("contracts", "contractgenerator")):
         handler_scope = (re.search(r'reputationScope="([0-9a-f-]{36})"', handler_tag) or [None, ""])[1]
         handler_outfit = (re.search(r'factionReputation="([0-9a-f-]{36})"', handler_tag) or [None, ""])[1] \
             or handler_faction
-        # Some handlers keep no reputation with the player and so declare no
-        # faction - the Jorrit dossiers, the Orison relief orders. They do
-        # name who is asking, as the string the title's [CONTRACTOR] slot is
-        # filled from, and an outfit's name is worth more in the list than an
-        # empty column.
-        handler_contractor = ""
-        cm = re.search(r'<ContractStringParam param="Contractor" value="@?([^"\s]+)"', part)
-        if cm:
-            handler_contractor = clean_title(cm.group(1))
         # ...and the outfit's own strings, for a title or briefing that is
         # only a slot into them (see fill_contractor_slots)
+        cm = re.search(r'<ContractStringParam param="Contractor" value="@?([^"\s]+)"', part)
         org = organization_for(handler_faction, cm.group(1) if cm else "")
         # ...and its layer of the contracts' tab and legality
         handler_layer = handler_kind(part)
@@ -1289,27 +1559,9 @@ for path in walk(os.path.join("contracts", "contractgenerator")):
         # wrong contract.
         blocks = re.split(r"(?=<(?:Career)?Contract\s)", part)
         for block in blocks:
-            _head = block[:block.find(">") + 1]
-            _tk = ""
-            _mt = re.search(r'<ContractStringParam param="Title" value="@?([^"\s]+)"', block)
-            if _mt:
-                _tk = _mt.group(1)
-            elif h_title_key:
-                _tk = h_title_key
-            else:
-                _tm = re.search(r'template="([0-9a-f-]{36})"', _head)
-                if _tm:
-                    _tk = template_titles.get(_tm.group(1), "")
-            _md = re.search(r'<ContractStringParam param="Description" value="@?([^"\s]+)"', block)
-            _dbg = (re.search(r'debugName="([^"]*)"', block) or [None, ""])[1]
-            all_records.append({"titleKey": _tk, "descKey": _md.group(1) if _md else h_desc_key,
-                                "debug": _dbg, "contract": gen_name + "/" + _dbg if gen_name and _dbg else "",
-                                "standing": standing_names.get((re.search(r'minStanding="([0-9a-f-]{36})"', block) or [None, ""])[1], ""),
-                                "bp": "blueprintPool" in block, "unreleased": not is_offered(_head, h_head),
-                                "rep": reputation_of(block),
-                                "offered": offered_on(block, h_head), "danger": danger_keys(block, h_head),
-                                "wants": wanted_goods(block, _head),
-                                **{k: v for k, v in contract_facts(block).items() if k in ("score", "level", "ships", "from", "to")}})
+            if not re.match(r"<(?:Career)?Contract\s", block):
+                continue        # the handler's own text
+            all_records += key_records(block, h_head, gen_name)
             if "blueprintPool" not in block:
                 continue
             # ...and what the game has not released is not a way to earn
@@ -1317,25 +1569,9 @@ for path in walk(os.path.join("contracts", "contractgenerator")):
             head = block[:block.find(">") + 1]
             if 'notForRelease="1"' in head:
                 continue
-            # The title is a string parameter, not an attribute:
-            #   <ContractStringParam param="Title" value="@..._title_001" />
-            title_key = ""
-            mt = re.search(r'<ContractStringParam param="Title" value="@?([^"\s]+)"', block)
-            if mt:
-                title_key = mt.group(1)
-            elif h_title_key:
-                # ...and when it names none, its handler may
-                title_key = h_title_key
-            else:
-                # ...and failing that, the template it is built on does
-                tm = re.search(r'template="([0-9a-f-]{36})"', head)
-                if tm:
-                    title_key = template_titles.get(tm.group(1), "")
-            # The briefing, and how long the contract gives you
-            desc_key = h_desc_key
-            md = re.search(r'<ContractStringParam param="Description" value="@?([^"\s]+)"', block)
-            if md:
-                desc_key = md.group(1)
+            # Its title and briefing, and how long the contract gives you
+            texts = texts_of(block, head, h_head)
+            title_key, desc_key = texts[0]
             minutes = 0
             mt2 = re.search(r'timeToComplete="(\d+)"', block)
             if mt2:
@@ -1375,7 +1611,8 @@ for path in walk(os.path.join("contracts", "contractgenerator")):
             need = requirement_of(block, handler_outfit, handler_scope)
             award_list = awards_of(block)
             faction = offering_outfit(block, need, handler_outfit) or handler_faction
-            title = clean_title(title_key, org) or debug
+            contractor = contractor_of(block, h_head, faction)
+            title = title_of(block, head, h_head, org) or debug
             awards = reputation_of(block)
             # The tab it is filed under and whether it is unlawful, the
             # contract's own and each sub-contract's (see contract_kinds)
@@ -1398,13 +1635,13 @@ for path in walk(os.path.join("contracts", "contractgenerator")):
                 _entries, _pname = pools.get(_pl) or ([], "")
                 _pools_here.append({"chance": float(_ch or 1), "poolName": _pname,
                                     "items": [guid_to_tag.get(g, "") for g, _w in _entries if guid_to_tag.get(g)]})
-            contract_records.append({"debug": debug, "titleKey": title_key, "descKey": desc_key, "title": title,
-                                     "contract": gen_name + "/" + debug if gen_name and debug else "",
-                                     "faction": faction_names.get(faction, "") or handler_contractor,
-                                     "standing": standing_names.get(standing, ""), "pools": _pools_here,
-                                     "intro": "intro" in (debug or "").lower() or "intro" in (title_key or "").lower(),
-                                     "onceOnly": once_only, "file": path,
-                                     "unreleased": not is_offered(head, h_head)})
+            contract_records += [{"debug": debug, "titleKey": _tk, "descKey": _dk, "title": title,
+                                  "contract": gen_name + "/" + debug if gen_name and debug else "",
+                                  "faction": contractor,
+                                  "standing": standing_names.get(standing, ""), "pools": _pools_here,
+                                  "intro": "intro" in (debug or "").lower() or "intro" in (title_key or "").lower(),
+                                  "onceOnly": once_only, "file": path,
+                                  "unreleased": not is_offered(head, h_head)} for _tk, _dk in texts]
             if not is_offered(head, h_head):
                 continue      # known by its name, for the logs from when it was offered; no way to a blueprint now
             for _c, pool in re.findall(
@@ -1420,19 +1657,12 @@ for path in walk(os.path.join("contracts", "contractgenerator")):
                     tag = guid_to_tag.get(guid)
                     if not tag:
                         continue
-                    # The contract's own name wins when it names a system:
-                    # a PyroNyx pool serves both, but the contract using it
-                    # may run in only one of them.
-                    one = system_of(debug)
-                    if one and one != "Multi":
-                        where = [one]
-                    else:
-                        where = systems_of_pool(pool_name)
+                    where, region = runs_in(debug, block, h_head, gen_name, pool_name)
                     per_tag[tag].append({
                         "title": title,
-                        "faction": faction_names.get(faction, "") or handler_contractor,
+                        "faction": contractor,
                         "systems": where,
-                        "region": region_of(debug) or region_of(pool_name),
+                        "region": region,
                         "standing": {"name": standing_names.get(standing, "")},
                         "type": kinds[0][0],
                         "description": clean_title(desc_key, org),
@@ -1640,29 +1870,19 @@ def mission_facts(block, head, part, handler, debug, org):
     h_head = handler_head(part)
     facts = contract_facts(block)
     kinds = contract_kinds(block, head, handler_kind(part))
-    md = re.search(r'<ContractStringParam param="Description" value="@?([^"\s]+)"', block)
-    desc_key = md.group(1) if md else handler_strings(part)[1]
-    # the same systems the blueprint rows read off the debug name; with no
-    # pool to fall back on, "Multi" stays as the systems it names
-    named = [s.capitalize() for s in ("stanton", "pyro", "nyx") if s in (debug or "").lower()]
+    systems, region = runs_in(debug, block, h_head, handler.split("#")[0])
     respawn = respawn_var = 0
     gp = re.search(r"<ContractGenerationParams_Legacy[^>]*>", block)
     if gp:
         respawn = int((re.search(r'respawnTime="(\d+)"', gp.group(0)) or [None, 0])[1])
         respawn_var = int((re.search(r'respawnTimeVariation="(\d+)"', gp.group(0)) or [None, 0])[1])
     cool_done, cool_abandon, once_only = terms_of(block, h_head)
-    return {"systems": named, "region": region_of(debug), "type": mission_types.get(kinds[0][0], ""),
-            "illegal": bool(kinds[0][1]), "description": clean_title(desc_key, org) if desc_key else "",
+    return {"systems": systems, "region": region, "type": mission_types.get(kinds[0][0], ""),
+            "illegal": bool(kinds[0][1]), "description": briefing_of(block, head, h_head, org),
             "axes": facts["axes"], "score": facts["score"], "risk": facts["risk"], "ships": facts["ships"],
             "respawn": respawn, "respawnVar": respawn_var, "cooldown": cool_done, "abandon": cool_abandon,
             "onceOnly": once_only, "buyIn": buy_in(block), "shareable": can_be_shared(block, head, h_head),
             "bpWhileRunning": blueprint_while_running(block), "offered": is_offered(head, h_head), "handler": handler}
-
-
-def mission_contractor(block, need, h_outfit, h_any, h_contractor):
-    """Who offers it, by the name the blueprint rows give it"""
-    outfit = offering_outfit(block, need, h_outfit or h_any) or h_any
-    return faction_names.get(outfit, "") or (clean_title(h_contractor.group(1)) if h_contractor else "")
 
 
 if rep_out:
@@ -1686,7 +1906,7 @@ if rep_out:
             h_any = (re.search(r'factionReputation="([0-9a-f-]{36})"', part) or [None, ""])[1]
             h_contractor = re.search(r'<ContractStringParam param="Contractor" value="@?([^"\s]+)"', part)
             h_org = organization_for(h_any, h_contractor.group(1) if h_contractor else "")
-            h_title_key = handler_strings(part)[0]
+            h_head = handler_head(part)
             for block in re.split(r"(?=<(?:Career)?Contract\s)", part):
                 if not re.match(r"<(?:Career)?Contract\s", block):
                     continue
@@ -1698,22 +1918,22 @@ if rep_out:
                 if not debug:
                     continue
                 outfit = h_outfit or (re.search(r'factionReputation="([0-9a-f-]{36})"', block) or [None, ""])[1]
-                title_key = re.search(r'<ContractStringParam param="Title" value="@?([^"\s]+)"', block)
-                title_key = title_key.group(1) if title_key else h_title_key or template_titles.get(
-                    (re.search(r'template="([0-9a-f-]{36})"', head) or [None, ""])[1], "")
                 rec = {"need": requirement_of(block, outfit, h_scope), "awards": awards_of(block),
-                       "title": clean_title(title_key, h_org) or debug, "order": order_of(block, head)}
+                       "title": title_of(block, head, h_head, h_org) or debug,
+                       "order": order_of(block, head)}
                 # ...and what the Missions window's Database tells of it
                 rec["mission"] = mission_facts(block, head, part, "%s#%d" % (gen.group(1), i), debug, h_org)
-                rec["mission"]["contractor"] = mission_contractor(block, rec["need"], h_outfit, h_any, h_contractor)
+                rec["mission"]["contractor"] = contractor_of(
+                    block, h_head, offering_outfit(block, rec["need"], h_outfit or h_any) or h_any)
                 key = gen.group(1) + "/" + debug
                 old = rep_contracts.get(key)
                 if old:
                     # the same names twice in one file: what the logs cannot
-                    # tell apart counts at the lower rank, and the smaller award
+                    # tell apart counts at the lower rank - at the same one it
+                    # is the one on offer - and the smaller award
                     twice += 1
-                    lows = [standing_min.get(r["need"][2], 0) if r["need"] else -1 for r in (old, rec)]
-                    keep = old if lows[0] <= lows[1] else rec
+                    keep = min((old, rec), key=lambda r: (standing_min.get(r["need"][2], 0) if r["need"] else -1,
+                                                          not r["mission"]["offered"]))
                     mine = {(f, s): a for f, s, a in rec["awards"]}
                     keep["awards"] = [[f, s, min(a, mine[(f, s)])] for f, s, a in old["awards"] if (f, s) in mine]
                     # ...and where the game offers one of them alone, the
@@ -1743,6 +1963,7 @@ if rep_out:
             "standings": {r: standing_min[r] for r in sorted(standing_min)},
             "contracts": [dict(key=k, **v) for k, v in sorted(rep_contracts.items())],
         }, _f, ensure_ascii=False, indent=1)
+    print_left_open(rep_contracts)
     asking = sum(1 for v in rep_contracts.values() if v["need"])
     orders = sum(1 for v in rep_contracts.values() if v["order"])
     kept_back = sum(1 for v in rep_contracts.values() if not v["mission"]["offered"])

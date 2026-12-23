@@ -90,8 +90,8 @@ for b in blueprints:
         # One entry per value the slot moves, not only the first: most move one,
         # 997 of them move two and 262 move three.
         modifiers = []
-        for e in s.get("effects") or ([s] if s.get("stat") else []):
-            if not e.get("stat"):
+        for e in s["effects"]:
+            if not e["stat"]:
                 continue
             modifiers.append({
                 "label": e["stat"],
@@ -100,10 +100,8 @@ for b in blueprints:
                 "better_when": direction(e["stat"]),
                 "quality_range": {"min": e["qMin"], "max": e["qMax"]},
                 "modifier_range": {"at_min_quality": e["atMin"], "at_max_quality": e["atMax"]},
-                "value_range_type": "linear",
-                "value_segments": None,
-                "unreadable": bool(e.get("unreadable")),
-                "from_twin": bool(e.get("fromTwin")),
+                "value_steps": e["steps"],
+                "empty": e["empty"],
                 "property_key": e["stat"],
             })
         aspects.append({

@@ -615,8 +615,8 @@ int runCraftTest() {
             for (int k = 0; k < slot.effCount; k++) {
               const CraftEffect& eff = CRAFT_EFFECTS[slot.effFirst + k];
               if (eff.stat >= CRAFT_STAT_COUNT) badStat++;
-              if (effectMovesStat(eff)) {
-                // A moving stat has to sit at stock in the middle and stay
+              if (effectMovesStat(eff) && !eff.stepCount) {
+                // A moving factor has to sit at stock in the middle and stay
                 // inside a sane band at both ends
                 const double at500 = effectFactor(eff, CRAFT_QUALITY_BASE);
                 const double atMin = effectFactor(eff, CRAFT_QUALITY_MIN);

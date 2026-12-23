@@ -162,6 +162,10 @@ void ShotRun::shootBlueprints() {
     gui.openQualityForShot("Agni", {{"Agricium", 588}, {"Tungsten", 964}, {"Beryl", 955}});
     pump();
     shoot(gui.craftingHandle(), "blueprint_quality_qdrive.png", true);
+    // ...and a power plant, whose Power Pips go by whole points: +2 and -1
+    gui.openQualityForShot("Bolide", {{"Lindinium", 853}, {"Beryl", 963}, {"Ouratite", 310}});
+    pump();
+    shoot(gui.craftingHandle(), "blueprint_quality_pips.png", true);
     // ...the contracts that drop a recipe: the list of them, then one opened
     gui.openContractForShot(false);
     pump();

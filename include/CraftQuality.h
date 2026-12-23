@@ -44,6 +44,7 @@ inline int craftStatImportance(const CraftBlueprint& bp, int stat) {
     if (type == "Quantum Drive") return is({"Quantum Speed", "Quantum Fuel Burn"}) ? 3 : 1;
     if (type == "Shield") return is({"Max. Shield Strength"}) ? 3 : 1;
     if (type == "Cooler" || type == "Other") return is({"Coolant Rating"}) ? 3 : 1;
+    if (type == "Power Plant") return is({"Power Pips"}) ? 3 : 1;
     if (type == "Radar") return is({"Min. Assist Distance", "Max. Assist Distance"}) ? 3 : 1;
     if (type == "Tractor Beam") return is({"Beam Force", "Max. Volume"}) ? 3 : is({"Integrity"}) ? 1 : 2;
     if (type == "Salvage Modifier") return is({"Efficiency", "Speed"}) ? 3 : 2;
@@ -59,8 +60,8 @@ struct CraftSlotCount {
 
 // Every slot's count, one per slot of the blueprint into `out`: each value
 // counts by craftStatImportance, and the slots that move it share that by
-// how far each moves it. False when a value's curve is not known or not to
-// be trusted: counted at nothing, its slot would weigh as if any quality did.
+// how far each moves it. A value the game names on a slot and does nothing to
+// counts nothing there. False when a value's curve is not to be trusted.
 inline bool craftSlotCounts(const CraftBlueprint& bp, CraftSlotCount* out) {
     // how far the slots together move each value...
     double moved[CRAFT_STAT_COUNT] = {};
@@ -68,8 +69,8 @@ inline bool craftSlotCounts(const CraftBlueprint& bp, CraftSlotCount* out) {
         const CraftSlot& slot = CRAFT_SLOTS[bp.first + s];
         for (int k = 0; k < slot.effCount; k++) {
             const CraftEffect& e = CRAFT_EFFECTS[slot.effFirst + k];
-            if (effectDataBroken(e) || effectCurveUnknown(e)) return false;
-            if (effectMovesStat(e)) moved[e.stat] += std::fabs((double)e.atMax - (double)e.atMin);
+            if (effectDataBroken(e)) return false;
+            if (effectMovesStat(e)) moved[e.stat] += effectSpan(e);
         }
     }
     // ...and each slot's share of every value it moves
@@ -80,8 +81,7 @@ inline bool craftSlotCounts(const CraftBlueprint& bp, CraftSlotCount* out) {
         for (int k = 0; k < slot.effCount; k++) {
             const CraftEffect& e = CRAFT_EFFECTS[slot.effFirst + k];
             if (!effectMovesStat(e)) continue;
-            const double part =
-                craftStatImportance(bp, e.stat) * std::fabs((double)e.atMax - (double)e.atMin) / moved[e.stat];
+            const double part = craftStatImportance(bp, e.stat) * effectSpan(e) / moved[e.stat];
             c.share[e.stat] += part;
             c.total += part;
         }

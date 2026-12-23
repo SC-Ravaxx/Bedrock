@@ -8,7 +8,7 @@ Everything comes from the unpacked game database (Data.p4k -> Game2.dcb ->
 unforge). The recipe tree is nested rather than flat, so it is walked with a
 real XML parser:
 
-  CraftingBlueprintRecord.BP_CRAFT_xyz  __ref=BP-GUID
+  CraftingBlueprintRecord.<tag>  __ref=BP-GUID
     blueprint/CraftingBlueprint
       processSpecificData/CraftingProcess_Creation  @entityClass -> the item
       tiers/CraftingBlueprintTier/recipe/CraftingRecipe/costs/CraftingRecipeCosts
@@ -18,6 +18,7 @@ real XML parser:
             context/.../CraftingGameplayPropertyModifierCommon @gameplayPropertyRecord
               valueRanges/..._Linear                 @startQuality @endQuality
                                                      @modifierAtStart @modifierAtEnd
+                      or ..._LinearIntegerAdditive   the same, @additiveModifierAtStart
             nameInfo                                 @debugName @displayName
             options/CraftingCost_Resource            @resource @minQuality
               quantity/SStandardCargoUnit            @standardCargoUnits
@@ -133,39 +134,67 @@ print(f"{len(items)} items")
 
 
 # ---- the recipes ---------------------------------------------------------
-def linears_of(node):
-    """EVERY stat curve on a slot, not just the first.
+FACTOR_RANGE = "CraftingGameplayPropertyModifierValueRange_Linear"
+POINTS_RANGE = "CraftingGameplayPropertyModifierValueRange_LinearIntegerAdditive"
+NOWHERE = "Index 4294967295"     # a reference to nothing, in the words of unforge's error
 
-    A slot can move more than one value: in 4.10, 997 of them move two and
-    262 move three - 1,521 of the 5,695 curves in the game files. This used
-    to return inside the loop, so all but the first were dropped before
-    anything was written down, and a "Frame" slot that moves Recoil
-    Smoothness, Recoil Handling and Recoil Kick showed only the first.
 
-    A modifier is usually written as TWO ranges - 0..500 running 0.8 to 1.0,
-    then 501..1000 running 1.0 to 1.2 - so taking only the first range left
-    every slider stuck at stock above quality 500. The pieces of ONE modifier
-    are joined into one line from the first start to the last end."""
+def factor_of(modifier):
+    """(least quality, most, factor there, factor there) of a value that
+    quality multiplies, None for one it does not.
+
+    It is usually written as TWO ranges - 0..500 running 0.8 to 1.0, then
+    501..1000 running 1.0 to 1.2 - so taking only the first range left every
+    slider stuck at stock above quality 500. The pieces are joined into one
+    line from the first start to the last end."""
+    ranges = sorted(modifier.iter(FACTOR_RANGE), key=lambda r: float(r.get("startQuality") or 0))
+    if not ranges:
+        return None
+    first, last = ranges[0], ranges[-1]
+    return (float(first.get("startQuality") or 0), float(last.get("endQuality") or 1000),
+            float(first.get("modifierAtStart") or 1), float(last.get("modifierAtEnd") or 1))
+
+
+def points_of(modifier):
+    """[[quality a step starts at, points it adds]] of a value that quality
+    adds whole points to, [] for one it does not: a power plant's Power Pips,
+    -1 below 400, 0 from there and +1 from 900."""
+    steps = []
+    for r in sorted(modifier.iter(POINTS_RANGE), key=lambda r: int(r.get("startQuality"))):
+        if r.get("additiveModifierAtStart") != r.get("additiveModifierAtEnd"):
+            sys.exit("points that rise within one step are not read here: %s" % r.attrib)
+        steps.append([int(r.get("startQuality")), int(r.get("additiveModifierAtStart"))])
+    return steps
+
+
+def check_empty(modifier):
+    """A value named without either: its one range is a reference to nothing,
+    which unforge writes out as the error it ran into. Any other error is a
+    value that was not read, and no table is better than one without it."""
+    for ranges in modifier.iter("valueRanges"):
+        error = ranges.get("value") or ""
+        if error and NOWHERE not in error:
+            sys.exit("a value range could not be read: " + error[:200])
+
+
+def effects_of(slot):
+    """EVERY value a slot moves, not just the first: in 4.10, 997 slots move
+    two and 262 move three - a "Frame" moves Recoil Smoothness, Recoil
+    Handling and Recoil Kick.
+
+    490 of 5.0's name a value and nothing that quality does to it (`empty`):
+    the Support Structure of 197 suits, beside a Carapace that does move the
+    same value. They were given the numbers of the same slot elsewhere here
+    before, and an armor's Damage Mitigation came out up to 15 % too high."""
     out = []
-    for common in node.iter("CraftingGameplayPropertyModifierCommon"):
-        prop = common.get("gameplayPropertyRecord")
-        ranges = common.findall(".//CraftingGameplayPropertyModifierValueRange_Linear")
-        if not ranges:
-            # unforge writes its exception into the XML where the numbers
-            # should be. That is not "this slot does nothing" - it is "this
-            # slot could not be read", and the two must not look alike.
-            if any("Error reading array property" in (vr.get("value") or "")
-                   for vr in common.iter("valueRanges")):
-                out.append((prop, "UNREAD"))
-            else:
-                out.append((prop, None))
-            continue
-        ranges.sort(key=lambda r: float(r.get("startQuality") or 0))
-        first, last = ranges[0], ranges[-1]
-        out.append((prop, (float(first.get("startQuality") or 0),
-                           float(last.get("endQuality") or 1000),
-                           float(first.get("modifierAtStart") or 1),
-                           float(last.get("modifierAtEnd") or 1))))
+    for modifier in slot.iter("CraftingGameplayPropertyModifierCommon"):
+        prop = modifier.get("gameplayPropertyRecord")
+        factor, steps = factor_of(modifier), points_of(modifier)
+        if not factor and not steps:
+            check_empty(modifier)
+        q_min, q_max, at_min, at_max = factor or (0, 1000, 1.0, 1.0)
+        out.append({"prop": prop, "stat": properties.get(prop, ""), "empty": not factor and not steps,
+                    "steps": steps, "qMin": int(q_min), "qMax": int(q_max), "atMin": at_min, "atMax": at_max})
     return out
 
 
@@ -200,11 +229,14 @@ for path in walk(os.path.join("crafting", "blueprints")):
     root = parse(path)
     if root is None:
         continue
-    m = re.match(r"CraftingBlueprintRecord\.(BP_CRAFT_[\w]+)$", root.tag)
-    if not m:
-        continue
+    # What makes an item is a recipe, whatever it is called: most are
+    # BP_CRAFT_..., but 5.0 also rewards BP_HRST_LaserScatterGun_S2 and
+    # kap_combat_heavy_helmet_01_04_01. GlobalGenericDismantle makes none.
+    m = re.match(r"CraftingBlueprintRecord\.(\w+)$", root.tag)
     creation = root.find(".//CraftingProcess_Creation")
-    entity = creation.get("entityClass") if creation is not None else None
+    if not m or creation is None:
+        continue
+    entity = creation.get("entityClass")
 
     seconds = 0
     t = root.find(".//craftTime/TimeValue_Partitioned")
@@ -222,43 +254,17 @@ for path in walk(os.path.join("crafting", "blueprints")):
                 if info is not None:
                     slot_name = name_of(info.get("displayName"),
                                         (info.get("debugName") or "").title())
-                effects = []
-                for prop, lin in (linears_of(slot) or [(None, None)]):
-                    unread = (lin == "UNREAD")
-                    if unread:
-                        lin = None
-                    effects.append({
-                        "prop": prop or "",
-                        "unreadable": unread,
-                        "stat": properties.get(prop, "") if prop else "",
-                        "qMin": int(lin[0]) if lin else 0,
-                        "qMax": int(lin[1]) if lin else 1000,
-                        "atMin": lin[2] if lin else 1.0,
-                        "atMax": lin[3] if lin else 1.0,
-                    })
                 inp = input_of(slot)
                 if not inp or not inp["guid"]:
                     continue
                 slots.append({
                     "slot": slot_name,
-                    # the raw name, so an unreadable curve can be matched
-                    # against the same slot on another blueprint
-                    "slotKey": (info.get("debugName") or "") if info is not None else "",
                     "material": resources.get(inp["guid"], ""),
                     "materialGuid": inp["guid"],
                     "scu": inp["scu"],
                     "units": inp["units"],
                     "minQuality": inp["minQuality"],
-                    # every value this slot moves; the flat fields below are
-                    # the first of them, kept for anything that reads those
-                    "effects": effects,
-                    "prop": effects[0]["prop"],
-                    "unreadable": effects[0]["unreadable"],
-                    "stat": effects[0]["stat"],
-                    "qMin": effects[0]["qMin"],
-                    "qMax": effects[0]["qMax"],
-                    "atMin": effects[0]["atMin"],
-                    "atMax": effects[0]["atMax"],
+                    "effects": effects_of(slot),
                 })
         break   # the first mandatory group is the recipe; later tiers repeat it
 
@@ -293,46 +299,13 @@ for b in blueprints:
 print(f"{sum(1 for b in blueprints if b['default'])} of the {len(defaults)} blueprints every player "
       f"has from the start are recipes")
 
-# ---- the curves unforge could not read ----------------------------------
-# Same slot name, same gameplay property, one single curve across every
-# blueprint that does read: then it is that curve. Anything less than
-# unanimous stays unknown - a plausible number is still an invented one.
-twins = {}
-for b in blueprints:
-    for s in b["slots"]:
-        for e in s["effects"]:
-            if e["unreadable"] or not e["prop"] or not e["stat"]:
-                continue
-            twins.setdefault((s["slotKey"], e["prop"]), set()).add(
-                (e["qMin"], e["qMax"], e["atMin"], e["atMax"]))
-filled = unknown = 0
-for b in blueprints:
-    for s in b["slots"]:
-        for e in s["effects"]:
-            if not e["unreadable"]:
-                continue
-            seen = twins.get((s["slotKey"], e["prop"]))
-            if seen and len(seen) == 1:
-                e["qMin"], e["qMax"], e["atMin"], e["atMax"] = next(iter(seen))
-                e["unreadable"] = False
-                e["fromTwin"] = True
-                filled += 1
-            else:
-                unknown += 1
-        # the flat fields follow the first effect wherever it went
-        s["unreadable"] = s["effects"][0]["unreadable"]
-        s["qMin"] = s["effects"][0]["qMin"]
-        s["qMax"] = s["effects"][0]["qMax"]
-        s["atMin"] = s["effects"][0]["atMin"]
-        s["atMax"] = s["effects"][0]["atMax"]
-        if s["effects"][0].get("fromTwin"):
-            s["fromTwin"] = True
-print(f"unreadable curves: {filled} recovered from an identical slot, "
-      f"{unknown} left unknown")
+every_effect = [e for b in blueprints for s in b["slots"] for e in s["effects"]]
+print(f"{len(every_effect)} values moved by slots: {sum(1 for e in every_effect if e['steps'])} by whole points, "
+      f"{sum(1 for e in every_effect if e['empty'])} named with nothing that quality does to them")
 
 named = sum(1 for b in blueprints if b["name"])
 slot_rows = sum(len(b["slots"]) for b in blueprints)
-with_stat = sum(1 for b in blueprints for s in b["slots"] if s["stat"])
+with_stat = sum(1 for b in blueprints for s in b["slots"] if any(e["stat"] for e in s["effects"]))
 no_material = sum(1 for b in blueprints for s in b["slots"] if not s["material"])
 print(f"{len(blueprints)} recipes, {named} named, {slot_rows} slots "
       f"({with_stat} with a stat, {no_material} without a known material)")

@@ -608,7 +608,9 @@ void checkGameTexts(bool& allPassed) {
         // Wind's hauls goes by one title), the least and the most. From 5.0 a
         // guild's own ladder apart from a career: Ling's relocation 50 GUILD
         // beside 50 HAUL. A Covalex haul's says nothing of what it brings: its
-        // record names the ladder, not how much.
+        // record names the ladder, not how much. And of those that share its
+        // title only some pay a blueprint - [BP*], not [BP] -: the ones within
+        // Stanton do not.
         {
             const std::string hauls =
                 "Covalex_HaulCargo_AToB_title=~mission(ReputationRank) Rank - Direct Cargo Haul\r\n"
@@ -629,7 +631,7 @@ void checkGameTexts(bool& allPassed) {
             const std::string dot = " \xC2\xB7 ", from = "~mission(Location|Name)", to = "~mission(Destination|Name)";
             const std::string dash = "\xE2\x80\x93", redWind = dot + "Easy" + dash + "Hard" + dot;
             allPassed &= check(withRoutes.find("Rank - Direct Cargo Haul" + dot + "Easy" + dot + from + " > " + to +
-                                               " <EM4>[BP]</EM4>\r\n") != std::string::npos &&
+                                               " <EM4>[BP*]</EM4>\r\n") != std::string::npos &&
                                    withRoutes.find("RedWind_HaulCargo_AToB_title_01=Haul" + redWind + "50" + dash +
                                                    "1,000 HAUL" + dot + "0" + dash + "50 AFF" + dot + from + " > " +
                                                    to + "\r\n") != std::string::npos &&

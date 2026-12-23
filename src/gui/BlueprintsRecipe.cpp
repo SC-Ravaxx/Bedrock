@@ -5,6 +5,58 @@
 
 namespace SCMiner {
 
+namespace {
+
+// What the chosen qualities make of one value: the factors of the slots that
+// move it multiplied or, for one that goes by whole points (a power plant's
+// Power Pips), their points added up
+struct ValueChange {
+    double factor = 1.0;
+    int points = 0;
+    bool byPoints = false;
+    int better = 2;   // CraftEffect's: 0 higher, 1 lower, 2 neither
+
+    void add(const CraftEffect& e, int quality) {
+        factor *= effectFactor(e, quality);
+        points += effectPoints(e, quality);
+        byPoints = e.stepCount > 0;
+        better = e.better;
+    }
+    // Above stock or below it, in points or percent
+    double offStock() const { return byPoints ? points : (factor - 1.0) * 100.0; }
+    bool stock() const { return std::abs(offStock()) < 0.005; }
+    // Better, not bigger: recoil and quantum fuel burn count down as better
+    bool improves() const { return better == 0 ? offStock() > 0 : better == 1 && offStock() < 0; }
+};
+
+// "Integrity   x1.050" - and the name alone for a value that goes by points,
+// which offStockText says whole
+std::wstring namedChange(int stat, const ValueChange& change, const wchar_t* gap) {
+    std::wstringstream line;
+    line << toW(CRAFT_STAT_NAMES[stat]);
+    if (!change.byPoints) line << gap << L"\u00D7" << std::fixed << std::setprecision(3) << change.factor;
+    return line.str();
+}
+
+// "+5.00 %", "-1"
+std::wstring offStockText(const ValueChange& change) {
+    std::wstringstream text;
+    text << std::showpos;
+    if (change.byPoints) text << change.points;
+    else text << std::fixed << std::setprecision(2) << change.offStock() << L" %";
+    return text.str();
+}
+
+// What a value runs from and to over its quality range
+std::wstring endsText(const CraftEffect& e) {
+    std::wstringstream ends;
+    if (e.stepCount) ends << std::showpos << effectPoints(e, e.qMin) << L" \u2013 " << effectPoints(e, e.qMax);
+    else ends << L"\u00D7" << std::fixed << std::setprecision(2) << e.atMin << L"\u2013\u00D7" << e.atMax;
+    return ends.str();
+}
+
+}  // namespace
+
 // ---- one recipe: its slots, a quality slider each, and what they move ----
 // The contract, laid over the recipe: what it demands, what it blocks, and
 // what else the same reward pool can hand you. Everything here is from the
@@ -617,8 +669,11 @@ void MinerGUI::paintCraftingDetail(Gdiplus::Graphics& g, int cw, int ch) {
     // more than one value - 1,263 of them do - gets a line for each, and the
     // card grows with them rather than hiding the rest.
     const float statLineH = scaleF(20);
-    std::map<int, double> totals;   // stat -> product of every effect's factor
-    std::map<int, int> totalBetter;  // stat -> 0 higher is better, 1 lower, 2 neither
+    std::map<int, ValueChange> totals;   // stat -> what all the slots make of it
+    const auto changeBrush = [&](const ValueChange& change) -> const Gdiplus::Brush* {
+        if (change.stock() || change.better > 1) return &dimBrush;
+        return change.improves() ? &greenBrush : &redBrush;
+    };
 
     for (int s = 0; s < bp.count && s < CRAFT_MAX_SLOTS; s++) {
         const CraftSlot& slot = CRAFT_SLOTS[bp.first + s];
@@ -789,7 +844,7 @@ void MinerGUI::paintCraftingDetail(Gdiplus::Graphics& g, int cw, int ch) {
                 std::wstring line = toW(CRAFT_STAT_NAMES[eff.stat]);
                 g.DrawString(line.c_str(), -1, &statFont, Gdiplus::PointF(left, ly), &dimBrush);
                 Gdiplus::RectF flatRect(left, ly + scaleF(1), right - left, scaleF(18));
-                g.DrawString(effectCurveUnknown(eff)
+                g.DrawString(effectLeftEmpty(eff)
                                  ? tr(L"Quality effect not defined in game files")
                                  : effectDataBroken(eff)
                                        ? tr(L"Game data out of range")
@@ -797,31 +852,20 @@ void MinerGUI::paintCraftingDetail(Gdiplus::Graphics& g, int cw, int ch) {
                              -1, &subFont, flatRect, &rightAlign, &faintBrush);
                 continue;
             }
-            const double factor = effectFactor(eff, quality);
-            totals[eff.stat] = (totals.count(eff.stat) ? totals[eff.stat] : 1.0) * factor;
-            totalBetter[eff.stat] = eff.better;
-            const double pct = (factor - 1.0) * 100.0;
-            std::wstringstream line;
-            line << toW(CRAFT_STAT_NAMES[eff.stat]) << L"   \u00D7" << std::fixed
-                 << std::setprecision(3) << factor;
-            g.DrawString(line.str().c_str(), -1, &statFont, Gdiplus::PointF(left, ly), &textBrush);
-
-            std::wstringstream pctText;
-            if (std::abs(pct) < 0.005) pctText << tr(L"Stock");
-            else pctText << std::showpos << std::fixed << std::setprecision(2) << pct << L" %";
+            ValueChange change;
+            change.add(eff, quality);
+            totals[eff.stat].add(eff, quality);
+            g.DrawString(namedChange(eff.stat, change, L"   ").c_str(), -1, &statFont, Gdiplus::PointF(left, ly),
+                         &textBrush);
+            const std::wstring off = change.stock() ? std::wstring(tr(L"Stock")) : offStockText(change);
             Gdiplus::RectF pctRect(left, ly - scaleF(2), right - left, scaleF(20));
-            // Green means better, not bigger
-            const bool good = changeIsGood(eff, factor);
-            const bool bad = changeIsBad(eff, factor);
-            g.DrawString(pctText.str().c_str(), -1, &numFont, pctRect, &rightAlign,
-                         std::abs(pct) < 0.005 ? &dimBrush : (good ? &greenBrush : (bad ? &redBrush : &dimBrush)));
+            g.DrawString(off.c_str(), -1, &numFont, pctRect, &rightAlign, changeBrush(change));
 
             // The curve behind the number, on the first line only - it is the
             // same quality range for every value the slot moves
             if (k == 0) {
                 std::wstringstream range;
-                range << tr(L"Q ") << eff.qMin << L"\u2013" << eff.qMax << L"  \u00B7  \u00D7"
-                      << std::fixed << std::setprecision(2) << eff.atMin << L"\u2013\u00D7" << eff.atMax
+                range << tr(L"Q ") << eff.qMin << L"\u2013" << eff.qMax << L"  \u00B7  " << endsText(eff)
                       << tr(L"  \u00B7  base ") << CRAFT_QUALITY_BASE;
                 Gdiplus::RectF rangeRect(left, ly + scaleF(1), right - left - scaleF(86), scaleF(18));
                 g.DrawString(range.str().c_str(), -1, &subFont, rangeRect, &rightAlign, &faintBrush);
@@ -1067,28 +1111,20 @@ void MinerGUI::paintCraftingDetail(Gdiplus::Graphics& g, int cw, int ch) {
         float tx = tLeft;
         float tyRow = ty;
         // (the item's quality as one number stands beside its name)
-        for (const auto& [stat, factor] : totals) {
-            const double pct = (factor - 1.0) * 100.0;
-            std::wstringstream line;
-            line << toW(CRAFT_STAT_NAMES[stat]) << L" \u00D7" << std::fixed << std::setprecision(3) << factor;
+        for (const auto& [stat, change] : totals) {
+            const std::wstring line = namedChange(stat, change, L" ");
             Gdiplus::RectF w;
-            g.MeasureString(line.str().c_str(), -1, &statFont, Gdiplus::PointF(0, 0), &w);
+            g.MeasureString(line.c_str(), -1, &statFont, Gdiplus::PointF(0, 0), &w);
             if (tx > tLeft && tx + w.Width + scaleF(70) > tRight) {
                 tx = tLeft;
                 tyRow += rowH;
             }
-            g.DrawString(line.str().c_str(), -1, &statFont,
-                         Gdiplus::PointF(tx, tyRow - scaleF(3)), &textBrush);
-            std::wstringstream pctText;
-            if (std::abs(pct) < 0.005) pctText << tr(L"  stock");
-            else pctText << L"  " << std::showpos << std::fixed << std::setprecision(2) << pct << L" %";
-            const int dir = totalBetter.count(stat) ? totalBetter[stat] : 2;
-            const bool good = (dir == 1) ? (factor < 1.0) : (dir == 0 ? factor > 1.0 : false);
-            const bool bad = (dir == 1) ? (factor > 1.0) : (dir == 0 ? factor < 1.0 : false);
-            g.DrawString(pctText.str().c_str(), -1, &statFont, Gdiplus::PointF(tx + w.Width, tyRow - scaleF(3)),
-                         std::abs(pct) < 0.005 ? &dimBrush : (good ? &greenBrush : (bad ? &redBrush : &dimBrush)));
+            g.DrawString(line.c_str(), -1, &statFont, Gdiplus::PointF(tx, tyRow - scaleF(3)), &textBrush);
+            const std::wstring off = change.stock() ? std::wstring(tr(L"  stock")) : L"  " + offStockText(change);
+            g.DrawString(off.c_str(), -1, &statFont, Gdiplus::PointF(tx + w.Width, tyRow - scaleF(3)),
+                         changeBrush(change));
             Gdiplus::RectF pw;
-            g.MeasureString(pctText.str().c_str(), -1, &statFont, Gdiplus::PointF(0, 0), &pw);
+            g.MeasureString(off.c_str(), -1, &statFont, Gdiplus::PointF(0, 0), &pw);
             tx += w.Width + pw.Width + scaleF(24);
         }
     }

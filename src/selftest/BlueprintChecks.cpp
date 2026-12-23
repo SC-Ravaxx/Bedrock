@@ -904,8 +904,8 @@ void checkCraftingCards(bool& allPassed) {
         // shared by Gold and Carinite by how far each moves it, the three
         // recoil values 1 each
         allPassed &= check(avgOf("Parallax Energy Assault Rifle",
-                                 {{"Carinite", 959}, {"Gold", 916}, {"Tungsten", 964}}) == 954,
-                           "Parallax from Carinite 959, Gold 916 and Tungsten 964 comes out at Avg. Q 954");
+                                 {{"Carinite", 959}, {"Gold", 916}, {"Tungsten", 964}}) == 951,
+                           "Parallax from Carinite 959, Gold 916 and Tungsten 964 comes out at Avg. Q 951");
         // Pieces and SCU in one recipe, and damage that quality moves 7.5 %
         // against recoil's 40 %: the lenses still count as much as the frame
         allPassed &= check(avgOf("Lumin V SMG", {{"Riccite", 965}, {"Copper", 958}, {"Aphorite", 523}}) == 815,
@@ -916,7 +916,8 @@ void checkCraftingCards(bool& allPassed) {
                            "Agni with speed 964 and fuel 963 at Integrity 588 comes out at Avg. Q 910");
         // ...and what each slot counts, as the i beside the quality lists
         // it: Gold and Carinite share the Parallax's damage by how far each
-        // moves it, 1 and 2 of its 3
+        // moves it, half of its 3 each. (The game files name Carinite's Impact
+        // Force twice and leave the second empty.)
         {
             bool shared = false;
             for (int b = 0; b < SCMiner::CRAFT_BLUEPRINT_COUNT; b++) {
@@ -931,29 +932,69 @@ void checkCraftingCards(bool& allPassed) {
                     if (mat == "Gold") gold = c[s].total;
                     if (mat == "Carinite") carinite = c[s].total;
                 }
-                shared = std::abs(tungsten - 3) < 0.01 && std::abs(gold - 1) < 0.01 && std::abs(carinite - 2) < 0.01;
+                shared = std::abs(tungsten - 3) < 0.01 && std::abs(gold - 1.5) < 0.01 && std::abs(carinite - 1.5) < 0.01;
             }
-            allPassed &= check(shared, "Parallax: the Frame counts 3, Gold 1 and Carinite 2 - the two share the damage");
+            allPassed &= check(shared, "Parallax: the Frame counts 3, Gold and Carinite 1.5 each - the two share the damage");
         }
-        // A value whose curve is not known hides the number, rather than
-        // weigh its slot as if any quality did
-        int unknownSeen = 0;
-        bool unknownHidden = true;
-        for (int b = 0; b < SCMiner::CRAFT_BLUEPRINT_COUNT; b++) {
-            const auto& bp = SCMiner::CRAFT_BLUEPRINTS[b];
-            bool unknown = false;
-            for (int s = 0; s < bp.count; s++) {
-                const auto& slot = SCMiner::CRAFT_SLOTS[bp.first + s];
-                for (int k = 0; k < slot.effCount; k++) {
-                    if (SCMiner::effectCurveUnknown(SCMiner::CRAFT_EFFECTS[slot.effFirst + k])) unknown = true;
+        // A power plant's Power Pips go by whole points, each step's from its
+        // first quality on; the slot that adds up to 2 weighs twice the one
+        // that adds 1
+        {
+            bool points = false, weights = false;
+            for (int b = 0; b < SCMiner::CRAFT_BLUEPRINT_COUNT; b++) {
+                const auto& bp = SCMiner::CRAFT_BLUEPRINTS[b];
+                if (std::string(bp.name) != "Bolide" || bp.count != 3) continue;
+                const auto pips = [&](int slot, const std::vector<std::pair<int, int>>& want) {
+                    const auto& e = SCMiner::CRAFT_EFFECTS[SCMiner::CRAFT_SLOTS[bp.first + slot].effFirst];
+                    return std::string(SCMiner::CRAFT_STAT_NAMES[e.stat]) == "Power Pips" &&
+                           std::all_of(want.begin(), want.end(), [&](const std::pair<int, int>& w) {
+                               return SCMiner::effectPoints(e, w.first) == w.second && SCMiner::effectFactor(e, w.first) == 1.0;
+                           });
+                };
+                points = pips(1, {{1, -2}, {249, -2}, {250, -1}, {499, -1}, {500, 0}, {699, 0}, {700, 1}, {900, 2}, {1000, 2}}) &&
+                         pips(2, {{1, -1}, {399, -1}, {400, 0}, {899, 0}, {900, 1}, {1000, 1}});
+                SCMiner::CraftSlotCount c[3];
+                weights = SCMiner::craftSlotCounts(bp, c) && std::abs(c[0].total - 1) < 0.01 &&
+                          std::abs(c[1].total - 2) < 0.01 && std::abs(c[2].total - 1) < 0.01;
+            }
+            allPassed &= check(points, "a power plant's Power Pips by whole points: Bolide's Voltage Regulator -2 below 250 "
+                                       "to +2 from 900, its Stator Cores -1 below 400 and +1 from 900");
+            allPassed &= check(weights, "...its Voltage Regulator counts 2, its Stator Cores and its Shell 1 each");
+        }
+        // A value the game files name on a slot and do nothing to has no say
+        // there (an armor's Support Structure, beside a Carapace that moves the
+        // same one); one they cannot be trusted on hides the number
+        {
+            int idle = 0, broken = 0;
+            bool noSay = true, hidden = true;
+            for (int b = 0; b < SCMiner::CRAFT_BLUEPRINT_COUNT; b++) {
+                const auto& bp = SCMiner::CRAFT_BLUEPRINTS[b];
+                if (bp.count > 8) continue;
+                int all[8] = {700, 700, 700, 700, 700, 700, 700, 700};
+                bool idleSlot = false, brokenSlot = false;
+                for (int s = 0; s < bp.count; s++) {
+                    const auto& slot = SCMiner::CRAFT_SLOTS[bp.first + s];
+                    const auto* first = SCMiner::CRAFT_EFFECTS + slot.effFirst;
+                    brokenSlot |= std::any_of(first, first + slot.effCount, SCMiner::effectDataBroken);
+                    if (slot.effCount && std::all_of(first, first + slot.effCount, SCMiner::effectLeftEmpty)) {
+                        idleSlot = true;
+                        all[s] = 1;
+                    }
+                }
+                const int avg = SCMiner::craftAverageQuality(bp, all, 8);
+                if (brokenSlot) {
+                    broken++;
+                    hidden &= avg == -1;
+                } else if (idleSlot) {
+                    idle += avg == 700;
+                    noSay &= avg == 700 || avg == -1;     // -1: no slot of it moves anything
                 }
             }
-            if (!unknown || bp.count > 8) continue;
-            unknownSeen++;
-            const int all[8] = {700, 700, 700, 700, 700, 700, 700, 700};
-            if (SCMiner::craftAverageQuality(bp, all, 8) != -1) unknownHidden = false;
+            allPassed &= check(noSay && idle > 400, "a slot whose value the game files leave empty has no say in the Avg. Q (" +
+                                                        std::to_string(idle) + " blueprints)");
+            allPassed &= check(hidden && broken > 0, "a blueprint with a value not to be trusted shows no Avg. Q (" +
+                                                         std::to_string(broken) + ")");
         }
-        allPassed &= check(unknownSeen > 0 && unknownHidden, "a blueprint with a curve not known shows no Avg. Q");
         // ...and as a letter along the game's quality bands, the top two as S
         bool letters = true;
         const std::pair<int, char> edges[] = {{1000, 'S'}, {950, 'S'}, {949, 'A'}, {900, 'A'}, {899, 'B'},
@@ -1154,16 +1195,29 @@ void checkMissionBook(bool& allPassed) {
     allPassed &= check(stanton && unlawful && defend,
                        "the Database's SYSTEM, LEGAL and FROM filters (Unverified: Headhunters' Defend [location] From Mercs)");
     // Vaughn's bounties by the names his own strings give them, three to a
-    // tier; a name only the game gives ("[TITLE]") after the rest
+    // tier, and in Nyx a fourth, the one against the People's Alliance. And no
+    // name without a word outside its slots: 16 of the notice boards' read
+    // "[TITLE]" until their sub-contracts' names were read
     B::Filter any;
     any.query = "Uncomplicated";
     const std::vector<int> task = B::pick(any);
-    const bool named = task.size() == 1 && book[(size_t)task[0]].contractor == "Vaughn" &&
-                       book[(size_t)task[0]].title == "A Basic Task / An Uncomplicated Task / A Straightforward Task";
-    const std::string& tail = book.back().title;
-    const bool after = !tail.empty() && tail.front() == '[' && tail.back() == ']' && book.front().title.front() != '[';
-    allPassed &= check(named && after, "Vaughn's bounties named as in game (A Basic Task / An Uncomplicated Task / "
-                                       "A Straightforward Task); a name only the game gives sorts last");
+    const auto vaughnHas = [&](const std::string& title) {
+        return std::any_of(task.begin(), task.end(), [&](int i) {
+            return book[(size_t)i].contractor == "Vaughn" && book[(size_t)i].title == title;
+        });
+    };
+    const std::string basic = "A Basic Task / An Uncomplicated Task / A Straightforward Task";
+    const bool named = task.size() == 2 && vaughnHas(basic) && vaughnHas(basic + " / Splintering the Alliance");
+    const bool slotsOnly = std::any_of(book.begin(), book.end(), [](const SCMiner::MissionEntry& e) {
+        int depth = 0;
+        return std::none_of(e.title.begin(), e.title.end(), [&](char c) {
+            depth += (c == '[') - (c == ']');
+            return depth == 0 && std::isalnum((unsigned char)c);
+        });
+    });
+    allPassed &= check(named && !slotsOnly, "Vaughn's bounties named as in game (A Basic Task / An Uncomplicated Task / "
+                                            "A Straightforward Task, in Nyx Splintering the Alliance too); every mission's "
+                                            "name has words of its own, none is [TITLE]");
     // The search takes each word on its own, in whichever field: two words
     // find what both find alone
     {
@@ -1248,6 +1302,25 @@ void checkMissionBook(bool& allPassed) {
         allPassed &= check(byDebugName == 0, "no mission in the Database or the Grind Planner goes by a debug name, save "
                                              "two the files give no title in words (CFP_Pyro_EliminateAll_FrontierFighters, "
                                              "MW_CH3)");
+        // What the files say elsewhere than in the contract's own entry.
+        // Covalex's hauls within Stanton stand in the mission broker: unread
+        // they were missing here, and the game does not keep the waits written
+        // there. The ship heists ask for the rank of Headhunters or Citizens
+        // For Prosperity and went by it; who they are from is in their text
+        const auto contractOf = [](const std::string& key) {
+            for (int i = 0; i < SCMiner::REP_CONTRACT_COUNT; i++) {
+                if (key == REP_CONTRACTS[i].key) return i;
+            }
+            return -1;
+        };
+        const int haul = contractOf("Covalex_Hauling/HaulCargo_AToB_Gas_Hydrogen_Stanton4_SmallGrade");
+        const int heist = contractOf("Unaffiliated_Generator/UnafilliatedHH_Pyro_RegionA_E_1AsteroidBase_Criminals_ShipHeist");
+        const bool haulRead = haul >= 0 && MISSION_FACTS[haul].offered && MISSION_FACTS[haul].cooldown == 0 &&
+                              MISSION_FACTS[haul].abandonCd == 0 && std::string(MISSION_FACTS[haul].where) == "Stanton" &&
+                              std::string(REP_CONTRACTS[haul].title) == "Rookie Rank - Direct Small Cargo Haul";
+        allPassed &= check(haulRead && heist >= 0 && std::string(MISSION_FACTS[heist].contractor) == "Bit Zeros",
+                           "Covalex's hauls within Stanton are in the Database, by their rank and with no wait after them; "
+                           "the ship heists in Pyro are Bit Zeros'");
         // A handler's title and briefing go to every contract under it that
         // names none, and a contract's own still wins: Adagio's salvage claims
         // are one mission in all three systems, the Hard ones with a briefing

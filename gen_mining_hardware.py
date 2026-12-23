@@ -667,9 +667,9 @@ with io.open(out_path, "w", encoding="utf-8", newline="\n") as f:
 
     w("inline const MineableElement MINEABLE_ELEMENTS[] = {\n")
     for e in sorted(ELEMENTS, key=lambda x: x["id"]):
-        w('    {"%s", %.2ff, %.2ff, %.2ff, %.2ff, %.2ff, %.1ff, %.2ff},\n'
-          % (e["id"], e["instability"], e["resistance"], e["windowMid"],
-             e["windowRandom"], e["windowThin"], e["explosion"], e["cluster"]))
+        # as the files have them: Diamond's -0.06875 is no -0.07
+        w('    {"%s", %s},\n' % (e["id"], ", ".join(floating(e[k]) for k in (
+            "instability", "resistance", "windowMid", "windowRandom", "windowThin", "explosion", "cluster"))))
     w("};\n\n")
 
     w("inline const RockPart ROCK_PARTS[] = {\n")
