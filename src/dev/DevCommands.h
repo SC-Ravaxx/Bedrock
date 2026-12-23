@@ -23,6 +23,9 @@ int runOcrOnFiles(const std::vector<std::string>& files);                       
 int runGlyphOnFiles(const std::vector<std::string>& files);                      // --glyph
 int runHarvest(const std::string& digits, const std::vector<std::string>& files,
                const std::string& outDir);                                       // --harvest, --harvest-mfd
+int runHarvestPin(const std::string& value, const std::vector<std::string>& files,
+                  bool mfd);                                                     // --harvestpin, --harvestpin-mfd
+int runGlyphPrune();                                                             // --glyphprune
 int runFollowOnFiles(const std::vector<std::string>& files);                     // --follow
 int runScanStages(const std::vector<std::string>& files);                        // --scanstages
 #ifdef _WIN32
@@ -33,6 +36,8 @@ int runLabelReplay(const std::vector<std::string>& args);                       
 // PanelBenches.cpp
 int runPanelTiming(const std::string& file, int times);                          // --paneltiming
 int runScanPanel(const std::vector<std::string>& files);                         // --scanpanel <files>
+int runLabelBoot(const std::vector<std::string>& args);                          // --labelboot
+int runLoadoutRead(const std::vector<std::string>& args);                        // --loadoutread
 
 // GameDataTools.cpp
 int runGameTexts(const std::string& channel, const std::string& outFile,

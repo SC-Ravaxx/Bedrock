@@ -605,6 +605,66 @@ int runHarvest(const std::string& digits, const std::vector<std::string>& files,
     return 0;
 }
 
+// --harvestpin [value] <files> and --harvestpin-mfd, as main.cpp reads them
+int runHarvestPin(const std::string& value, const std::vector<std::string>& files, bool mfd) {
+    int saved = 0;
+    SCMiner::GlyphReader pinReader;   // the value check reads with the sets it has
+    pinReader.loadTemplates("./glyphs");
+    SCMiner::ScreenCapture pinCapture;
+    const std::string pinDir = mfd ? "./glyphs_mfd" : "./glyphs";
+    for (const auto& file : files) {
+        cv::Mat image = cv::imread(file, cv::IMREAD_COLOR);
+        const std::filesystem::path path(file);
+        const std::string tag = path.parent_path().filename().string() + "_" + path.stem().string();
+        if (image.empty()) {
+            std::cout << file << " -> could not load" << std::endl;
+            continue;
+        }
+        bool got = false;
+        if (image.cols > 400 && !value.empty()) {
+            // A whole search area: every candidate the locator offers,
+            // read with its row hint, and the pin cut where the value
+            // comes out. A snapshot's own area and aim, as in the
+            // digit harvest, when the sidecar has them.
+            const SearchArea searched = searchAreaOf(file, image.size());
+            cv::Mat search = image(searched.area);
+            auto labels = pinCapture.locateSignatureLabels(search, 12);
+            nearestAimFirst(labels, searched.aimInArea);
+            for (const auto& label : labels) {
+                cv::Rect rowHint;
+                if (auto row = pinCapture.rowOf(label)) {
+                    rowHint = cv::Rect(row->x - label.x, row->y - label.y, row->width, row->height);
+                }
+                if (pinReader.harvestPin(search(label), pinDir, tag, value,
+                                         rowHint.area() > 0 ? &rowHint : nullptr)) {
+                    got = true;
+                    break;
+                }
+            }
+        } else {
+            got = pinReader.harvestPin(image, pinDir, tag, value);
+        }
+        if (got) {
+            saved++;
+        } else {
+            std::cout << file << " -> no row reading " << (value.empty() ? "as a number" : value)
+                      << " with a usable pin strip, nothing harvested" << std::endl;
+        }
+    }
+    std::cout << "Harvested " << saved << " pin template(s)." << std::endl;
+    return 0;
+}
+
+// --glyphprune: the templates in ./glyphs that resemble another digit more
+// than their own deleted (GlyphReader::pruneTemplates)
+int runGlyphPrune() {
+    SCMiner::GlyphReader reader;
+    const int loaded = reader.loadTemplates("./glyphs");
+    const int removed = reader.pruneTemplates(true);
+    std::cout << "Pruned " << removed << " of " << loaded << " templates." << std::endl;
+    return 0;
+}
+
 // Replays a sequence of frames as consecutive scans and reports how well the
 // lock holds. The live path cannot be judged from single images: the question
 // is not whether a frame reads, but whether the search window is still on top

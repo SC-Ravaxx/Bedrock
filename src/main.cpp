@@ -17,10 +17,7 @@
 #include <opencv2/opencv.hpp>
 #include "Application.h"
 #include "ScanPanel.h"
-#include "panel/ScanPanelDetail.h"
 #include "TextLineReader.h"
-#include "LoadoutReader.h"
-#include "MiningHardware.h"
 #include "DevTools.h"
 #include "DevShots.h"
 #include "SelfTest.h"
@@ -232,61 +229,10 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
             break;
         }
         else if (arg == "--labelboot" && i + 11 < __argc) {
-            // --labelboot <seed frame> <x> <y> <scale> <w1> <h1> <ink> <min score> <frames dir> <prefix> <out dir>:
-            // a label column's shape grown from one cut at (x, y) of a frame
-            // where the column stands at <scale>, <w1> x <h1> at size 1
             setupConsole(true);
-            const std::string seedFile = __argv[i + 1];
-            const double x = std::atof(__argv[i + 2]), y = std::atof(__argv[i + 3]), scale = std::atof(__argv[i + 4]);
-            const int w1 = std::atoi(__argv[i + 5]), h1 = std::atoi(__argv[i + 6]);
-            const int ink = std::atoi(__argv[i + 7]);
-            const double minScore = std::atof(__argv[i + 8]);
-            const std::string dir = __argv[i + 9], prefix = __argv[i + 10], outDir = __argv[i + 11];
-            const cv::Mat seedFrame = cv::imread(seedFile, cv::IMREAD_COLOR);
-            if (seedFrame.empty()) return 1;
-            // the seed: the column cut at its size and brought to size 1, in the
-            // ink bootstrapLabelShape looks for it in on the frames
-            const cv::Mat grey = SCMiner::panel_detail::channelGrey(seedFrame, ink);
-            const cv::Matx23d map(scale, 0, x - 3.0 * scale + 0.5 * scale - 0.5, 0, scale, y - 3.0 * scale + 0.5 * scale - 0.5);
-            cv::Mat seed;
-            cv::warpAffine(grey, seed, map, cv::Size(w1, h1), cv::INTER_LINEAR | cv::WARP_INVERSE_MAP, cv::BORDER_REPLICATE);
-            {
-                double lo, hi;
-                cv::minMaxLoc(seed, &lo, &hi);
-                seed = (seed - lo) * (230.0 / (std::max)(1e-6, hi - lo)) + 12.0;
-            }
-            const std::vector<std::string> files = picturesIn(dir, prefix, false, false);
-            std::error_code ec;
-            std::filesystem::create_directories(outDir, ec);
-            std::vector<std::tuple<std::string, double, double, int, int>> found;
-            const cv::Mat avg = SCMiner::bootstrapLabelShape(seed, files, ink, minScore, found, 2);
-            if (avg.empty()) {
-                std::cout << "nothing matched the seed" << std::endl;
-                return 1;
-            }
-            std::ofstream list(outDir + "/found.csv", std::ios::trunc);
-            list << "file,score,scale,x,y" << std::endl;
-            for (const auto& f : found) {
-                list << std::filesystem::path(std::get<0>(f)).filename().string() << "," << std::get<1>(f) << ","
-                     << std::get<2>(f) << "," << std::get<3>(f) << "," << std::get<4>(f) << std::endl;
-            }
-            std::ofstream inc(outDir + "/labels.inc", std::ios::trunc);
-            inc << "inline const float SHAPE_BOOT_LABELS[] = {";
-            for (int k = 0; k < avg.rows * avg.cols; k++) {
-                char num[16];
-                std::snprintf(num, sizeof(num), "%.1ff", avg.at<float>(k / avg.cols, k % avg.cols));
-                inc << (k ? "," : "") << num;
-            }
-            inc << "};  // " << avg.cols << " x " << avg.rows << ", " << found.size() << " frames" << std::endl;
-            cv::Mat view, seedView;
-            avg.convertTo(view, CV_8U);
-            seed.convertTo(seedView, CV_8U);
-            cv::resize(view, view, cv::Size(), 6, 6, cv::INTER_NEAREST);
-            cv::resize(seedView, seedView, cv::Size(), 6, 6, cv::INTER_NEAREST);
-            cv::imwrite(outDir + "/labels_avg.png", view);
-            cv::imwrite(outDir + "/labels_seed.png", seedView);
-            std::cout << found.size() << " of " << files.size() << " frames taken in" << std::endl;
-            return 0;
+            std::vector<std::string> args;
+            for (int k = i + 1; k < __argc; k++) args.push_back(__argv[k]);
+            return runLabelBoot(args);
         }
         else if (arg == "--refineryreplay" && i + 4 < __argc) {
             setupConsole(true);
@@ -365,59 +311,10 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
         }
 #endif
         else if (arg == "--loadoutread" && i + 1 < __argc) {
-            // --loadoutread <pictures...>: the laser and modules a one-seat
-            // ship's mining HUD shows, as the app would read them
             setupConsole(true);
-            SCMiner::TextLineReader* lines = panelLines();
-            if (!lines) return 1;
-            // a folder for its pictures, and a shard and a shard count to
-            // split it: --loadoutread <folder> [shard shards]
-            std::vector<std::string> files;
-            if (std::filesystem::is_directory(__argv[i + 1])) {
-                files = picturesIn(__argv[i + 1]);
-                if (i + 3 < __argc) {
-                    const int shard = std::atoi(__argv[i + 2]), shards = (std::max)(1, std::atoi(__argv[i + 3]));
-                    std::vector<std::string> mine;
-                    for (size_t f = 0; f < files.size(); f++) {
-                        if ((int)(f % (size_t)shards) == shard) mine.push_back(files[f]);
-                    }
-                    files = mine;
-                }
-            } else {
-                for (int k = i + 1; k < __argc; k++) files.push_back(__argv[k]);
-            }
-            for (const std::string& file : files) {
-                const cv::Mat frame = cv::imread(file, cv::IMREAD_COLOR);
-                if (frame.empty()) continue;
-                const auto started = std::chrono::steady_clock::now();
-                SCMiner::SeenLoadout seen;
-                SCMiner::readSeenLoadout(frame, *lines, seen);
-                const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
-                std::cout << std::filesystem::path(file).filename().string() << ": table "
-                          << (seen.tableFound ? "" : "not ") << "found " << seen.score << " at " << seen.table.x << ","
-                          << seen.table.y << " x" << seen.scale << "; laser '" << seen.laserText << "' -> "
-                          << (seen.laser ? seen.laser->name : "-") << "; modules" << (seen.modulesRead ? "" : " (unsure)") << ":";
-                for (size_t m = 0; m < seen.moduleTexts.size(); m++) {
-                    std::cout << " '" << seen.moduleTexts[m] << "'";
-                }
-                std::cout << " ->";
-                for (const SCMiner::MiningModule* mod : seen.modules) std::cout << " " << mod->name;
-                std::cout << "; columns " << seen.moduleColumns << (seen.iconPastList ? " past" : "") << "; head";
-                for (int r = 0; r < 6; r++) std::cout << (r ? "/" : " ") << seen.head[r];
-                std::cout << (seen.headAgrees ? " agrees" : " differs") << "; " << (int)ms << " ms" << std::endl;
-                // ...and a MOLE turret's laser, where no one-seat ship's laser
-                // was named (a turret's table is one, its laser is not)
-                if (!seen.laser) {
-                    std::string line;
-                    const auto turretStarted = std::chrono::steady_clock::now();
-                    const SCMiner::MiningLaser* turret = SCMiner::readTurretLaser(frame, *lines, &line);
-                    const double turretMs =
-                        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - turretStarted).count();
-                    std::cout << "  turret laser '" << line << "' -> " << (turret ? turret->name : "-") << "; "
-                              << (int)turretMs << " ms" << std::endl;
-                }
-            }
-            return 0;
+            std::vector<std::string> args;
+            for (int k = i + 1; k < __argc; k++) args.push_back(__argv[k]);
+            return runLoadoutRead(args);
         }
         else if (arg == "--paneltiming" && i + 2 < __argc) {
             setupConsole(true);
@@ -749,11 +646,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 #ifdef BEDROCK_DEV_TOOLS
     if (glyphPrune) {
         setupConsole(true);
-        SCMiner::GlyphReader reader;
-        const int loaded = reader.loadTemplates("./glyphs");
-        const int removed = reader.pruneTemplates(true);
-        std::cout << "Pruned " << removed << " of " << loaded << " templates." << std::endl;
-        return 0;
+        return runGlyphPrune();
     }
 #endif  // BEDROCK_DEV_TOOLS
 
@@ -767,52 +660,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 #ifdef BEDROCK_DEV_TOOLS
     if (!harvestPinFiles.empty()) {
         setupConsole(true);
-        int saved = 0;
-        SCMiner::GlyphReader pinReader;   // the value check reads with the sets it has
-        pinReader.loadTemplates("./glyphs");
-        SCMiner::ScreenCapture pinCapture;
-        const std::string pinDir = harvestPinMfd ? "./glyphs_mfd" : "./glyphs";
-        for (const auto& file : harvestPinFiles) {
-            cv::Mat image = cv::imread(file, cv::IMREAD_COLOR);
-            const std::filesystem::path path(file);
-            const std::string tag = path.parent_path().filename().string() + "_" + path.stem().string();
-            if (image.empty()) {
-                std::cout << file << " -> could not load" << std::endl;
-                continue;
-            }
-            bool got = false;
-            if (image.cols > 400 && !harvestPinValue.empty()) {
-                // A whole search area: every candidate the locator offers,
-                // read with its row hint, and the pin cut where the value
-                // comes out. A snapshot's own area and aim, as in the
-                // digit harvest, when the sidecar has them.
-                const SearchArea searched = searchAreaOf(file, image.size());
-                cv::Mat search = image(searched.area);
-                auto labels = pinCapture.locateSignatureLabels(search, 12);
-                nearestAimFirst(labels, searched.aimInArea);
-                for (const auto& label : labels) {
-                    cv::Rect rowHint;
-                    if (auto row = pinCapture.rowOf(label)) {
-                        rowHint = cv::Rect(row->x - label.x, row->y - label.y, row->width, row->height);
-                    }
-                    if (pinReader.harvestPin(search(label), pinDir, tag, harvestPinValue,
-                                             rowHint.area() > 0 ? &rowHint : nullptr)) {
-                        got = true;
-                        break;
-                    }
-                }
-            } else {
-                got = pinReader.harvestPin(image, pinDir, tag, harvestPinValue);
-            }
-            if (got) {
-                saved++;
-            } else {
-                std::cout << file << " -> no row reading " << (harvestPinValue.empty() ? "as a number" : harvestPinValue)
-                          << " with a usable pin strip, nothing harvested" << std::endl;
-            }
-        }
-        std::cout << "Harvested " << saved << " pin template(s)." << std::endl;
-        return 0;
+        return runHarvestPin(harvestPinValue, harvestPinFiles, harvestPinMfd);
     }
 #endif  // BEDROCK_DEV_TOOLS
 
