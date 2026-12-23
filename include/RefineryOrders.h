@@ -50,6 +50,11 @@ struct RefineryOrder {
 // end in CRLF, the last without.
 std::string refineryOrderEvent(const RefineryOrder& order);
 
+// A material's name without its form - "Quantainium (Raw)": "Quantainium" -,
+// as UEX's prices and the calendar name it. (The wallet cuts only " (Raw)"
+// and " (Ore)": a commodity's own name can hold a bracket.)
+std::string bareMaterial(const std::string& material);
+
 // What tells a work order from the others for as long as it runs: its
 // station, when it was placed and its first part - nothing a later look at the
 // terminal changes. Not its number: that moves up as the order before it is

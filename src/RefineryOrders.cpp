@@ -203,11 +203,13 @@ std::string icalText(const std::string& s) {
 
 }  // namespace
 
+std::string bareMaterial(const std::string& material) { return material.substr(0, material.find(" (")); }
+
 std::string refineryOrderEvent(const RefineryOrder& order) {
     // What comes out, without the bracket ("Iron (Ore)": "Iron"), each once
     std::vector<std::string> names;
     for (const RefineryOrder::Part& p : order.parts) {
-        const std::string name = p.material.substr(0, p.material.find(" ("));
+        const std::string name = bareMaterial(p.material);
         if (!name.empty() && std::find(names.begin(), names.end(), name) == names.end()) names.push_back(name);
     }
     // ...as many as fit, the first always, the rest counted: "Levski: Iron,

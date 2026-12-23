@@ -28,9 +28,7 @@ RefineryWorth refineryWorth(const std::vector<RefineryOrder>& orders, const UexP
         for (const RefineryOrder::Part& part : order.parts) {
             if (part.yield <= 0) continue;
             // "Quantainium (Raw)" comes out as Quantainium
-            std::string ore = part.material;
-            const size_t bracket = ore.find(" (");
-            if (bracket != std::string::npos) ore.erase(bracket);
+            const std::string ore = bareMaterial(part.material);
             const UexOffer* there = system.empty() ? nullptr : prices.bestIn(ore, system);
             const double price = there ? there->price : prices.bestPrice(ore);
             value += std::llround(part.yield / 100.0 * price);

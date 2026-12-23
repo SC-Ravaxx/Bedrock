@@ -184,6 +184,8 @@ std::vector<WalletDeal> walletDeals(const std::string& what) {
 
 bool minedOre(const std::string& commodity) {
     std::string ore = commodity;
+    // these two forms only, not every bracket as bareMaterial (RefineryOrders.h):
+    // a commodity's own name can hold one
     for (const char* form : {" (Raw)", " (Ore)"}) {
         if (TextTools::endsWith(ore, form)) ore.erase(ore.size() - std::string(form).size());
     }
