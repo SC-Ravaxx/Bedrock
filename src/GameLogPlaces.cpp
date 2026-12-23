@@ -11,7 +11,6 @@
 
 #ifdef _WIN32
 #include <windows.h>
-#include <tlhelp32.h>
 #endif
 
 namespace SCMiner::GameLogPlaces {
@@ -67,16 +66,10 @@ static std::filesystem::path imageOf(DWORD pid) {
 std::vector<std::filesystem::path> runningExes(const std::wstring& name) {
     std::vector<std::filesystem::path> exes;
 #ifdef _WIN32
-    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-    if (snapshot == INVALID_HANDLE_VALUE) return exes;
-    PROCESSENTRY32W entry{};
-    entry.dwSize = sizeof entry;
-    for (BOOL more = Process32FirstW(snapshot, &entry); more; more = Process32NextW(snapshot, &entry)) {
-        if (_wcsicmp(entry.szExeFile, name.c_str()) != 0) continue;
-        const std::filesystem::path exe = imageOf(entry.th32ProcessID);
+    for (const unsigned long id : GameFiles::processIds({name.c_str()})) {
+        const std::filesystem::path exe = imageOf(id);
         if (!exe.empty()) exes.push_back(exe);
     }
-    CloseHandle(snapshot);
 #else
     (void)name;
 #endif
@@ -117,9 +110,6 @@ std::string inWinePrefix(const std::string& prefix, const std::string& windowsPa
     for (size_t i = 2; i < windowsPath.size(); i++) unixPath += windowsPath[i] == '\\' ? '/' : windowsPath[i];
     return unixPath;
 }
-
-// The name Wine gives the game's process: its exe's, cut to the kernel's 15 letters
-static constexpr const char* GAME_PROCESS = "StarCitizen.exe";
 
 // The words of a /proc file that ends each with a NUL (cmdline, environ); none where it cannot be read
 static std::vector<std::string> nulSeparated(const std::filesystem::path& file) {
@@ -172,16 +162,8 @@ static std::filesystem::path logOfProcess(const std::filesystem::path& process) 
 
 std::vector<std::filesystem::path> procGameLogs(const std::filesystem::path& proc) {
     std::vector<std::filesystem::path> logs;
-    std::error_code ec;
-    std::filesystem::directory_iterator it(proc, ec), end;
-    for (; !ec && it != end; it.increment(ec)) {
-        const std::string pid = GameFiles::textOf(it->path().filename());
-        if (pid.empty() || pid.find_first_not_of("0123456789") != std::string::npos) continue;
-        std::ifstream in(it->path() / "comm");
-        std::string comm;
-        std::getline(in, comm);
-        if (comm != GAME_PROCESS) continue;
-        const std::filesystem::path log = logOfProcess(it->path());
+    for (const std::filesystem::path& process : GameFiles::procOf({GameFiles::GAME_EXE}, proc)) {
+        const std::filesystem::path log = logOfProcess(process);
         if (!log.empty() && std::find(logs.begin(), logs.end(), log) == logs.end()) logs.push_back(log);
     }
     return logs;

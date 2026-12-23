@@ -985,29 +985,31 @@ fs::path launcherLogs(const fs::path& gameFolder) {
 #endif
 }
 
-unsigned long processId(std::initializer_list<const wchar_t*> exes) {
+std::vector<unsigned long> processIds(std::initializer_list<const wchar_t*> exes) {
+    std::vector<unsigned long> ids;
 #ifdef _WIN32
     HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-    if (snapshot == INVALID_HANDLE_VALUE) return 0;
+    if (snapshot == INVALID_HANDLE_VALUE) return ids;
     PROCESSENTRY32W entry{};
     entry.dwSize = sizeof entry;
-    DWORD pid = 0;
-    if (Process32FirstW(snapshot, &entry)) {
-        do {
-            for (const wchar_t* exe : exes) {
-                if (!_wcsicmp(entry.szExeFile, exe)) {
-                    pid = entry.th32ProcessID;
-                    break;
-                }
+    for (BOOL more = Process32FirstW(snapshot, &entry); more; more = Process32NextW(snapshot, &entry)) {
+        for (const wchar_t* exe : exes) {
+            if (!_wcsicmp(entry.szExeFile, exe)) {
+                ids.push_back(entry.th32ProcessID);
+                break;
             }
-        } while (!pid && Process32NextW(snapshot, &entry));
+        }
     }
     CloseHandle(snapshot);
-    return pid;
 #else
     (void)exes;
-    return 0;
 #endif
+    return ids;
+}
+
+unsigned long processId(std::initializer_list<const wchar_t*> exes) {
+    const std::vector<unsigned long> ids = processIds(exes);
+    return ids.empty() ? 0 : ids.front();
 }
 
 long long gameStarted() {
@@ -1035,17 +1037,25 @@ bool gameRunning() {
     return processId({L"StarCitizen.exe", L"StarCitizen_Launcher.exe"}) != 0;
 #else
     // under Wine the process's name is the exe's, cut to 15 letters
+    return !procOf({GAME_EXE, "StarCitizen_Lau"}).empty();
+#endif
+}
+
+std::vector<fs::path> procOf(std::initializer_list<const char*> comms, const fs::path& proc) {
+    std::vector<fs::path> found;
     std::error_code ec;
-    for (const auto& e : fs::directory_iterator("/proc", ec)) {
-        const std::string pid = textOf(e.path().filename());
-        if (pid.empty() || !std::all_of(pid.begin(), pid.end(), [](char c) { return c >= '0' && c <= '9'; })) continue;
-        std::ifstream in(e.path() / "comm");
+    fs::directory_iterator it(proc, ec), end;
+    for (; !ec && it != end; it.increment(ec)) {
+        const std::string pid = textOf(it->path().filename());
+        if (pid.empty() || pid.find_first_not_of("0123456789") != std::string::npos) continue;
+        std::ifstream in(it->path() / "comm");
         std::string comm;
         std::getline(in, comm);
-        if (comm == "StarCitizen.exe" || comm == "StarCitizen_Lau") return true;
+        if (std::any_of(comms.begin(), comms.end(), [&](const char* name) { return comm == name; })) {
+            found.push_back(it->path());
+        }
     }
-    return false;
-#endif
+    return found;
 }
 
 bool blackboxRunning() {

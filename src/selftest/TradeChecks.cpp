@@ -11,7 +11,9 @@
 #include "FabricatorKiosk.h"
 #include "Wallet.h"
 #include "TextTools.h"
+#include "GameFiles.h"
 
+#include <algorithm>
 #include <ctime>
 
 namespace selftest_detail {
@@ -1365,6 +1367,32 @@ void checkCargoPack(bool& allPassed) {
                                Text::upperAscii('\xE4') == '\xE4' && Text::lowerAscii('\xC4') == '\xC4',
                            "Text tools: one byte's case as a text's - a to z and A to Z turned, every other byte of "
                            "the 256 as it is");
+    }
+    {
+        // The processes by name on a made-up /proc (GameFiles::procOf): every folder named by a pid whose comm is
+        // one of the names - the game's and its launcher's, as gameRunning asks under Linux
+        namespace fs = std::filesystem;
+        const TempFolder folder("bedrock_selftest_proc_of");
+        const fs::path proc = folder.path();
+        const auto process = [&](const char* id, const char* comm) {
+            std::error_code ec;
+            fs::create_directories(proc / id, ec);
+            writeFile(proc / id / "comm", std::string(comm) + "\n");
+        };
+        process("412", "StarCitizen.exe");
+        process("77", "StarCitizen_Lau");
+        process("90", "bash");
+        process("self", "StarCitizen.exe");
+        process("5120", "StarCitizen.exe");
+        std::vector<std::string> named;
+        for (const fs::path& p : SCMiner::GameFiles::procOf({"StarCitizen.exe", "StarCitizen_Lau"}, proc)) {
+            named.push_back(SCMiner::GameFiles::textOf(p.filename()));
+        }
+        std::sort(named.begin(), named.end());
+        allPassed &= check(named == std::vector<std::string>{"412", "5120", "77"} &&
+                               SCMiner::GameFiles::procOf({"StarCitizen.exe"}, proc / "none").empty(),
+                           "Game files: the processes by name on a made-up /proc - each folder named by a pid whose "
+                           "comm is one of the names, none where there is no /proc");
     }
 }
 

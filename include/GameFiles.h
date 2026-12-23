@@ -99,10 +99,20 @@ std::filesystem::path launcherLogs(const std::filesystem::path& gameFolder);
 
 // Whether Star Citizen runs; whether the SC Blackbox app does
 bool gameRunning();
-// The id of the first running process whose exe is one of `exes`, case
-// aside: one walk of Windows' process list. 0 where none runs, and always 0
-// outside Windows (gameRunning asks /proc there)
+// The game's exe - and under Wine its process's name: the exe's, cut to the
+// kernel's 15 letters, which leave it whole
+inline constexpr const char* GAME_EXE = "StarCitizen.exe";
+// The ids of the running processes whose exe is one of `exes`, case aside:
+// one walk of Windows' process list. None outside Windows (gameRunning asks
+// /proc there)
+std::vector<unsigned long> processIds(std::initializer_list<const wchar_t*> exes);
+// ...the first of them; 0 where none runs
 unsigned long processId(std::initializer_list<const wchar_t*> exes);
+// The folders of `proc` ("/proc"; a made-up tree in the self-test) named by a
+// process id whose comm is one of `comms` - under Wine a process's name is
+// its exe's, cut to the kernel's 15 letters
+std::vector<std::filesystem::path> procOf(std::initializer_list<const char*> comms,
+                                          const std::filesystem::path& proc = "/proc");
 // ...and when the game's process started (Unix seconds), 0 where it does not
 // run or cannot be told
 long long gameStarted();
