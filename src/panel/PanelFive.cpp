@@ -131,7 +131,7 @@ cv::Mat inkAtLastColumn(const cv::Mat& bgr, double screen, const cv::Rect& band,
                                           cut.height + 2 * (room + reach)));
     const cv::Rect where = onBand(cv::Rect((int)std::lround(last.labels.x - (COLUMN_INSET + ROOM) * s),
                                            (int)std::lround(last.labels.y - (COLUMN_INSET + ROOM) * s),
-                                           (int)std::lround((COLUMN_W + 2 * ROOM) * s),
+                                           (int)std::lround((firstLabels().shape.cols + 2 * ROOM) * s),
                                            (int)std::lround((COLUMN_H + 2 * ROOM) * s)));
     if (part.area() <= 0 || where.area() <= 0) return cv::Mat();
     cv::Mat ink = cv::Mat::zeros(bgr.size(), CV_32F);
@@ -178,7 +178,7 @@ Column columnByColour(const cv::Mat& bgr, const cv::Mat& ink, const Column& foun
     };
     const cv::Rect where = onBand(cv::Rect((int)std::lround(last.labels.x - (COLUMN_INSET + ROOM) * s),
                                            (int)std::lround(last.labels.y - (COLUMN_INSET + ROOM) * s),
-                                           (int)std::lround((COLUMN_W + 2 * ROOM) * s),
+                                           (int)std::lround((firstLabels().shape.cols + 2 * ROOM) * s),
                                            (int)std::lround((COLUMN_H + 2 * ROOM) * s)));
     const cv::Rect part =
         onBand(cv::Rect(where.x - reach, where.y - reach, where.width + 2 * reach, where.height + 2 * reach));
@@ -370,7 +370,7 @@ bool fiveEdgeAgreed(const std::string& text, const FiveSpot& here, const std::st
 bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines, FiveLook* look) {
     g_lastLook = FiveLook();
     if (look) *look = FiveLook();
-    if (frame.empty() || columnShape().empty()) return false;
+    if (frame.empty() || firstLabels().shape.empty()) return false;
     g_lastEdge.looks++;
     const cv::Mat bgr = bgrOf(frame);
     const double screen = frame.rows / 1440.0;
@@ -395,21 +395,21 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
     // at 0.30 to 0.67, the turret's own at 0.82 and 0.85 (17 November 2026)
     static const double turretBar = envOr("SCMINER_FIVE_TURRET_BAR", 0.75);
     static const double bar = envOr("SCMINER_FIVE_BAR", 0.5);
-    std::string shortBeside;   // (besideColumn: a language pack's labels beside the reticle)
+    std::string otherBeside;   // (besideColumn: the other labels beside the reticle)
     const Column beside =
-        there ? atLast : besideColumn(bgr, ink, band, scales, bar, sureColumn, lines, shortBeside);
-    std::string shortLabels;   // (turretColumn: a language pack's labels in the turret's row)
+        there ? atLast : besideColumn(bgr, ink, band, scales, bar, sureColumn, lines, otherBeside);
+    std::string otherTurret;   // (turretColumn: the other labels in the turret's row)
     const Column underneath =
-        there ? Column() : turretColumn(bgr, ink, turretBand, scales, turretBar, lines, shortLabels);
+        there ? Column() : turretColumn(bgr, ink, turretBand, scales, turretBar, lines, otherTurret);
     // where the labels stand says the layout (layoutOf): a column in the
     // turret's row is one only at the turret's bar, whichever part found it
     auto fits = [&](const Column& c) { return !turretRow(c.labels, frame.size()) || c.score >= turretBar; };
     const Column found = fits(underneath) && (!fits(beside) || underneath.score > beside.score) ? underneath : beside;
     // ...or, where neither stands sure, in the labels' own colour - not for
-    // a language pack's column: that search is the game's labels' shape
-    const bool byShortBeside = !shortBeside.empty() && found.labels == beside.labels;
+    // the other labels' column: that search is the first labels' shape
+    const bool byOtherBeside = !otherBeside.empty() && found.labels == beside.labels;
     bool byColour = false;
-    Column column = byShortBeside && found.score < sureColumn
+    Column column = byOtherBeside && found.score < sureColumn
                         ? found
                         : columnByColour(bgr, ink, found, screen, band, scales, sureColumn, byColour);
     // ...under the sure bar only where the ink's own column does not stand at
@@ -454,8 +454,8 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
     if (there) panel.note += " where it stood";
     if (byColour) panel.note += " by colour";
     panel.note += model.note;
-    panel.note += shortBeside;
-    panel.note += shortLabels;
+    panel.note += otherBeside;
+    panel.note += otherTurret;
     panel.note += turret.note;
     // (the turret's row in its labels' colour stands on the label words the
     // line reader read there, under the turret's bar too: turretByColour)
@@ -523,6 +523,17 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
             return false;
         }
         panel.note += agreed ? "; the mass by line at the right edge, as a look before read it" : "; the mass by line at the right edge";
+    }
+    // ...and a language file's labels under the sure bar, whose column may be
+    // little more than bare ground, are the panel's where the line reader reads
+    // them: on 61 recorded looks without a panel over bright ground (23
+    // December 2026) StarStrings' column stood at 0.52 to 0.60 on 4 with
+    // something at the right edge, a German pack's on 1, the game's on none
+    if (!model.taken && !turret.taken && column.score < sureColumn && panelLabels() != PanelLabels{} && lines &&
+        lines->ready() && !DEV_ENV("SCMINER_FIVE_NO_LINES")) {
+        const int words = labelWordsAt(bgr, column.labels, column.scale, *lines);
+        panel.note += "; words " + std::to_string(words);
+        if (words < LABEL_WORDS_LEAST) return false;
     }
     startDrawing(bgr, cv::Rect(cv::Point(X(-10), Y((std::min)(-55.0, lay.volumeTop - 10))),
                                cv::Point(X(lay.listLeft + lay.scuEnd + 15), Y(lay.listTop + 6 * lay.listPitch))));
@@ -923,12 +934,12 @@ cv::Rect fiveGlanceWindow(const FiveSpot& spot, const cv::Size& frame) {
     const double s = spot.scale;
     const cv::Rect window((int)std::lround(spot.labels.x - (COLUMN_INSET + ROOM) * s),
                           (int)std::lround(spot.labels.y - (COLUMN_INSET + ROOM) * s),
-                          (int)std::lround((COLUMN_W + 2 * ROOM) * s), (int)std::lround((COLUMN_H + 2 * ROOM) * s));
+                          (int)std::lround((firstLabels().shape.cols + 2 * ROOM) * s), (int)std::lround((COLUMN_H + 2 * ROOM) * s));
     return window & cv::Rect(0, 0, frame.width, frame.height);
 }
 
 double glanceAtFiveSpot(const FiveSpot& spot, const cv::Mat& window, int frameRows) {
-    if (!spot.known || window.empty() || columnShape().empty() || frameRows <= 0) return -1;
+    if (!spot.known || window.empty() || firstLabels().shape.empty() || frameRows <= 0) return -1;
     const cv::Mat ink = inkOf(bgrOf(window), frameRows / 1440.0);
     const Column column =
         findColumn(ink, cv::Rect(0, 0, ink.cols, ink.rows), {spot.scale * 0.94, spot.scale, spot.scale * 1.06});

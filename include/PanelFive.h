@@ -145,12 +145,13 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
 // ...and the look of the last readPanelFive, for the app, which reads the
 // panel through readScanPanel
 const FiveLook& lastFiveLook();
-// Whether a look of this run took a language pack's labels (MASS: RES: INST:)
-// beside the reticle: from then on every look searches for them, before that
-// one in eight (besideColumn). Set false, the next look that may searches.
-// For the self-test.
-void setPanelShortLabels(bool seen);
-bool panelShortLabels();
+// Whether a look of this run took the other labels beside the reticle - a
+// language pack's MASS: RES: INST:, or the game's own where its language file
+// has others (setPanelLabels): from then on every look searches for them,
+// before that one in eight (besideColumn). Set false, the next look that may
+// searches. For the self-test.
+void setPanelOtherLabels(bool seen);
+bool panelOtherLabels();
 // Where a 5.0 panel's labels last stood sure, for a glance between two full
 // looks (Application::lookForRock): its labels and size in the frame
 struct FiveSpot {

@@ -8,8 +8,9 @@
 #include "DevSwitch.h"
 #include "MiningHardware.h"
 #include "MiningLocations.h"
-#include "PanelLabels.h"
+#include "PanelFiveLetters.h"
 #include "PanelFiveShapes.h"
+#include "PanelLabels.h"
 #include "RockContents.h"
 #include "ScanPanel.h"
 #include "TextLineReader.h"
@@ -118,14 +119,10 @@ const FiveShape* shapeOf(char glyph) {
     return nullptr;
 }
 
-}  // namespace
-
-namespace five_detail {
-
-// The label column - MASS:, RESISTANCE:, INSTABILITY: - as a picture at size
-// 1: the generated one, or for the bench one cut off a frame
+// The game's label column - MASS:, RESISTANCE:, INSTABILITY: - as a picture at
+// size 1: the generated one, or for the bench one cut off a frame
 // (SCMINER_FIVE_SEED=<frame>|<labels x>|<MASS top>)
-const cv::Mat& columnShape() {
+const cv::Mat& gameColumnShape() {
     static const cv::Mat shape = [] {
         if (const char* seed = DEV_ENV("SCMINER_FIVE_SEED")) {
             std::string spec(seed);
@@ -148,6 +145,124 @@ const cv::Mat& columnShape() {
         return cv::Mat();
     }();
     return shape;
+}
+
+// A cut of the game's column: `height` units of a row from its top, the
+// columns `from` to `to`
+cv::Mat gameCut(int row, int from, int to, int height) {
+    return gameColumnShape()(cv::Rect(from, row * LABEL_ROWS_APART, to - from, height));
+}
+
+// A label column is set of pieces - cuts of the game's, and letters it has not
+// (PanelFiveLetters.h) - on the game's bare ground
+struct LabelPiece {
+    cv::Mat ink;
+    int row, x;
+};
+
+cv::Mat columnOfPieces(const std::vector<LabelPiece>& pieces, int width) {
+    constexpr float LABEL_GROUND = 5.4f;   // the median of what is under 20 in the game's column
+    cv::Mat column(COLUMN_H, width, CV_32F, cv::Scalar(LABEL_GROUND));
+    for (const LabelPiece& p : pieces)
+        p.ink.copyTo(column(cv::Rect(p.x, p.row * LABEL_ROWS_APART, p.ink.cols, p.ink.rows)));
+    return column;
+}
+
+// A letter of a label, or its colon, with the gap before it: the game's column
+// has thirteen - its three words are these cuts side by side, to the unit
+cv::Mat labelLetter(char letter) {
+    struct Cut {
+        char letter;
+        int row, from, to;
+    };
+    static constexpr Cut CUTS[] = {{'M', 0, 1, 13},  {'S', 0, 33, 43}, {':', 0, 43, 50}, {'R', 1, 1, 11},  {'E', 1, 11, 21},
+                                   {'N', 1, 64, 74}, {'C', 1, 74, 83}, {'T', 2, 26, 34}, {'A', 2, 34, 44}, {'B', 2, 44, 54},
+                                   {'I', 2, 54, 59}, {'L', 2, 59, 67}, {'Y', 2, 80, 89}};
+    for (const Cut& c : CUTS) {
+        if (c.letter == letter) return gameCut(c.row, c.from, c.to, FIVE_LETTER_HEIGHT);
+    }
+    cv::Mat grey;
+    for (const FiveLetter& l : FIVE_LETTERS) {
+        if (l.letter == letter)
+            cv::Mat(FIVE_LETTER_HEIGHT, l.width, CV_8U, const_cast<unsigned char*>(l.grey)).convertTo(grey, CV_32F);
+    }
+    return grey;
+}
+
+// The column of any three words (A to Z), letter by letter, each with its
+// colon: at least as wide as the game's, for the bare ground behind a short
+// word tells it from a longer one. On 82 recorded looks with their labels set
+// anew in seven wordings (23 December 2026) a wording's own column stood at
+// 0.90 to 0.93 in the pilot seats, 0.65 to 0.70 over bright ground and 0.67 to
+// 0.71 in the MOLE's turret - the game's at 0.92, 0.70 and 0.71 on its own
+// labels, and on the others' at 0.59 to 0.88, 0.40 to 0.67 and 0.46 to 0.67.
+cv::Mat columnOfWords(const PanelLabels& words) {
+    constexpr int LABELS_FROM = 1;   // the first letter's cut begins a unit from the shape's edge
+    std::vector<LabelPiece> pieces;
+    int width = COLUMN_W;
+    for (int row = 0; row < (int)words.size(); row++) {
+        int x = LABELS_FROM;
+        for (const char letter : words[(size_t)row] + ":") {
+            pieces.push_back({labelLetter(letter), row, x});
+            x += pieces.back().ink.cols;
+        }
+        width = (std::max)(width, x + (int)COLUMN_INSET);
+    }
+    return columnOfPieces(pieces, width);
+}
+
+// StarStrings' MASS:, RES:, INST:, known without a file, as a player's
+// snapshots of 20 December 2026 have them: MASS: as it is; the R and E of
+// RESISTANCE: and the S: of MASS:; the INST of INSTABILITY: and the colon of
+// MASS:, two units after the T
+cv::Mat columnOfShortLabels() {
+    constexpr int ROW = LABEL_ROWS_APART, LAST_ROW = COLUMN_H - 2 * LABEL_ROWS_APART;
+    return columnOfPieces({{gameCut(0, 0, COLUMN_W, ROW), 0, 0},
+                           {gameCut(1, 0, 22, ROW), 1, 0},
+                           {gameCut(0, 34, 50, ROW), 1, 22},
+                           {gameCut(2, 0, 34, LAST_ROW), 2, 0},
+                           {gameCut(0, 43, 50, LAST_ROW), 2, 36}},
+                          COLUMN_W);
+}
+
+// The language file's labels, all three empty without, and the columns a look
+// searches with them (firstLabels, otherLabels)
+struct LabelsKnown {
+    PanelLabels ofFile;
+    LabelColumn first, other;
+};
+
+LabelsKnown labelsKnownWith(const PanelLabels& ofFile) {
+    const LabelColumn game = {"game's", gamePanelLabels(), gameColumnShape()};
+    if (game.shape.empty()) return {ofFile, game, game};
+    if (ofFile != PanelLabels{}) return {ofFile, {"file's", ofFile, columnOfWords(ofFile)}, game};
+    return {ofFile, game, {"short labels", {"MASS", "RES", "INST"}, columnOfShortLabels()}};
+}
+
+LabelsKnown& labelsKnown() {
+    static LabelsKnown known = [] {
+        const char* set = DEV_ENV("BEDROCK_PANEL_LABELS");
+        std::vector<std::string> texts = TextTools::split(set ? set : "", ',');
+        texts.resize(3);
+        return labelsKnownWith(panelLabelsOf({texts[0], texts[1], texts[2]}));
+    }();
+    return known;
+}
+
+}  // namespace
+
+const PanelLabels& panelLabels() {
+    return labelsKnown().ofFile;
+}
+
+namespace five_detail {
+
+const LabelColumn& firstLabels() {
+    return labelsKnown().first;
+}
+
+const LabelColumn& otherLabels() {
+    return labelsKnown().other;
 }
 
 }  // namespace five_detail
@@ -214,10 +329,10 @@ cv::Rect turretBandOf(const cv::Size& frame) {
 // The label column over a part of the frame's ink, at the sizes given:
 // coarse at half size, then about the best place at full size
 Column findColumn(const cv::Mat& ink, const cv::Rect& part, const std::vector<double>& scales) {
-    return findColumnOf(columnShape(), ink, part, scales);
+    return findColumnOf(firstLabels().shape, ink, part, scales);
 }
 
-// ...in another shape of the column (a language pack's labels: FiveTurret.cpp)
+// ...in another shape of the column (otherLabels)
 Column findColumnOf(const cv::Mat& shape, const cv::Mat& ink, const cv::Rect& part, const std::vector<double>& scales) {
     Column best;
     if (shape.empty() || part.width < 60 || part.height < 60) return best;
@@ -283,7 +398,7 @@ Column findColumnOf(const cv::Mat& shape, const cv::Mat& ink, const cv::Rect& pa
 }
 
 // The panel's labels as a language pack writes them - MASS:, RES:, INST:, as
-// StarStrings does (shortLabelShape, FiveTurret.cpp) - beside the reticle.
+// StarStrings does - beside the reticle, where its file is not known.
 // Feedback 9 (20 December 2026, his MOLE pilot seat, SDR 2560x1440): the
 // game's column matched his labels at 0.56 to 0.59 - its RESISTANCE: and
 // INSTABILITY: run on over bare ground. On his four panel cuts put back and
@@ -304,56 +419,42 @@ Column findColumnOf(const cv::Mat& shape, const cv::Mat& ink, const cv::Rect& pa
 // run took a language pack's labels it searches one such look in eight: with
 // a panel up a look comes every 0.85 s (RockLookPace.h), so a language pack's
 // first panel waits 7 s at most instead of minutes, and a player without one
-// pays an eighth.
-constexpr double SHORT_LABELS_BAR = 0.75;   // the turret's bar, for the same shape
-constexpr int SHORT_LABEL_WORDS_LEAST = 2;  // two words of three, as the turret's (TURRET_SHORT_WORDS)
-constexpr int SHORT_LABELS_SEARCH_EVERY = 8;
+// pays an eighth. The same with the game's own labels where the file's are
+// searched first (otherLabels): the game may not have read the file yet.
+constexpr double OTHER_LABELS_BAR = 0.75;   // the turret's bar, for the same shape
+constexpr int OTHER_LABELS_SEARCH_EVERY = 8;
 
 }  // namespace five_detail
 
 namespace {
 
-// The run's language pack (setPanelShortLabels), and the looks since the run
-// began, or since it was set, that might have searched for it
-struct ShortLabels {
+// The run's other labels (setPanelOtherLabels), and the looks since the run
+// began, or since it was set, that might have searched for them
+struct OtherLabels {
     bool seen = false;
     int eligible = 0;
 };
-ShortLabels g_shortLabels;
+OtherLabels g_otherLabels;
 
-// Whether this look searches for a language pack's labels (besideColumn)
-bool searchShortLabels() {
-    if (g_shortLabels.seen) return true;
-    return g_shortLabels.eligible++ % five_detail::SHORT_LABELS_SEARCH_EVERY == 0;
+// Whether this look searches for the other labels (besideColumn)
+bool searchOtherLabels() {
+    if (g_otherLabels.seen) return true;
+    return g_otherLabels.eligible++ % five_detail::OTHER_LABELS_SEARCH_EVERY == 0;
 }
 
 }  // namespace
 
-void setPanelShortLabels(bool seen) {
-    g_shortLabels = ShortLabels{seen, 0};
+void setPanelOtherLabels(bool seen) {
+    g_otherLabels = OtherLabels{seen, 0};
 }
 
-bool panelShortLabels() {
-    return g_shortLabels.seen;
+bool panelOtherLabels() {
+    return g_otherLabels.seen;
 }
-
-namespace {
-
-PanelLabels g_panelLabels = [] {
-    const char* set = DEV_ENV("BEDROCK_PANEL_LABELS");
-    std::vector<std::string> texts = TextTools::split(set ? set : "", ',');
-    texts.resize(3);
-    return panelLabelsOf({texts[0], texts[1], texts[2]});
-}();
-
-}  // namespace
 
 void setPanelLabels(const PanelLabels& labels) {
-    g_panelLabels = labels;
-}
-
-const PanelLabels& panelLabels() {
-    return g_panelLabels;
+    labelsKnown() = labelsKnownWith(labels);
+    setPanelOtherLabels(false);
 }
 
 namespace five_detail {
@@ -361,19 +462,20 @@ namespace five_detail {
 Column besideColumn(const cv::Mat& bgr, const cv::Mat& ink, const cv::Rect& band, const std::vector<double>& scales,
                     double bar, double sureBar, TextLineReader* lines, std::string& note) {
     note.clear();
-    const Column game = findColumn(ink, band, scales);
-    if (game.score < bar || game.score >= sureBar || !lines || !lines->ready() || DEV_ENV("SCMINER_FIVE_NO_LINES") ||
-        bgr.type() != CV_8UC3 || !searchShortLabels())
-        return game;
-    const Column pack = findColumnOf(shortLabelShape(), ink, band, scales);
-    if (pack.score < SHORT_LABELS_BAR || pack.score <= game.score) return game;
-    const int words = labelWordsAt(bgr, pack.labels, pack.scale, *lines, nullptr, &SHORT_LABEL_WORDS);
-    if (words < SHORT_LABEL_WORDS_LEAST) return game;
-    g_shortLabels.seen = true;
+    const Column first = findColumn(ink, band, scales);
+    if (first.score < bar || first.score >= sureBar || !lines || !lines->ready() || DEV_ENV("SCMINER_FIVE_NO_LINES") ||
+        bgr.type() != CV_8UC3 || !searchOtherLabels())
+        return first;
+    const LabelColumn& labels = otherLabels();
+    const Column other = findColumnOf(labels.shape, ink, band, scales);
+    if (other.score < OTHER_LABELS_BAR || other.score <= first.score) return first;
+    const int words = labelWordsAt(bgr, other.labels, other.scale, *lines, nullptr, &labels.words);
+    if (words < LABEL_WORDS_LEAST) return first;
+    g_otherLabels.seen = true;
     char text[96];
-    std::snprintf(text, sizeof(text), "; by short labels (game's %.2f) words %d", game.score, words);
+    std::snprintf(text, sizeof(text), "; by %s (%s %.2f) words %d", labels.name, firstLabels().name, first.score, words);
     note = text;
-    return pack;
+    return other;
 }
 
 // The labels' own colour where a column stands sure: the median of each
@@ -385,14 +487,15 @@ Column besideColumn(const cv::Mat& bgr, const cv::Mat& ink, const cv::Rect& band
 // 244/170/84; on bright ground the same hues, paler.
 bool labelColourAt(const cv::Mat& bgr, const cv::Mat& ink, const Column& column, cv::Vec3f& colour) {
     const double s = column.scale;
+    const cv::Mat& labels = firstLabels().shape;
     const cv::Rect box((int)std::lround(column.labels.x - COLUMN_INSET * s),
-                       (int)std::lround(column.labels.y - COLUMN_INSET * s), (int)std::lround(COLUMN_W * s),
+                       (int)std::lround(column.labels.y - COLUMN_INSET * s), (int)std::lround(labels.cols * s),
                        (int)std::lround(COLUMN_H * s));
     if (s <= 0 || box.area() < 100 || (box & cv::Rect(0, 0, bgr.cols, bgr.rows)) != box ||
         (box & cv::Rect(0, 0, ink.cols, ink.rows)) != box || bgr.type() != CV_8UC3 || ink.type() != CV_32F)
         return false;
     cv::Mat shape;
-    cv::resize(columnShape(), shape, box.size(), 0, 0, s < 1.0 ? cv::INTER_AREA : cv::INTER_LINEAR);
+    cv::resize(labels, shape, box.size(), 0, 0, s < 1.0 ? cv::INTER_AREA : cv::INTER_LINEAR);
     std::vector<float> inks;
     for (int y = 0; y < box.height; y++) {
         const float* row = ink.ptr<float>(box.y + y) + box.x;

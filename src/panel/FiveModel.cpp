@@ -190,7 +190,7 @@ namespace five_detail {
 // model's finds: today's sure column within 6 pixels on 1,452 of 1,452 looks.
 Column refineColumnAt(const cv::Mat& ink, const cv::Point2d& at, double scale, double screen) {
     Column best;
-    const cv::Mat& shape = columnShape();
+    const cv::Mat& shape = firstLabels().shape;
     if (shape.empty() || ink.empty() || scale <= 0) return best;
     const int slack = (std::max)(4, (int)std::lround(12 * screen));
     for (double f : {0.94, 0.97, 1.0, 1.03, 1.06}) {
@@ -238,20 +238,19 @@ bool labelWordLike(const std::string& text, const std::string& word) {
 // two down, or 130 units right on 0 of 60 each; half a row down on 39 of 60.
 // Or of the player's language file's three, where it has others (panelLabels)
 // and more of them are read: always so many of one set, never of both together.
-// (words: these alone - a short column's: FiveTurret.cpp)
+// (words: these alone - the other labels': turretColumn, besideColumn)
 int labelWordsAt(const cv::Mat& bgr, const cv::Point& labels, double s, TextLineReader& lines, std::string* texts,
                  const PanelLabels* words) {
     std::vector<PanelLabels> sets = {words ? *words : gamePanelLabels()};
     if (!words && panelLabels() != PanelLabels{}) sets.push_back(panelLabels());
-    constexpr double ROW = 27.0;     // the rows' pitch at size 1 (PanelFive.cpp)
     std::vector<int> hits(sets.size());
     // the three strips handed to the reader first, so the first read reads
     // all three side by side (TextLineReader::expectRows; speed round 1)
     std::vector<cv::Mat> strips(3);
     for (int r = 0; r < 3; r++) {
         const cv::Rect strip =
-            cv::Rect(cv::Point((int)std::lround(labels.x - 6 * s), (int)std::lround(labels.y + (r * ROW - 7) * s)),
-                     cv::Point((int)std::lround(labels.x + 100 * s), (int)std::lround(labels.y + (r * ROW + CAP + 7) * s))) &
+            cv::Rect(cv::Point((int)std::lround(labels.x - 6 * s), (int)std::lround(labels.y + (r * LABEL_ROWS_APART - 7) * s)),
+                     cv::Point((int)std::lround(labels.x + 100 * s), (int)std::lround(labels.y + (r * LABEL_ROWS_APART + CAP + 7) * s))) &
             cv::Rect(0, 0, bgr.cols, bgr.rows);
         if (strip.width >= 8 && strip.height >= 6) strips[(size_t)r] = bgr(strip).clone();
     }

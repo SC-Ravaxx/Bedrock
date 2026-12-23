@@ -7,6 +7,8 @@
 #include "PanelFiveModel.h"
 #include "RockLookPace.h"
 
+#include "../panel/PanelFiveDetail.h"
+
 namespace selftest_detail {
 
 // Feedback 9 (20 December 2026, 5.0 LIVE, Linux, SDR 2560x1440): the MOLE
@@ -67,8 +69,8 @@ void checkFiveBesideShortLabels(bool& allPassed) {
         const PanelSwitches keep;
         SCMiner::setPanelToneMapped(false);
         // no language pack seen yet: the first look that may searches (put back below)
-        const bool shortLabelsBefore = SCMiner::panelShortLabels();
-        SCMiner::setPanelShortLabels(false);
+        const bool otherLabelsBefore = SCMiner::panelOtherLabels();
+        SCMiner::setPanelOtherLabels(false);
         const cv::Mat screen = cut.empty() ? cv::Mat() : onBlackScreen(cut, 1725, 594, cv::Size(2560, 1440));
         SCMiner::TextLineReader* const lines = panelLinesFive();
         SCMiner::ScanPanel bare, read;
@@ -90,7 +92,7 @@ void checkFiveBesideShortLabels(bool& allPassed) {
             steady.add(l, steadied);
             given = tally.add(SCMiner::fiveReadsOf(steady.lastLook(), true), rock) || given;
         }
-        SCMiner::setPanelShortLabels(shortLabelsBefore);
+        SCMiner::setPanelOtherLabels(otherLabelsBefore);
         allPassed &= check(!bareSees && linesSee && std::abs(read.labels.x - 1780) <= 6 &&
                                std::abs(read.labels.y - 677) <= 6 && look.seen && !look.byColourOnly &&
                                !look.colourBelowBar && read.note.find("; by short labels") != std::string::npos &&
@@ -155,10 +157,33 @@ void checkPanelLabelsOfFile(bool& allPassed) {
                            changed.labels[2] + ", " + english.labels[1] + ")");
 }
 
+// The label column set letter by letter for the words a language file has (columnOfWords, FiveColumn.cpp)
+void checkFiveLabelColumn(bool& allPassed) {
+    const SCMiner::PanelLabels before = SCMiner::panelLabels();
+    const auto columnWith = [](const SCMiner::PanelLabels& words) {
+        SCMiner::setPanelLabels(words);
+        return SCMiner::five_detail::firstLabels().shape;
+    };
+    const cv::Mat game = columnWith({}), anew = columnWith(SCMiner::gamePanelLabels());
+    cv::Mat alike(1, 1, CV_32F, cv::Scalar(0));
+    if (!game.empty() && anew.rows == game.rows && anew.cols >= game.cols)
+        cv::matchTemplate(game, anew.colRange(0, game.cols), alike, cv::TM_CCOEFF_NORMED);
+    std::string without;   // (a letter is 5 units wide at least: thirty of one run past the game's column)
+    for (char letter = 'A'; letter <= 'Z'; letter++) {
+        if (columnWith({std::string(30, letter), "RES", "INST"}).cols < 150) without += letter;
+    }
+    SCMiner::setPanelLabels(before);
+    allPassed &= check(alike.at<float>(0, 0) > 0.98f && without.empty(),
+                       "5.0 label column set letter by letter: the game's own three words come out as its column (got " +
+                           std::to_string(alike.at<float>(0, 0)) + "), and every letter A to Z has its cut (without: '" +
+                           without + "')");
+}
+
 // Panels with a language pack's labels, cut out of his recordings of 1 December 2026 with the labels set anew in the
-// panel's own letters: the Golem's over bright ground (824 kg, 23 %, 17.45) in a German pack's words and in
-// StarStrings', the MOLE turret's over sunlit grass (1051 kg, 51 %, 45.81) in the German. By the game's words the
-// reader sees no panel there; with the language file's it stands at the labels, and the three rows read right.
+// panel's own letters: the Golem's over bright ground (824 kg, 23 %, 17.45) and the MOLE turret's over sunlit grass
+// (1051 kg, 51 %, 45.81), each in a German pack's words and in StarStrings'. By the game's words the reader sees no
+// panel there; with the language file's it stands at the labels, and the three rows read right. Over bright ground
+// the German column stands in the ink itself: a clean look, which counts.
 void checkFivePackLabels(bool& allPassed) {
     using SCMiner::FiveReads;
     using SCMiner::PanelLabels;
@@ -169,18 +194,24 @@ void checkFivePackLabels(bool& allPassed) {
         cv::Point cut, labels;
         PanelLabels words;
         const char* figures;
+        bool clean;   // (FiveLook::colourBelowBar)
     };
-    const PanelLabels german = {"MASSE", "WIDERSTAND", "INSTBLT"}, before = SCMiner::panelLabels();
+    const PanelLabels german = {"MASSE", "WIDERSTAND", "INSTBLT"}, starStrings = {"MASS", "RES", "INST"};
+    const PanelLabels before = SCMiner::panelLabels();
     const PanelSwitches keep;
     SCMiner::setPanelToneMapped(true);
     SCMiner::TextLineReader* const lines = panelLinesFive();
     for (const Panel& p : {Panel{"over bright ground with a German pack's labels", "scanpanel/panel5_golem_german.png",
-                                 L"SELFTEST_FIVE_GOLEM_GERMAN", {3170, 443}, {3210, 543}, german, "824 23 17.45"},
+                                 L"SELFTEST_FIVE_GOLEM_GERMAN", {3170, 443}, {3210, 543}, german, "824 23 17.45", true},
                            Panel{"over bright ground with StarStrings' labels", "scanpanel/panel5_golem_short.png",
-                                 L"SELFTEST_FIVE_GOLEM_SHORT", {3160, 438}, {3200, 538}, {"MASS", "RES", "INST"},
-                                 "824 23 17.45"},
+                                 L"SELFTEST_FIVE_GOLEM_SHORT", {3160, 438}, {3200, 538}, starStrings, "824 23 17.45",
+                                 false},
                            Panel{"on the MOLE turret with a German pack's labels", "scanpanel/panel5_turret_german.png",
-                                 L"SELFTEST_FIVE_TURRET_GERMAN", {2359, 1122}, {2389, 1182}, german, "1051 51 45.81"}}) {
+                                 L"SELFTEST_FIVE_TURRET_GERMAN", {2359, 1122}, {2389, 1182}, german, "1051 51 45.81",
+                                 false},
+                           Panel{"on the MOLE turret with StarStrings' labels", "scanpanel/panel5_turret_short_lit.png",
+                                 L"SELFTEST_FIVE_TURRET_SHORT_LIT", {2359, 1122}, {2389, 1182}, starStrings,
+                                 "1051 51 45.81", false}}) {
         const cv::Mat cut = testPicture(p.picture, p.resource);
         const cv::Mat screen = cut.empty() ? cv::Mat() : onBlackScreen(cut, p.cut.x, p.cut.y);
         SCMiner::ScanPanel bare, read;
@@ -198,12 +229,23 @@ void checkFivePackLabels(bool& allPassed) {
             figures += (row ? " " : "") + text;
         }
         allPassed &= check(!gameSees && packSees && std::abs(read.labels.x - p.labels.x) <= 6 &&
-                               std::abs(read.labels.y - p.labels.y) <= 6 && figures == p.figures,
+                               std::abs(read.labels.y - p.labels.y) <= 6 && figures == p.figures &&
+                               (!p.clean || !look.colourBelowBar),
                            std::string("5.0 panel ") + p.what + ": none by the game's words; found by the language "
                                "file's, its rows " + p.figures + " (got " + bare.note.substr(0, 90) + " / " +
                                read.note.substr(0, 110) + " / " + figures + ")");
     }
+    // ...and a column of the file's under the sure bar is no panel where the line reader does not read its words: three
+    // that look much like the German on the panel, so that their column stands at the labels too
+    const cv::Mat cut = testPicture("scanpanel/panel5_golem_german.png", L"SELFTEST_FIVE_GOLEM_GERMAN");
+    SCMiner::setPanelLabels({"NABSF", "WLDFRBTAMD", "TMBTFLT"});
+    SCMiner::ScanPanel unread;
+    const bool sees = cut.empty() || !lines || !lines->ready() ||
+                      SCMiner::readPanelFive(onBlackScreen(cut, 3170, 443), unread, lines);
     SCMiner::setPanelLabels(before);
+    allPassed &= check(!sees && unread.note.find("; words ") != std::string::npos,
+                       "5.0 panel: a language file's label column under the sure bar whose words the line reader does "
+                       "not read there is none (got " + unread.note.substr(0, 200) + ")");
 }
 
 void checkFivePanel(bool& allPassed) {
@@ -415,6 +457,7 @@ void checkFivePanel(bool& allPassed) {
             checkFiveTurretShortLabels(allPassed);
             checkFiveBesideShortLabels(allPassed);
             checkPanelLabelsOfFile(allPassed);
+            checkFiveLabelColumn(allPassed);
             checkFivePackLabels(allPassed);
             // The app's own picture of a Torite rock on the PTU (17
             // November 2026 12:15:04, MOLE pilot seat, HDR desktop, tone

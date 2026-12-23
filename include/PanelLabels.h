@@ -1,7 +1,7 @@
 // The scan panel's three labels - Mass, Resistance, Instability - as the
 // player's language file has them: StarStrings writes "Res:", a German pack
-// "Widerstand:". The panel reader looks for them beside the game's own words
-// (labelWordsAt), so a panel on bright ground is known by them too.
+// "Widerstand:". The panel reader searches for the label column so written, in
+// the panel's own letters, and knows it by these words as by the game's.
 #pragma once
 
 #include "FileTimes.h"
@@ -23,7 +23,7 @@ namespace SCMiner {
 // apart, A to Z; all three empty where none are known
 using PanelLabels = std::array<std::string, 3>;
 
-// The ones the panel reader looks for beside the game's own: set by the app out
+// The ones the panel reader looks for before the game's own: set by the app out
 // of the file the game reads (panelLabelsFile), on the thread the looks are
 // made on. For the bench and the tools: BEDROCK_PANEL_LABELS=Masse:,Widerstand:,Instblt.:
 void setPanelLabels(const PanelLabels& labels);

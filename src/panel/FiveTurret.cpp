@@ -99,48 +99,6 @@ TurretLook turretByColour(const cv::Mat& bgr, const cv::Mat& ink, const Column& 
     return look;
 }
 
-// The label column of a language pack that shortens the labels - MASS:, RES:,
-// INST: on every 5.0 panel, as StarStrings writes them - made of the game's
-// own glyphs in the label column at size 1: MASS: as it is; RES: the R and E
-// of RESISTANCE: and the S: of MASS:; INST: the INST of INSTABILITY: and the
-// colon of MASS:, two units after the T as on his snapshots of 20 December
-// 2026. The rows stand 27 units apart from the shape's top; the rest is the
-// shape's own ground.
-constexpr int ROWS_APART = 27;
-constexpr int RES_KEPT = 22;                    // RESISTANCE:'s R and E, x 0 to 21
-constexpr int MASS_S_FROM = 34, MASS_S_TO = 50; // MASS:'s last S and its colon, x 34 to 49
-constexpr int INST_KEPT = 34;                   // INSTABILITY:'s INST, x 0 to 33
-constexpr int COLON_FROM = 43;                  // MASS:'s colon from the column before it, to MASS_S_TO
-constexpr int INST_COLON_AT = 36;               // ...set two units after INST's T
-constexpr float GROUND_UNDER = 20.0f;           // the shape's ground: the median of what stands under this
-
-const cv::Mat& shortLabelShape() {
-    static const cv::Mat shape = [] {
-        const cv::Mat& game = columnShape();
-        if (game.empty() || game.cols < MASS_S_TO || game.rows <= 2 * ROWS_APART) return cv::Mat();
-        std::vector<float> ground;
-        for (int y = 0; y < game.rows; y++) {
-            for (int x = 0; x < game.cols; x++) {
-                if (game.at<float>(y, x) < GROUND_UNDER) ground.push_back(game.at<float>(y, x));
-            }
-        }
-        if (ground.empty()) return cv::Mat();
-        std::nth_element(ground.begin(), ground.begin() + (std::ptrdiff_t)(ground.size() / 2), ground.end());
-        cv::Mat out(game.size(), CV_32F, cv::Scalar(ground[ground.size() / 2]));
-        const int instRows = game.rows - 2 * ROWS_APART;
-        game(cv::Rect(0, 0, game.cols, ROWS_APART)).copyTo(out(cv::Rect(0, 0, game.cols, ROWS_APART)));
-        game(cv::Rect(0, ROWS_APART, RES_KEPT, ROWS_APART)).copyTo(out(cv::Rect(0, ROWS_APART, RES_KEPT, ROWS_APART)));
-        game(cv::Rect(MASS_S_FROM, 0, MASS_S_TO - MASS_S_FROM, ROWS_APART))
-            .copyTo(out(cv::Rect(RES_KEPT, ROWS_APART, MASS_S_TO - MASS_S_FROM, ROWS_APART)));
-        game(cv::Rect(0, 2 * ROWS_APART, INST_KEPT, instRows))
-            .copyTo(out(cv::Rect(0, 2 * ROWS_APART, INST_KEPT, instRows)));
-        game(cv::Rect(COLON_FROM, 0, MASS_S_TO - COLON_FROM, instRows))
-            .copyTo(out(cv::Rect(INST_COLON_AT, 2 * ROWS_APART, MASS_S_TO - COLON_FROM, instRows)));
-        return out;
-    }();
-    return shape;
-}
-
 // Feedback 9 (20 December 2026, 5.0 LIVE, Linux, SDR 2560x1440, a language
 // pack): in the MOLE turret nothing was read. The game's label column matched
 // his turret's labels at 0.52 to 0.53 (its RESISTANCE: and INSTABILITY: run
@@ -150,26 +108,27 @@ const cv::Mat& shortLabelShape() {
 // snapshot of 18 December at 0.42 (0.59 elsewhere in the band). The short
 // column is the turret's where it stands at the turret's bar and the line
 // reader reads two of MASS, RES and INST beside it, as turretByColour takes
-// one at the bar; the look is then as one the game's column found there.
-// Price: one more search of the turret's band where the game's column stands
+// one at the bar; the look is then as one the game's column found there. So
+// too the game's own labels where a language file has others (otherLabels).
+// Price: one more search of the turret's band where the first column stands
 // under the turret's bar.
-constexpr int TURRET_SHORT_WORDS = 2;
-
 Column turretColumn(const cv::Mat& bgr, const cv::Mat& ink, const cv::Rect& turretBand,
                     const std::vector<double>& scales, double turretBar, TextLineReader* lines, std::string& note) {
     note.clear();
-    const Column game = findColumn(ink, turretBand, scales);
-    if (game.score >= turretBar || !lines || !lines->ready() || DEV_ENV("SCMINER_FIVE_NO_LINES") ||
+    const Column first = findColumn(ink, turretBand, scales);
+    if (first.score >= turretBar || !lines || !lines->ready() || DEV_ENV("SCMINER_FIVE_NO_LINES") ||
         bgr.type() != CV_8UC3)
-        return game;
-    const Column pack = findColumnOf(shortLabelShape(), ink, turretBand, scales);
-    if (pack.score < turretBar) return game;
-    const int words = labelWordsAt(bgr, pack.labels, pack.scale, *lines, nullptr, &SHORT_LABEL_WORDS);
-    if (words < TURRET_SHORT_WORDS) return game;
+        return first;
+    const LabelColumn& labels = otherLabels();
+    const Column other = findColumnOf(labels.shape, ink, turretBand, scales);
+    if (other.score < turretBar) return first;
+    const int words = labelWordsAt(bgr, other.labels, other.scale, *lines, nullptr, &labels.words);
+    if (words < LABEL_WORDS_LEAST) return first;
     char text[96];
-    std::snprintf(text, sizeof(text), "; turret by short labels (game's %.2f) words %d", game.score, words);
+    std::snprintf(text, sizeof(text), "; turret by %s (%s %.2f) words %d", labels.name, firstLabels().name, first.score,
+                  words);
     note = text;
-    return pack;
+    return other;
 }
 
 }  // namespace five_detail

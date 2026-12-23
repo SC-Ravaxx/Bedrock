@@ -27,9 +27,10 @@ namespace five_detail {
 
 constexpr double CAP = 12.0;                 // a label's and a figure's height
 
-constexpr int COLUMN_W = 100;                // the label column's shape, from 3 before
+constexpr int COLUMN_W = 100;                // the game's label column's shape, from 3 before
 constexpr int COLUMN_H = 72;                 // the labels and 3 above MASS
 constexpr double COLUMN_INSET = 3.0;
+constexpr int LABEL_ROWS_APART = 27;         // the labels' rows, top to top
 constexpr int GLYPH_H = 16;                  // a glyph's cell: 2 above the figures' top,
 constexpr int GLYPH_ABOVE = 2;               // their 12, and 2 under them
 constexpr int CELL_W = 16;                   // ...as harvested, ending where the glyph ends
@@ -64,7 +65,20 @@ bool turretRow(const cv::Point& labels, const cv::Size& frame);
 const Layout& layoutOf(const cv::Point& labels, const cv::Size& frame);
 cv::Mat bgrOf(const cv::Mat& frame);
 cv::Mat inkOf(const cv::Mat& bgr, double s);
-const cv::Mat& columnShape();
+
+// FiveColumn.cpp: a label column the panel is known by, its three words as a
+// picture at size 1
+struct LabelColumn {
+    const char* name;   // for a look's note
+    PanelLabels words;
+    cv::Mat shape;
+};
+// The ones a look searches (setPanelLabels). First the language file's, where
+// it has others than the game's, else the game's own; and where those do not
+// stand sure (besideColumn, turretColumn) the other: the game's own beside a
+// file's, StarStrings' beside the game's - a player's file may be unreadable.
+const LabelColumn& firstLabels();
+const LabelColumn& otherLabels();
 
 struct Column {
     cv::Point labels{-1, -1};   // the labels' left edge and the MASS label's top
@@ -77,8 +91,8 @@ cv::Rect bandOf(const cv::Size& frame);
 cv::Rect turretBandOf(const cv::Size& frame);
 Column findColumn(const cv::Mat& ink, const cv::Rect& part, const std::vector<double>& scales);
 Column findColumnOf(const cv::Mat& shape, const cv::Mat& ink, const cv::Rect& part, const std::vector<double>& scales);
-// ...and the panel's column beside the reticle: the game's labels, or a language pack's (MASS: RES: INST:) where the
-// game's stands at `bar` under `sureBar` and the line reader reads them; `note` says which
+// ...and the panel's column beside the reticle: the first labels, or the other ones where the first stand at `bar`
+// under `sureBar` and the line reader reads those; `note` says which
 Column besideColumn(const cv::Mat& bgr, const cv::Mat& ink, const cv::Rect& band, const std::vector<double>& scales,
                     double bar, double sureBar, TextLineReader* lines, std::string& note);
 // ...and the labels' own colour where a column stands sure, and the ink of
@@ -93,6 +107,7 @@ Column refineColumnAt(const cv::Mat& ink, const cv::Point2d& at, double scale, d
 bool labelWordLike(const std::string& text, const std::string& word);
 int labelWordsAt(const cv::Mat& bgr, const cv::Point& labels, double s, TextLineReader& lines,
                  std::string* texts = nullptr, const PanelLabels* words = nullptr);
+constexpr int LABEL_WORDS_LEAST = 2;   // ...of the three, for the other labels' column and a language file's
 
 // FiveTurret.cpp: the MOLE turret's row found in its labels' own colour,
 // from the column the ink saw there under the turret's bar (readPanelFive)
@@ -103,13 +118,10 @@ struct TurretLook {
 };
 TurretLook turretByColour(const cv::Mat& bgr, const cv::Mat& ink, const Column& underneath, double screen,
                           const cv::Rect& turretBand, double floorBar, double turretBar, TextLineReader& lines);
-// ...and the turret's label column in the turret's band: the game's labels,
-// or a language pack's (MASS: RES: INST:) where the line reader reads them
+// ...and the turret's label column in the turret's band: the first labels, or
+// the other ones where the line reader reads them
 Column turretColumn(const cv::Mat& bgr, const cv::Mat& ink, const cv::Rect& turretBand,
                     const std::vector<double>& scales, double turretBar, TextLineReader* lines, std::string& note);
-// ...the language pack's column itself, and its words for labelWordsAt (turretColumn, besideColumn)
-const cv::Mat& shortLabelShape();
-inline const PanelLabels SHORT_LABEL_WORDS = {"MASS", "RES", "INST"};
 
 // One line of the panel brought to size 1: its ink, the lettering's top and
 // bottom, and its pieces of ink in words, left to right. A piece is what is
