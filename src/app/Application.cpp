@@ -11,6 +11,7 @@
 #include "Lang.h"
 #include "LauncherStart.h"
 #include "RailOrder.h"
+#include "Versions.h"
 #include "WalletKinds.h"
 
 namespace SCMiner {
@@ -1030,33 +1031,22 @@ Application::StartShows Application::startShows(const std::string& seen, const s
 Application::WhatsNew Application::whatsNewAfter(const std::string& seen, const std::string& version,
                                                  bool firstEverRun) {
     if (seen == version || firstEverRun) return WhatsNew::Nothing;
-    int major = 0, minor = 0, patch = 0;
-    {
-        size_t at = 0;
-        while (at < seen.size() && std::isdigit((unsigned char)seen[at])) major = major * 10 + (seen[at++] - '0');
-        if (at < seen.size() && seen[at] == '.') at++;
-        while (at < seen.size() && std::isdigit((unsigned char)seen[at])) minor = minor * 10 + (seen[at++] - '0');
-        if (at < seen.size() && seen[at] == '.') at++;
-        while (at < seen.size() && std::isdigit((unsigned char)seen[at])) patch = patch * 10 + (seen[at++] - '0');
-    }
     // 3.0 shows what it is, page by page in the news window, to everyone
     // coming from before it; the card is a link on its last page. A hotfix
     // of it does not show it twice, and the release after it no longer at all.
-    if ((version == "3.0" || version.rfind("3.0.", 0) == 0) && major < 3) return WhatsNew::Tour;
+    if ((version == "3.0" || version.rfind("3.0.", 0) == 0) && Versions::older(seen, "3")) return WhatsNew::Tour;
     // ...and 3.1's, for Star Citizen 5.0, the same way: to everyone coming
     // from before it, first of all Game Telemetry and the RSI Launcher
-    if ((version == "3.1" || version.rfind("3.1.", 0) == 0) && (major < 3 || (major == 3 && minor < 1)))
-        return WhatsNew::Tour;
+    if ((version == "3.1" || version.rfind("3.1.", 0) == 0) && Versions::older(seen, "3.1")) return WhatsNew::Tour;
     // Coming from anything before 2.5 (1.x, 2.0.x, or a build older than the
     // marker): the news window, since the rock view and the game's contract
     // texts change what the window is for and a scrolling card would bury
     // them. From 2.5 on: the What's New card.
-    const bool before25 = seen.empty() || major < 2 || (major == 2 && minor < 5);
+    const bool before25 = seen.empty() || Versions::older(seen, "2.5");
     // 2.6.7 says thank you first, in the news window, to everyone coming
     // from before it - the card follows when that is closed. A hotfix of it
     // does not say it twice, and the release after it no longer at all.
-    const bool thanks = version.rfind("2.6.7", 0) == 0 &&
-                        (major < 2 || (major == 2 && (minor < 6 || (minor == 6 && patch < 7))));
+    const bool thanks = version.rfind("2.6.7", 0) == 0 && Versions::older(seen, "2.6.7");
     if (before25) return WhatsNew::News;
     if (thanks) return WhatsNew::Thanks;
     return WhatsNew::Card;
