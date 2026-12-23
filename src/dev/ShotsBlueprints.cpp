@@ -85,96 +85,96 @@ void ShotRun::shootBlueprints() {
     }
     gui.toggleCrafting();
     pump();
-    if (gui.craftingHandle()) shoot(gui.craftingHandle(), "blueprints.png", true);
+    shoot(gui.craftingHandle(), "blueprints.png", true);
     // ...in a window as short as a 1080 px screen leaves it at 125 %: the
     // lists fit themselves to it
     gui.toolHeightForShot(gui.craftingHandle(), SHORT_TOOL_H, false);
     pump();
-    if (gui.craftingHandle()) shoot(gui.craftingHandle(), "blueprints_short.png", true);
+    shoot(gui.craftingHandle(), "blueprints_short.png", true);
     gui.toolHeightForShot(gui.craftingHandle(), 0, false);
     // ...with the boxes for the game's texts ticked, and what a write said
     gui.setGameTexts(true, "in the game from its next start (written 20:31)");
     gui.setGameNames(true);
     pump();
-    if (gui.craftingHandle()) shoot(gui.craftingHandle(), "blueprints_game_texts.png", true);
+    shoot(gui.craftingHandle(), "blueprints_game_texts.png", true);
     gui.setGameTexts(false, "");
     gui.setGameNames(false);
     // ...and one recipe opened up, which is where the sliders live
     gui.cartForShot();
     pump();
-    if (gui.craftingHandle()) shoot(gui.craftingHandle(), "blueprints_list.png", true);
+    shoot(gui.craftingHandle(), "blueprints_list.png", true);
     // ...with the station picker over the list dropped down. Two pumps: the
     // list hangs from where the box was painted, which the first paint sets.
     gui.openCartPickForShot(30);
     pump();
     pump();
-    if (gui.craftingHandle()) shoot(gui.craftingHandle(), "blueprints_pick.png", true);
+    shoot(gui.craftingHandle(), "blueprints_pick.png", true);
     gui.openCartPickForShot(0);
     pump();
     gui.widestFilterForShot();
     pump();
-    if (gui.craftingHandle()) shoot(gui.craftingHandle(), "blueprints_filters.png", true);
+    shoot(gui.craftingHandle(), "blueprints_filters.png", true);
     // ...and the same bar put to work: one system, one outfit, and what is
     // left of the 1,606
     gui.narrowByContractForShot();
     pump();
-    if (gui.craftingHandle()) shoot(gui.craftingHandle(), "blueprints_contract_filter.png", true);
+    shoot(gui.craftingHandle(), "blueprints_contract_filter.png", true);
     gui.openBlueprintForShot();
     pump();
-    if (gui.craftingHandle()) shoot(gui.craftingHandle(), "blueprint_detail.png", true);
+    shoot(gui.craftingHandle(), "blueprint_detail.png", true);
     // ...in the short window: the recipe scrolls, at its top and at its end
     gui.toolHeightForShot(gui.craftingHandle(), SHORT_TOOL_H, false);
     pump();
-    if (gui.craftingHandle()) shoot(gui.craftingHandle(), "blueprint_detail_short.png", true);
+    shoot(gui.craftingHandle(), "blueprint_detail_short.png", true);
     gui.toolHeightForShot(gui.craftingHandle(), SHORT_TOOL_H, true);
     pump();
-    if (gui.craftingHandle()) shoot(gui.craftingHandle(), "blueprint_detail_short_end.png", true);
+    shoot(gui.craftingHandle(), "blueprint_detail_short_end.png", true);
     gui.toolHeightForShot(gui.craftingHandle(), 0, false);
     // ...and the list once more, switched to the component filter
     gui.showComponentsForShot();
     pump();
-    if (gui.craftingHandle()) shoot(gui.craftingHandle(), "blueprints_components.png", true);
+    shoot(gui.craftingHandle(), "blueprints_components.png", true);
     gui.openRecoilBlueprintForShot();
     pump();
-    if (gui.craftingHandle()) shoot(gui.craftingHandle(), "blueprint_recoil.png", true);
+    shoot(gui.craftingHandle(), "blueprint_recoil.png", true);
     // Avg. Q: the case a player sent (his tool says 958), then one that
     // mixes pieces and SCU - two Aphorite lenses that barely move the gun
     gui.openQualityForShot("Parallax Energy Assault Rifle", {{"Carinite", 959}, {"Gold", 916}, {"Tungsten", 964}});
     pump();
-    if (gui.craftingHandle()) shoot(gui.craftingHandle(), "blueprint_quality.png", true);
+    shoot(gui.craftingHandle(), "blueprint_quality.png", true);
     // ...its calculation unfolded: Gold and Carinite share the damage
     gui.showQualityInfoForShot(true);
     pump();
-    if (gui.craftingHandle()) shoot(gui.craftingHandle(), "blueprint_quality_info_shared.png", true);
+    shoot(gui.craftingHandle(), "blueprint_quality_info_shared.png", true);
     gui.showQualityInfoForShot(false);
     gui.openQualityForShot("Lumin V SMG", {{"Riccite", 965}, {"Copper", 958}, {"Aphorite", 523}});
     pump();
-    if (gui.craftingHandle()) shoot(gui.craftingHandle(), "blueprint_quality_mixed.png", true);
+    shoot(gui.craftingHandle(), "blueprint_quality_mixed.png", true);
     gui.showQualityInfoForShot(true);
     pump();
-    if (gui.craftingHandle()) shoot(gui.craftingHandle(), "blueprint_quality_info.png", true);
+    shoot(gui.craftingHandle(), "blueprint_quality_info.png", true);
     gui.showQualityInfoForShot(false);
     gui.openQualityForShot("Parallax \"Shock Trooper\" Energy Assault Rifle",
                            {{"Carinite", 959}, {"Gold", 916}, {"Tungsten", 964}});
     pump();
-    if (gui.craftingHandle()) shoot(gui.craftingHandle(), "blueprint_quality_long.png", true);
+    shoot(gui.craftingHandle(), "blueprint_quality_long.png", true);
     // ...and a quantum drive, its speed and fuel high and its Integrity low
     gui.openQualityForShot("Agni", {{"Agricium", 588}, {"Tungsten", 964}, {"Beryl", 955}});
     pump();
-    if (gui.craftingHandle()) shoot(gui.craftingHandle(), "blueprint_quality_qdrive.png", true);
+    shoot(gui.craftingHandle(), "blueprint_quality_qdrive.png", true);
     // ...the contracts that drop a recipe: the list of them, then one opened
     gui.openContractForShot(false);
     pump();
-    if (gui.craftingHandle()) shoot(gui.craftingHandle(), "blueprint_contracts.png", true);
+    shoot(gui.craftingHandle(), "blueprint_contracts.png", true);
     gui.openContractForShot(true);
     pump();
-    if (gui.craftingHandle()) shoot(gui.craftingHandle(), "blueprint_contract.png", true);
+    shoot(gui.craftingHandle(), "blueprint_contract.png", true);
     // ...a contract that pays out of two pools: Foxwell's Orange escort run
     // in Nyx, opened from a repeater it hands out - the coolers of its
     // other pool on the card beside them
     if (gui.openCardForShot("CF-117 Bulldog Repeater", "Orange Lvl. Contract: Protect", "Nyx")) {
         pump();
-        if (gui.craftingHandle()) shoot(gui.craftingHandle(), "blueprint_contract_pools.png", true);
+        shoot(gui.craftingHandle(), "blueprint_contract_pools.png", true);
         gui.openContractForShot(true);
         pump();
     } else {
@@ -210,19 +210,19 @@ void ShotRun::shootGrindPlanner() {
     // picture, and brought back for one of its own below
     gui.grindWarningForShot(false);
     pump();
-    if (gui.grindHandle()) shoot(gui.grindHandle(), "grind_planner.png", true);
+    shoot(gui.grindHandle(), "grind_planner.png", true);
     // ...the finder at work: a word of a blueprint's name, the list
     // narrowed to the sets that hand it out, the first one unfolded
     gui.grindSearchForShot(L"woodland");
     pump();
-    if (gui.grindHandle()) shoot(gui.grindHandle(), "grind_search.png", true);
+    shoot(gui.grindHandle(), "grind_search.png", true);
     // ...and the planner opened from a contract card: the one set that
     // contract pays out of, its ladder unfolded
     for (int i = 0; i < SCMiner::CRAFT_SOURCE_COUNT; i++) {
         if (std::string(SCMiner::CRAFT_SOURCES[i].title) == "Reduce Outlaw's Operational Readiness") {
             gui.openGrindForSet(i);
             pump();
-            if (gui.grindHandle()) shoot(gui.grindHandle(), "grind_set.png", true);
+            shoot(gui.grindHandle(), "grind_set.png", true);
             // ...with one of its missions taken in the game, and another
             // finished two minutes ago
             {
@@ -246,7 +246,7 @@ void ShotRun::shootGrindPlanner() {
                 }
                 gui.setContractsNow(now);
                 pump();
-                if (gui.grindHandle()) shoot(gui.grindHandle(), "grind_live.png", true);
+                shoot(gui.grindHandle(), "grind_live.png", true);
                 gui.setContractsNow({});
                 pump();
             }
@@ -254,7 +254,7 @@ void ShotRun::shootGrindPlanner() {
             // Orange escort run's repeaters, with its coolers
             gui.grindSearchForShot(L"Orange Lvl. Contract: Protect");
             pump();
-            if (gui.grindHandle()) shoot(gui.grindHandle(), "grind_also.png", true);
+            shoot(gui.grindHandle(), "grind_also.png", true);
             break;
         }
     }
@@ -263,17 +263,17 @@ void ShotRun::shootGrindPlanner() {
     // ...the list held to what the player is offered at their ranks
     gui.grindOpenOnlyForShot(true);
     pump();
-    if (gui.grindHandle()) shoot(gui.grindHandle(), "grind_open_only.png", true);
+    shoot(gui.grindHandle(), "grind_open_only.png", true);
     gui.grindOpenOnlyForShot(false);
     pump();
     // ...FROM's outfits, none picked yet
     gui.grindFromForShot({}, true);
     pump();
-    if (gui.grindHandle()) shoot(gui.grindHandle(), "grind_from.png", true);
+    shoot(gui.grindHandle(), "grind_from.png", true);
     // ...and one picked, the chips shut: its sets alone
     gui.grindFromForShot({"Headhunters"}, false);
     pump();
-    if (gui.grindHandle()) shoot(gui.grindHandle(), "grind_from_picked.png", true);
+    shoot(gui.grindHandle(), "grind_from_picked.png", true);
     gui.grindFromForShot({}, false);
     pump();
     // The R97's pool is fed by six outfits: picked by one of them, the set
@@ -290,12 +290,12 @@ void ShotRun::shootGrindPlanner() {
         if (std::string(src.faction) == "Shubin Interstellar" && src.repLadder >= 0 && src.repRank >= 3) {
             gui.openGrindForSet(i);
             pump();
-            if (gui.grindHandle()) shoot(gui.grindHandle(), "grind_rank_set.png", true);
+            shoot(gui.grindHandle(), "grind_rank_set.png", true);
             // ...and its ranks open under its pill in the rank line, with
             // the way back to the logs
             gui.grindRankMenuForShot(i);
             pump();
-            if (gui.grindHandle()) shoot(gui.grindHandle(), "grind_rank_menu.png", true);
+            shoot(gui.grindHandle(), "grind_rank_menu.png", true);
             gui.grindRankMenuForShot(-1);
             pump();
             break;
@@ -306,22 +306,22 @@ void ShotRun::shootGrindPlanner() {
     // ...the ranks while the logs are still being read: nothing marked
     gui.setRanks({}, false, SCMiner::Reputation::LIVE_WIPE);
     pump();
-    if (gui.grindHandle()) shoot(gui.grindHandle(), "grind_reading.png", true);
+    shoot(gui.grindHandle(), "grind_reading.png", true);
     // ...and the notice that stands in front of it the first time, because
     // every number in that window rests on the library being honest
     gui.grindWarningForShot(true);
     pump();
-    if (gui.grindHandle()) shoot(gui.grindHandle(), "grind_warning.png", true);
+    shoot(gui.grindHandle(), "grind_warning.png", true);
     gui.grindWarningForShot(false);
     pump();
     // ...and the window's other tab, the Database: every mission of the game
     // files, with or without blueprints - the list, and one looked up
     gui.missionsDbForShot(L"", "");
     pump();
-    if (gui.grindHandle()) shoot(gui.grindHandle(), "missions_database.png", true);
+    shoot(gui.grindHandle(), "missions_database.png", true);
     gui.missionsDbForShot(L"eradicate", "Eradicate UEE Threat");
     pump();
-    if (gui.grindHandle()) shoot(gui.grindHandle(), "missions_database_open.png", true);
+    shoot(gui.grindHandle(), "missions_database_open.png", true);
     gui.missionsDbForShot(L"", "");
     pump();
     gui.toggleGrind();

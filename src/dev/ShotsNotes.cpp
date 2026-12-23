@@ -46,7 +46,7 @@ void ShotRun::shootNotes() {
     gui.toggleNotes();
     gui.openNoteForShot();
     pump();
-    if (gui.notesHandle()) shoot(gui.notesHandle(), "notes.png", true);
+    shoot(gui.notesHandle(), "notes.png", true);
     // ...and the media rail with something on it. A picture this run has
     // already written is used, so the shot needs nothing from outside.
     {
@@ -54,21 +54,21 @@ void ShotRun::shootNotes() {
         if (std::filesystem::exists(picture)) {
             gui.addMediaForShot(std::filesystem::path(picture).wstring());
             pump();
-            if (gui.notesHandle()) shoot(gui.notesHandle(), "notes_media.png", true);
+            shoot(gui.notesHandle(), "notes_media.png", true);
             gui.foldMediaForShot(false);
             pump();
-            if (gui.notesHandle()) shoot(gui.notesHandle(), "notes_media_shut.png", true);
+            shoot(gui.notesHandle(), "notes_media_shut.png", true);
             gui.foldMediaForShot(true);
             pump();
             // ...and the picture opened in Bedrock's own window
             gui.openShotForShot();
             pump();
-            if (gui.shotHandle()) shoot(gui.shotHandle(), "note_picture.png", true);
+            shoot(gui.shotHandle(), "note_picture.png", true);
         }
     }
     gui.suggestForShot();
     pump();
-    if (gui.suggestHandle()) shoot(gui.suggestHandle(), "notes_suggest.png");
+    shoot(gui.suggestHandle(), "notes_suggest.png");
     // ...and the same in the window it belongs to, as it happens: a line
     // typed into the open note word by word, then a recipe's name letter by
     // letter - the names on offer from the third letter, under the end of the
@@ -126,7 +126,7 @@ void ShotRun::shootNotes() {
 #endif
     gui.dragNoteForShot(true);
     pump();
-    if (gui.notesHandle()) shoot(gui.notesHandle(), "notes_drag.png", true);
+    shoot(gui.notesHandle(), "notes_drag.png", true);
     gui.dragNoteForShot(false);
     pump();
     // ...an import refused, for real: the bundle in the data folder carries
@@ -134,13 +134,13 @@ void ShotRun::shootNotes() {
     // tree in the picture is still whole.
     gui.importForShot((data / "import_bad.txt").wstring());
     pump();
-    if (gui.notesHandle()) shoot(gui.notesHandle(), "notes_import.png", true);
+    shoot(gui.notesHandle(), "notes_import.png", true);
     gui.openTrashForShot();
     pump();
-    if (gui.notesHandle()) shoot(gui.notesHandle(), "notes_trash.png", true);
+    shoot(gui.notesHandle(), "notes_trash.png", true);
     gui.startNamingForShot();
     pump();
-    if (gui.notesHandle()) shoot(gui.notesHandle(), "notes_naming.png", true);
+    shoot(gui.notesHandle(), "notes_naming.png", true);
 }
 
 }  // namespace SCMiner::dev_detail

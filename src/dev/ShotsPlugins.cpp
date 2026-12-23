@@ -360,21 +360,21 @@ int ShotRun::shootPluginsAlone(const char* from) {
     gui.setPlugins(list, "");
     gui.openPlugin("");
     pump();
-    if (gui.pluginsWindow()) shoot(gui.pluginsWindow(), "plugins_list.png", true);
+    shoot(gui.pluginsWindow(), "plugins_list.png", true);
     gui.pluginStateForShot("wikelo", {"t:TheCollector_GreyHeavyCombatArmour"}, {}, {});
     gui.openPlugin("wikelo");
     pump();
-    if (gui.pluginsWindow()) shoot(gui.pluginsWindow(), "plugin_wikelo_trades.png", true);
+    shoot(gui.pluginsWindow(), "plugin_wikelo_trades.png", true);
     gui.pluginStateForShot("wikelo", {}, {{"filter", 1}}, {{"find", "antium"}});
     pump();
-    if (gui.pluginsWindow()) shoot(gui.pluginsWindow(), "plugin_wikelo_search.png", true);
+    shoot(gui.pluginsWindow(), "plugin_wikelo_search.png", true);
     gui.pluginStateForShot("wikelo", {}, {{"tab", 2}, {"items", 1}}, {});
     pump();
-    if (gui.pluginsWindow()) shoot(gui.pluginsWindow(), "plugin_wikelo_inventory.png", true);
+    shoot(gui.pluginsWindow(), "plugin_wikelo_inventory.png", true);
     gui.pluginStateForShot("wikelo", {"m:" + std::to_string(now - 90 * 60 * 1000) + ":TheCollector_GreyHeavyCombatArmour"},
                            {{"tab", 3}}, {});
     pump();
-    if (gui.pluginsWindow()) shoot(gui.pluginsWindow(), "plugin_wikelo_log.png", true);
+    shoot(gui.pluginsWindow(), "plugin_wikelo_log.png", true);
     gui.togglePlugins();
     pump();
     // ...and the main window, the plugin on its rail

@@ -45,10 +45,10 @@ void ShotRun::shootRefinery() {
     // ...the refinery table, empty and then with a hold in it
     gui.toggleRefinery();
     pump();
-    if (gui.refineryHandle()) shoot(gui.refineryHandle(), "refinery.png", true);
+    shoot(gui.refineryHandle(), "refinery.png", true);
     gui.pickForShot();
     pump();
-    if (gui.refineryHandle()) shoot(gui.refineryHandle(), "refinery_hold.png", true);
+    shoot(gui.refineryHandle(), "refinery_hold.png", true);
     // ...with the refineries' workloads beside them, as the player and the
     // service saw them, and the box that shares them ticked
     {
@@ -65,7 +65,7 @@ void ShotRun::shootRefinery() {
         gui.setRefineryWorkloads(seen);
         gui.setRefineryShare(true, true);
         pump();
-        if (gui.refineryHandle()) shoot(gui.refineryHandle(), "refinery_workloads.png", true);
+        shoot(gui.refineryHandle(), "refinery_workloads.png", true);
         // ...sorted by price instead: the lowest surcharge first, then the
         // fewest aUEC per SCU refined - a capacity read alone counts by its
         // step - and the same with nothing ticked
@@ -75,10 +75,10 @@ void ShotRun::shootRefinery() {
         gui.setRefineryWorkloads(seen);
         gui.setRefineryCheapestForShot(true);
         pump();
-        if (gui.refineryHandle()) shoot(gui.refineryHandle(), "refinery_cheapest.png", true);
+        shoot(gui.refineryHandle(), "refinery_cheapest.png", true);
         gui.pickForShot(false);
         pump();
-        if (gui.refineryHandle()) shoot(gui.refineryHandle(), "refinery_cheapest_empty.png", true);
+        shoot(gui.refineryHandle(), "refinery_cheapest_empty.png", true);
         gui.pickForShot();
         gui.setRefineryCheapestForShot(false);
         gui.setRefineryWorkloads({});
@@ -87,7 +87,7 @@ void ShotRun::shootRefinery() {
     // ...and the method dropped down, all nine with their factors
     gui.openMethodForShot();
     pump();
-    if (gui.refineryHandle()) shoot(gui.refineryHandle(), "refinery_method.png", true);
+    shoot(gui.refineryHandle(), "refinery_method.png", true);
     SendMessageW(gui.refineryHandle(), WM_KEYDOWN, VK_ESCAPE, 0);
     pump();
     // ...and an amount being typed. A hold is hardly ever a round number
@@ -294,7 +294,7 @@ void ShotRun::shootRefinery() {
     // +8 % at Levski down to -9 % at ARC-L4
     gui.pickOreForShot("Corundum (Raw)", 1.0f);
     pump();
-    if (gui.refineryHandle()) shoot(gui.refineryHandle(), "refinery_percent.png", true);
+    shoot(gui.refineryHandle(), "refinery_percent.png", true);
     gui.pickForShot();
     gui.toggleRefinery();
     pump();

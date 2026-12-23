@@ -205,6 +205,7 @@ void ShotRun::save(const cv::Mat& bgr, const std::string& name, bool ok) {
 }
 
 void ShotRun::shoot(HWND target, const std::string& name, bool direct) {
+    if (!target) return;   // a window that is not open: no picture and no line
     bool ok = true;
     const cv::Mat bgr = grab(target, direct, ok);
     if (bgr.empty()) {
