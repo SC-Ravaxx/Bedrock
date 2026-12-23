@@ -67,13 +67,6 @@ void setupConsole(bool forceAlloc) {
 
 
 #ifdef BEDROCK_DEV_TOOLS
-// The command line from `first` on: the list a tool option takes
-std::vector<std::string> argsFrom(int first) {
-    std::vector<std::string> args;
-    for (int k = first; k < __argc; k++) args.push_back(__argv[k]);
-    return args;
-}
-
 // Grabs the game's own viewport and looks for the panel in it, so the look
 // can be measured against the HUD the player is actually looking at rather
 // than against a test frame from another version with another colour. Writes
@@ -212,6 +205,15 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     std::vector<std::string> followFiles;
     for (int i = 1; i < __argc; i++) {
         const std::string arg = __argv[i];
+#ifdef BEDROCK_DEV_TOOLS
+        // a tool that runs at once, from its row in TOOL_OPTIONS (dev/DevCommands.h)
+        for (const ToolOption& tool : TOOL_OPTIONS) {
+            if (tool.run && arg == tool.option && i + tool.needs < __argc) {
+                setupConsole(true);
+                return tool.run(i);
+            }
+        }
+#endif  // BEDROCK_DEV_TOOLS
         if (arg == "--console" || arg == "-c") consoleMode = true;
         else if (arg == "--debug") debugConsole = true;
         else if (arg == "--selftest" || arg == "--test") selfTest = true;
@@ -228,34 +230,6 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
         else if (arg == "--analyze") {
             analyzeValues = argsFrom(i + 1);
             break;
-        }
-        else if (arg == "--labelboot" && i + 11 < __argc) {
-            setupConsole(true);
-            return runLabelBoot(argsFrom(i + 1));
-        }
-        else if (arg == "--refineryreplay" && i + 4 < __argc) {
-            setupConsole(true);
-            return runRefineryReplay(__argv[i + 1], __argv[i + 2], std::atoll(__argv[i + 3]), std::atof(__argv[i + 4]),
-                                     i + 5 < __argc ? std::atoi(__argv[i + 5]) : 4);
-        }
-        else if (arg == "--refineryshare" && i + 2 < __argc) {
-            setupConsole(true);
-            return runRefineryShare(__argv[i + 1], __argv[i + 2], i + 3 < __argc ? __argv[i + 3] : "");
-        }
-        else if (arg == "--plugin-check" && i + 2 < __argc) {
-            // --plugin-check <plugin folder> <game folder> [state folder]
-            setupConsole(true);
-            return runPluginCheck(__argv[i + 1], __argv[i + 2], i + 3 < __argc ? __argv[i + 3] : "");
-        }
-        else if (arg == "--plugin-manifest" && i + 2 < __argc) {
-            // --plugin-manifest <plugin folder> <file>
-            setupConsole(true);
-            return runPluginManifest(__argv[i + 1], __argv[i + 2]);
-        }
-        else if (arg == "--pack-plugin" && i + 2 < __argc) {
-            // --pack-plugin <plugin folder> <package> [signature file]
-            setupConsole(true);
-            return runPackPlugin(__argv[i + 1], __argv[i + 2], i + 3 < __argc ? __argv[i + 3] : "");
         }
         else if (arg == "--datarunner" && i + 1 < __argc) {
             // --datarunner <pictures, or a folder>
@@ -291,41 +265,9 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
             std::sort(files.begin(), files.end());
             return runRefinery(files, drawDir);
         }
-        else if (arg == "--fabricator" && i + 3 < __argc) {
-            // --fabricator <picture> <x> <y>: the fabrication kiosk read off a
-            // picture with the pointer at x,y
-            setupConsole(true);
-            return runFabricator(__argv[i + 1], std::atoi(__argv[i + 2]), std::atoi(__argv[i + 3]));
-        }
-        else if (arg == "--fabricator-margins" && i + 1 < __argc) {
-            // --fabricator-margins <list>: the weighing of names a letter apart
-            // on pictures whose tooltip is known (src/dev/FabricatorMargins.cpp)
-            setupConsole(true);
-            return runFabricatorMargins(__argv[i + 1]);
-        }
         else if (arg == "--hidecheck") {
             setupConsole(true);
             return runHideCheck();
-        }
-        else if (arg == "--loadoutread" && i + 1 < __argc) {
-            setupConsole(true);
-            return runLoadoutRead(argsFrom(i + 1));
-        }
-        else if (arg == "--paneltiming" && i + 2 < __argc) {
-            setupConsole(true);
-            return runPanelTiming(__argv[i + 1], std::atoi(__argv[i + 2]));
-        }
-        else if (arg == "--grabtiming" && i + 3 < __argc) {
-            setupConsole(true);
-            return runGrabTiming(std::atoi(__argv[i + 1]), std::atoi(__argv[i + 2]), std::atoi(__argv[i + 3]));
-        }
-        else if (arg == "--gametexts" && i + 2 < __argc) {
-            setupConsole(true);
-            return runGameTexts(__argv[i + 1], __argv[i + 2], i + 3 < __argc ? __argv[i + 3] : "");
-        }
-        else if (arg == "--gamenames" && i + 2 < __argc) {
-            setupConsole(true);
-            return runGameNames(__argv[i + 1], __argv[i + 2]);
         }
         else if (arg == "--pingwav") {
             // --pingwav <file.wav>: the bytes of the ping for a target ore
@@ -333,36 +275,6 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
             // named it says so and ends: the app does not start.
             setupConsole(true);
             return runPingWav(i + 1 < __argc ? __argv[i + 1] : "");
-        }
-        else if (arg == "--payouts" && i + 1 < __argc) {
-            setupConsole(true);
-            return runPayouts(__argv[i + 1]);
-        }
-        else if (arg == "--ranks" && i + 1 < __argc) {
-            setupConsole(true);
-            return runRanks(__argv[i + 1]);
-        }
-        else if (arg == "--uexprobe" && i + 1 < __argc) {
-            setupConsole(true);
-            return runUexProbe(__argv[i + 1]);
-        }
-        else if (arg == "--trades" && i + 1 < __argc) {
-            setupConsole(true);
-            return runTrades(__argv[i + 1]);
-        }
-        else if (arg == "--rankcheck" && i + 2 < __argc) {
-            setupConsole(true);
-            return runRankCheck(__argv[i + 1], __argv[i + 2]);
-        }
-        else if (arg == "--backupcheck" && i + 2 < __argc) {
-            setupConsole(true);
-            return runBackupCheck(__argv[i + 1], __argv[i + 2]);
-        }
-        else if (arg == "--locatecrop" && i + 5 < __argc) {
-            setupConsole(true);
-            return runLocateCrop(cv::Rect(std::atoi(__argv[i + 1]), std::atoi(__argv[i + 2]), std::atoi(__argv[i + 3]),
-                                          std::atoi(__argv[i + 4])),
-                                 argsFrom(i + 5));
         }
         else if (arg == "--panelbench" && i + 2 < __argc) {
             // --panelbench <folder> <out.csv> [shard shards]
@@ -408,10 +320,6 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
             updateCheckAsked = true;
         }
 #ifdef BEDROCK_DEV_TOOLS
-        else if (arg == "--scanstages" && i + 1 < __argc) {
-            setupConsole(true);
-            return runScanStages(argsFrom(i + 1));
-        }
         else if (arg == "--motion") {
             motionSeconds = 10;
             if (i + 1 < __argc) {
