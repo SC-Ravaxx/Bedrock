@@ -92,6 +92,18 @@ static std::vector<SCMiner::Datarunner::Row> shotDatarunnerRows(const std::vecto
     return rows;
 }
 
+// The player's own Discord link in the community shots: linked three days ago, 4 points
+static SCMiner::DiscordLink::State shotOwnLink(long long now) {
+    SCMiner::DiscordLink::State mine;
+    mine.read = true;
+    mine.linked = true;
+    mine.handle = "Ravaxx";
+    mine.discord = ".ravaxx";
+    mine.since = now - 3 * 86400;
+    mine.rep = SCMiner::DiscordLink::Rep{4, 0};
+    return mine;
+}
+
 namespace SCMiner::dev_detail {
 
 void ShotRun::shootUexOffer() {
@@ -579,14 +591,7 @@ void ShotRun::shootDatarunner() {
                 gui.communityForShot(0, linked, now);
                 pump();
                 shoot(gui.windowHandle(), "main_page_community_link_crews.png");
-                L::State mine;
-                mine.read = true;
-                mine.linked = true;
-                mine.handle = "Ravaxx";
-                mine.discord = ".ravaxx";
-                mine.since = now - 3 * 86400;
-                mine.rep = L::Rep{4, 0};
-                gui.ownLinkForShot(mine);
+                gui.ownLinkForShot(shotOwnLink(now));
                 pump();
                 shoot(gui.windowHandle(), "main_page_community_linked.png");
                 L::State nova;
@@ -708,14 +713,7 @@ void ShotRun::shootDatarunner() {
                 own.linked = true;
                 own.rep = L::Rep{4, 0};
                 own.voice = "https://discord.gg/Rx4vNt9K";
-                L::State mine;
-                mine.read = true;
-                mine.linked = true;
-                mine.handle = "Ravaxx";
-                mine.discord = ".ravaxx";
-                mine.since = now - 3 * 86400;
-                mine.rep = L::Rep{4, 0};
-                gui.ownLinkForShot(mine);
+                gui.ownLinkForShot(shotOwnLink(now));
                 gui.communityForShot(0, {own, named[0], named[1], named[2]}, now);
                 gui.ownCrewForShot(own);
                 pump();

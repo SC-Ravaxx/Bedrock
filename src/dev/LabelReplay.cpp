@@ -544,6 +544,14 @@ double threadCpuMs() {
     return (hundredNs(k) + hundredNs(u)) / 10000.0;
 }
 
+// The scan's search area on that screen: the default aim box and its margin
+// all round, inside the screen
+cv::Rect scanAreaAbout(const cv::Rect& screen) {
+    int margin = 0;
+    const SCMiner::CaptureRegion aim = SCMiner::Application::defaultAimBox(screen, &margin);
+    return cv::Rect(aim.x - margin, aim.y - margin, aim.width + 2 * margin, aim.height + 2 * margin) & screen;
+}
+
 // parts: b the box alone at the follower's pace; s the scan's grab by turns
 // alone and beside the follower; d a label whose marker is gone - the
 // follower's grabs, searches and CPU while it is up and after it went down;
@@ -611,10 +619,7 @@ int timing(const std::vector<std::string>& args) {
         //    follower paused, as with no label up) and with the follower
         //    taking its box at 60 a second beside it - in the order
         //    alone, beside, beside, alone, so that a drift hits both alike
-        int margin = 0;
-        const SCMiner::CaptureRegion aim = SCMiner::Application::defaultAimBox(screen, &margin);
-        const cv::Rect areaRect =
-            cv::Rect(aim.x - margin, aim.y - margin, aim.width + 2 * margin, aim.height + 2 * margin) & screen;
+        const cv::Rect areaRect = scanAreaAbout(screen);
         SCMiner::CaptureRegion area;
         area.x = areaRect.x;
         area.y = areaRect.y;
@@ -675,10 +680,7 @@ int timing(const std::vector<std::string>& args) {
 
     if (parts.find('g') != std::string::npos) {
         // 4. GDI, as where Desktop Duplication is not to be had
-        int margin = 0;
-        const SCMiner::CaptureRegion aim = SCMiner::Application::defaultAimBox(screen, &margin);
-        const cv::Rect areaRect =
-            cv::Rect(aim.x - margin, aim.y - margin, aim.width + 2 * margin, aim.height + 2 * margin) & screen;
+        const cv::Rect areaRect = scanAreaAbout(screen);
         Stats gdiBox, gdiStep;
         {
             TickTimer timer;
