@@ -768,9 +768,11 @@ bool BlueprintLibrary::importLine(const std::string& line) {
     const auto own = owned_.find(it->second);
     if (own != owned_.end()) {
         // Assumed owned, and here it comes after all: the contract that paid
-        // nothing had it to give. The game says so, and it is owned now.
+        // nothing had it to give. The game says so, and it is owned now. In the
+        // contract's own minute too - stamps are to the minute -: one received
+        // before the contract was the log's already, and never assumed.
         if (own->second.source.rfind("assumed: ", 0) == 0) {
-            if (stamp > own->second.stamp) doubt(own->second.source.substr(9));
+            if (stamp >= own->second.stamp) doubt(own->second.source.substr(9));
             owned_[it->second] = Entry{stamp, "log", name};
             dirty_ = true;
             return true;

@@ -72,6 +72,75 @@ void checkPackWords(bool& allPassed) {
                        "...and without the route a pack writes after it; a bar of the game's own stays");
 }
 
+// A library at its next start, no log there, only the line it kept (blueprint_log_backup.txt): Ship In Distress
+// completed at 10:00, one of its four blueprints received in the same minute
+void checkAssumedInOneMinute(bool& allPassed) {
+    using SCMiner::BlueprintLibrary;
+    using SCMiner::ContractScan;
+    const int marlin = blueprintRow("Marlin");
+    const auto at = [](const char* time) { return gamelog::at("2026-12-20", time); };
+    const std::string note = "[Notice] <SHUDEvent_OnNotification> Added notification \"";
+    const std::string queued = ": \" [4] to queue. New queue size: 1";
+    struct Start {
+        std::string saved, again;   // the library's file, before the start and saved after it
+        std::string source;         // where Marlin came from, after it
+        int assumed = 0;
+        bool doubted = false;
+    };
+    const auto nextStart = [&](const auto& play, const std::string& kept) {
+        const TempFolder temp("one_minute");
+        const DataFolder ownData(temp.made());
+        const std::filesystem::path file = temp.path() / BlueprintLibrary::FILE_NAME;
+        Start next;
+        {
+            BlueprintLibrary library;
+            library.load();
+            play(library);
+            library.save();
+        }
+        next.saved = readFile(file);
+        writeFile(temp.path() / BlueprintLibrary::ARCHIVE_NAME, kept + "\n");
+        BlueprintLibrary library;
+        library.load();
+        next.assumed = library.assumedCount();
+        next.source = marlin >= 0 ? library.sourceOf(marlin) : std::string();
+        next.doubted = library.doubted().count("ship in distress") == 1;
+        library.save();
+        next.again = readFile(file);
+        return next;
+    };
+
+    // a version that passed the pack's words by: a contract that paid nothing, all four assumed
+    int four = 0;
+    const Start right = nextStart(
+        [&four](BlueprintLibrary& library) {
+            const SCMiner::ContractPayout* payout = ContractScan::payoutFor("Ship In Distress");
+            if (payout) four = library.assume({"Ship In Distress", payout, "2026-12-20 10:00"});
+        },
+        at("10:00:12") + note + "<EM4>Received Blueprint: Marlin [BP]</EM4>" + queued);
+    allPassed &= check(four == 4 && right.assumed == 0 && right.source == "log" && right.doubted,
+                       "a library that took a contract for one that paid nothing, a pack's words passed by, comes "
+                       "right at its next start by the line it kept: the one received stays, the guesses go");
+
+    // ...and no pack: Marlin first, then the contract, which paid nothing
+    const std::string before = at("10:00:02") + gamelog::receivedBlueprint("Marlin");
+    int three = 0;
+    const Start same = nextStart(
+        [&](BlueprintLibrary& library) {
+            ContractScan scan;
+            library.feedLine(at("10:00:00") + "[Trace] @env_session:  'pub-sc-alpha-5000-13468618'", scan);
+            library.feedLine(before, scan);
+            library.feedLine(at("10:00:10") + note + "Contract Complete: Ship In Distress" + queued, scan);
+            library.feedLine(at("10:05:00") + note + "Something later" + queued, scan);
+            three = library.assumedCount();
+        },
+        before);
+    allPassed &= check(three == 3 && same.assumed == 3 && same.source == "log" && !same.doubted &&
+                           same.again == same.saved,
+                       "...a blueprint received before the contract in the same minute takes back nothing: that "
+                       "library is saved byte for byte as it was");
+}
+
 }  // namespace
 
 void checkBlueprintLog(bool& allPassed) {
@@ -480,6 +549,7 @@ void checkBlueprintLog(bool& allPassed) {
                                "hand, one stays off; the file keeps the tick, not them");
     }();
     checkPackWords(allPassed);
+    checkAssumedInOneMinute(allPassed);
 }
 
 void checkCraftingCards(bool& allPassed) {
