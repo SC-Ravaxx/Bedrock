@@ -214,6 +214,28 @@ void checkCursorLog(bool& allPassed) {
                                "," + std::to_string(shot.aimInArea.y) + " in " + std::to_string(shot.area.width) +
                                "x" + std::to_string(shot.area.height) + ")");
     }();
+
+    // The kiosk picture both fabricator tools read (DevTools.h): scaled onto a black screen at least as large as
+    // before, the pointer rounded with it; at a scale of 1, or of 4 and more, picture and pointer stay
+    [&] {
+        const auto scaled = [](double scale, cv::Mat& frame) {
+            frame = cv::Mat(40, 60, CV_8UC3, cv::Scalar::all(200));
+            return fabricatorPicture(frame, cv::Point(31, 11), scale);
+        };
+        cv::Mat half, twice, kept, tooLarge;
+        const cv::Point halfPointer = scaled(0.5, half), twicePointer = scaled(2.0, twice),
+                        keptPointer = scaled(1.0, kept), tooLargePointer = scaled(4.0, tooLarge);
+        const bool shrunk = half.size() == cv::Size(60, 40) && halfPointer == cv::Point(16, 6) &&
+                            half.at<cv::Vec3b>(5, 5) != cv::Vec3b(0, 0, 0) &&
+                            half.at<cv::Vec3b>(30, 50) == cv::Vec3b(0, 0, 0);
+        const bool grown = twice.size() == cv::Size(120, 80) && twicePointer == cv::Point(62, 22);
+        const bool stays = kept.size() == cv::Size(60, 40) && keptPointer == cv::Point(31, 11) &&
+                           tooLarge.size() == cv::Size(60, 40) && tooLargePointer == cv::Point(31, 11);
+        allPassed &= check(shrunk && grown && stays,
+                           "Dev tools: the fabricator tools' kiosk picture is scaled onto a black screen at least as "
+                           "large as before, the pointer rounded with it, and stays at a scale of 1 or of 4 and more "
+                           "(got " + std::to_string(halfPointer.x) + "," + std::to_string(halfPointer.y) + " at half)");
+    }();
 #else
     (void)allPassed;
 #endif

@@ -219,17 +219,7 @@ int runFabricatorMargins(const std::string& listFile) {
             std::cout << "item\t" << item << "\t" << file << "\tno picture" << std::endl;
             continue;
         }
-        cv::Point pointer(x, y);
-        if (scale > 0.1 && scale < 4.0 && std::abs(scale - 1.0) > 1e-6) {
-            cv::Mat sized;
-            cv::resize(frame, sized, cv::Size(), scale, scale, scale < 1.0 ? cv::INTER_AREA : cv::INTER_CUBIC);
-            cv::Mat screen((std::max)(frame.rows, sized.rows), (std::max)(frame.cols, sized.cols), CV_8UC3,
-                           cv::Scalar::all(0));
-            sized.copyTo(screen(cv::Rect(0, 0, sized.cols, sized.rows)));
-            frame = screen;
-            pointer = cv::Point(static_cast<int>(std::lround(x * scale)), static_cast<int>(std::lround(y * scale)));
-        }
-        fabricatorInLight(frame);
+        const cv::Point pointer = fabricatorPicture(frame, cv::Point(x, y), scale);
         const SCMiner::KioskReading reading = SCMiner::readFabricatorKiosk(frame, pointer, *lines);
         // the pieces were read in the light the list's bar says the kiosk is in
         const cv::Mat seen = SCMiner::kioskInLight(frame, reading.list);

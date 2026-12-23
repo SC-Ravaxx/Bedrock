@@ -73,6 +73,10 @@ int runFabricator(const std::string& file, int x, int y);
 // as 255 (v/255)^y (the PTU's dark room against its light one: about 1.5),
 // then SCMINER_FABRICATOR_GAIN=<g> each channel times g
 void fabricatorInLight(cv::Mat& frame);
+// The picture both read: scaled by `scale` (between 0.1 and 4; 1 leaves it) on
+// a black screen at least as large as before, then in that light. Returns the
+// pointer scaled with it.
+cv::Point fabricatorPicture(cv::Mat& frame, cv::Point pointer, double scale);
 
 // --refineryshare <picture> <service address> [Game.log]: one saved picture
 // of a refinery terminal read as the app reads it, and what it says of the

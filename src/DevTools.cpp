@@ -1532,6 +1532,20 @@ void fabricatorInLight(cv::Mat& frame) {
     cv::LUT(frame, levels, frame);
 }
 
+cv::Point fabricatorPicture(cv::Mat& frame, cv::Point pointer, double scale) {
+    if (scale > 0.1 && scale < 4.0 && std::abs(scale - 1.0) > 1e-6) {
+        cv::Mat sized;
+        cv::resize(frame, sized, cv::Size(), scale, scale, scale < 1.0 ? cv::INTER_AREA : cv::INTER_CUBIC);
+        cv::Mat screen((std::max)(frame.rows, sized.rows), (std::max)(frame.cols, sized.cols), CV_8UC3, cv::Scalar::all(0));
+        sized.copyTo(screen(cv::Rect(0, 0, sized.cols, sized.rows)));
+        frame = screen;
+        pointer = cv::Point(static_cast<int>(std::lround(pointer.x * scale)),
+                            static_cast<int>(std::lround(pointer.y * scale)));
+    }
+    fabricatorInLight(frame);
+    return pointer;
+}
+
 int runFabricator(const std::string& file, int x, int y) {
     SCMiner::TextLineReader* lines = panelLines();
     if (!lines) return 1;
@@ -1540,18 +1554,9 @@ int runFabricator(const std::string& file, int x, int y) {
         std::cerr << "no picture in " << file << std::endl;
         return 1;
     }
-    cv::Point pointer(x, y);
     double scale = 1.0;
     if (const char* f = DEV_ENV("SCMINER_FABRICATOR_SCALE")) scale = std::atof(f);
-    if (scale > 0.1 && scale < 4.0 && std::abs(scale - 1.0) > 1e-6) {
-        cv::Mat sized;
-        cv::resize(frame, sized, cv::Size(), scale, scale, scale < 1.0 ? cv::INTER_AREA : cv::INTER_CUBIC);
-        cv::Mat screen((std::max)(frame.rows, sized.rows), (std::max)(frame.cols, sized.cols), CV_8UC3, cv::Scalar::all(0));
-        sized.copyTo(screen(cv::Rect(0, 0, sized.cols, sized.rows)));
-        frame = screen;
-        pointer = cv::Point(static_cast<int>(std::lround(x * scale)), static_cast<int>(std::lround(y * scale)));
-    }
-    fabricatorInLight(frame);
+    const cv::Point pointer = fabricatorPicture(frame, cv::Point(x, y), scale);
     const SCMiner::KioskReading r = SCMiner::readFabricatorKiosk(frame, pointer, *lines);
     auto quoted = [](const std::vector<std::string>& texts) {
         std::string out;
