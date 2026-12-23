@@ -77,7 +77,7 @@ std::vector<double> tableScales(int rows, double smallest) {
 //
 // In extraction mode 5.0 draws a third table under the laser's name, EXTRACT
 // PWR, CLUSTERING and INRT MAT LVL, everything else at the second one's
-// places (64 frames and 2 snapshots of a Prospector, 23 December 2026). Its
+// places (64 frames and a snapshot of a Prospector, 23 December 2026). Its
 // Head column says nothing of a Rieger or a Focus and tells no 30 % filter
 // laser from another, so the module list needs more there: see listBorneOut.
 using HeadCheck = bool (*)(const MiningLaser&, const std::vector<const MiningModule*>&, const int[6], const double[6]);
@@ -110,8 +110,10 @@ struct TableLayout {
 // namesTurretLaser). The extraction table's matches at 0.80 to 0.92, its
 // shape at 0.68 at most on 1,684 pictures without it.
 const TableLayout TABLE_LAYOUTS[] = {
-    {'F', 5, 0.65, 0, 15.5, 6, headColumnAgrees, true, 88, 40, 17, 15, -60, -80, 330, -28, -10, -560, 360, -105, 125, -27, 175, 20, 141, 38.5, 12},
-    {'S', 0, 0.70, 0.92, 18.85, 6, headColumnAgrees, true, 111, 33, 18, 18, -72, -90, 340, -34, 10, -590, 360, -118, 152, -32, 208, 26, 171, 45.5, 14},
+    {'F', 5, 0.65, 0, 15.5, 6, headColumnAgrees, true, 88, 40, 17, 15, -60, -80, 330, -28,
+     -10, -560, 360, -105, 125, -27, 175, 20, 141, 38.5, 12},
+    {'S', 0, 0.70, 0.92, 18.85, 6, headColumnAgrees, true, 111, 33, 18, 18, -72, -90, 340, -34,
+     10, -590, 360, -118, 152, -32, 208, 26, 171, 45.5, 14},
     {'E', 0, 0.75, 0.92, 18.85, 3, extractionColumnAgrees, false, 111, 33, 18, 18, -72, -90, 340, -34,
      10, -590, 360, -118, 152, -32, 208, 26, 171, 45.5, 14},
 };
@@ -987,8 +989,8 @@ bool headColumnAgrees(const MiningLaser& laser, const std::vector<const MiningMo
 // CLUSTERING is 100 whatever is fitted: in the game's files only the gadgets
 // carry a clusterFactorModifier. The filters multiply like everything else;
 // seen so far only with a laser's alone (a Helix I: 70).
-bool extractionColumnAgrees(const MiningLaser& laser, const std::vector<const MiningModule*>& modules, const int head[6],
-                            const double sure[6]) {
+bool extractionColumnAgrees(const MiningLaser& laser, const std::vector<const MiningModule*>& modules,
+                            const int head[6], const double sure[6]) {
     return withSomeFiring(modules, [&](const std::vector<const MiningModule*>& counting) {
         double extraction = 1, inert = 1 - laser.filter / 100.0;
         for (const MiningModule* m : counting) {

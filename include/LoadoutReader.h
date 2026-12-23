@@ -107,8 +107,8 @@ const MiningModule* moduleByHudBlock(const std::string& nameLine, const std::vec
 bool headColumnAgrees(const MiningLaser& laser, const std::vector<const MiningModule*>& modules, const int head[6],
                       const double sure[6]);
 // ...and the extraction table's, its three rows in head[0..2]
-bool extractionColumnAgrees(const MiningLaser& laser, const std::vector<const MiningModule*>& modules, const int head[6],
-                            const double sure[6]);
+bool extractionColumnAgrees(const MiningLaser& laser, const std::vector<const MiningModule*>& modules,
+                            const int head[6], const double sure[6]);
 
 // Which mining ship the game's log names - the ids of MINING_SHIPS
 // (MiningAdvice.h), "prospector", "mole", "golem", "hyun", looked for in that
