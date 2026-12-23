@@ -710,10 +710,7 @@ bool RefineryOrderBook::load(const std::filesystem::path& file) {
     std::string line;
     while (std::getline(in, line)) {
         if (!line.empty() && line.back() == '\r') line.pop_back();
-        std::vector<std::string> f;
-        std::stringstream ss(line);
-        std::string cell;
-        while (std::getline(ss, cell, '\t')) f.push_back(cell);
+        const std::vector<std::string> f = TextTools::split(line, '\t');
         if (f.size() < 10 || f[0] != "order") continue;
         RefineryOrder o;
         o.station = f[1];
@@ -724,14 +721,9 @@ bool RefineryOrderBook::load(const std::filesystem::path& file) {
         o.method = f[6];
         o.cost = std::atof(f[7].c_str());
         o.seconds = std::atoi(f[8].c_str());
-        std::stringstream parts(f[9]);
-        std::string part;
-        while (std::getline(parts, part, ';')) {
+        for (const std::string& part : TextTools::split(f[9], ';')) {
             // material|quality|yield, and since 2.6.5 |quantity
-            std::vector<std::string> p;
-            std::stringstream pieces(part);
-            std::string piece;
-            while (std::getline(pieces, piece, '|')) p.push_back(piece);
+            const std::vector<std::string> p = TextTools::split(part, '|');
             if (p.size() < 3 || p[0].empty()) continue;
             o.parts.push_back({p[0], std::atoi(p[1].c_str()), std::atoi(p[2].c_str()),
                                p.size() > 3 ? std::atoi(p[3].c_str()) : -1});

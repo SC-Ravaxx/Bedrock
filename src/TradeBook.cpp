@@ -364,10 +364,7 @@ void TradeBook::load(const std::filesystem::path& file) {
     while (std::getline(in, row)) {
         while (!row.empty() && row.back() == '\r') row.pop_back();
         if (row.empty() || row[0] == '#') continue;
-        std::vector<std::string> f;
-        std::stringstream ss(row);
-        std::string part;
-        while (std::getline(ss, part, '\t')) f.push_back(part);
+        const std::vector<std::string> f = TextTools::split(row, '\t');
         if (f.size() < 6 || (f[1] != "S" && f[1] != "B")) continue;
         Trade trade;
         trade.stamp = f[0];
