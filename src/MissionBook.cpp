@@ -85,6 +85,14 @@ long long awardOn(int contract, int ladder) {
     return -1;
 }
 
+// The least and the most of one of the facts over a mission's contracts
+Span spanOf(const MissionEntry& mission, uint16_t MissionFacts::*minutes) {
+    const auto ends = std::minmax_element(mission.contracts.begin(), mission.contracts.end(), [&](int a, int b) {
+        return MISSION_FACTS[a].*minutes < MISSION_FACTS[b].*minutes;
+    });
+    return {MISSION_FACTS[*ends.first].*minutes, MISSION_FACTS[*ends.second].*minutes};
+}
+
 std::vector<MissionEntry> build() {
     // Which CRAFT_SOURCES rows are a mission's, by its title and outfit: the
     // planner's rows are one per contract and blueprint
@@ -208,6 +216,15 @@ std::vector<MissionEntry> build() {
 const std::vector<MissionEntry>& all() {
     static const std::vector<MissionEntry> entries = build();
     return entries;
+}
+
+Terms termsOf(const MissionEntry& mission) {
+    Terms out;
+    out.cooldown = spanOf(mission, &MissionFacts::cooldown);
+    out.abandon = spanOf(mission, &MissionFacts::abandonCd);
+    out.onceOnly = std::all_of(mission.contracts.begin(), mission.contracts.end(),
+                               [](int i) { return MISSION_FACTS[i].onceOnly; });
+    return out;
 }
 
 std::string shownTitle(const std::string& title) {

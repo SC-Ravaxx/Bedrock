@@ -21,9 +21,17 @@ std::wstring groupedNumber(long long v) {
     return (v < 0 ? L"-" : L"") + digits;
 }
 
-// "+300", or "+100–300" where a mission's contracts differ
-std::wstring gainText(long long low, long long high) {
-    return L"+" + groupedNumber(low) + (high != low ? L"\u2013" + groupedNumber(high) : std::wstring());
+// "300", or "100–300" where a mission's contracts differ
+std::wstring spanText(long long low, long long high) {
+    return groupedNumber(low) + (high != low ? L"\u2013" + groupedNumber(high) : std::wstring());
+}
+
+// "+300", "+100–300"
+std::wstring gainText(long long low, long long high) { return L"+" + spanText(low, high); }
+
+// "Blocked 30 min", "Blocked 15–30 min"
+std::wstring blockedText(const MissionBook::Span& minutes) {
+    return tr(L"Blocked ") + spanText(minutes.low, minutes.high) + tr(L" min");
 }
 
 // A ladder by the game's name for it - or, where the game has no words for
@@ -509,14 +517,16 @@ void MinerGUI::paintMissionsDb(Gdiplus::Graphics& g, int cw, int ch) {
         } else {
             row(tr(L"BLUEPRINTS"), tr(L"None"), &dimBrush);
         }
-        if (f.cooldown) row(tr(L"AFTER COMPLETION"), tr(L"Blocked ") + std::to_wstring(f.cooldown) + tr(L" min"), &textBrush);
+        // what blocks the player afterwards: for all of the mission's contracts
+        const MissionBook::Terms terms = MissionBook::termsOf(e);
+        if (terms.cooldown.high) row(tr(L"AFTER COMPLETION"), blockedText(terms.cooldown), &textBrush);
         if (f.respawn) {
             std::wstring back = std::to_wstring(f.respawn) + tr(L" min after it ends");
             if (f.respawnVar) back += L"  (\u00B1" + std::to_wstring(f.respawnVar) + L")";
             row(tr(L"OFFERED AGAIN"), back, &textBrush);
         }
-        if (f.abandonCd) row(tr(L"AFTER ABANDONING"), tr(L"Blocked ") + std::to_wstring(f.abandonCd) + tr(L" min"), &textBrush);
-        if (f.onceOnly) row(tr(L"REPEATABLE"), tr(L"No - Once only"), &redBrush);
+        if (terms.abandon.high) row(tr(L"AFTER ABANDONING"), blockedText(terms.abandon), &textBrush);
+        if (terms.onceOnly) row(tr(L"REPEATABLE"), tr(L"No - Once only"), &redBrush);
         // The career it is a rung of: the contracts its handler offers, by
         // rank - what came before it and what it leads to
         const std::vector<int> rungs = MissionBook::career(e.lowest);

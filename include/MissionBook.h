@@ -60,6 +60,20 @@ std::string rankName(int contract);
 // per title and rank: the career a player climbs with that outfit
 std::vector<int> career(int contract);
 
+// What blocks the player once a run of a mission is over. Its contracts can
+// differ - Ling Cargo Relocation comes back after 15 minutes at the guild's
+// board, after 30 in the mobiGlas - and the window has one card for them: the
+// least and the most of their minutes, once only where every one of them is
+struct Span {
+    int low = 0, high = 0;
+};
+struct Terms {
+    Span cooldown;           // minutes after completing it
+    Span abandon;            // minutes after abandoning it
+    bool onceOnly = false;
+};
+Terms termsOf(const MissionEntry& mission);
+
 // The outfits, tabs and the like of all(), each once, most missions first
 std::vector<std::string> contractors();
 std::vector<std::string> types();

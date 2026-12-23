@@ -1030,6 +1030,32 @@ void checkMissionBook(bool& allPassed) {
         allPassed &= check(factsOf("EckhartSecurity_KillNPC/EckhartSecurity_Mercenary_Intro").onceOnly,
                            "Eckhart's Security Contractor Evaluation can be done only once");
     }
+    // The card of a mission says it for all of its contracts. By the one
+    // asking for the lowest rank Ling's relocation had 15 minutes, and three
+    // missions with contracts that come again were once only
+    {
+        const auto mission = [&](const std::string& giver, const std::string& title) {
+            const auto found = std::find_if(book.begin(), book.end(), [&](const SCMiner::MissionEntry& e) {
+                return e.contractor == giver && e.title == title;
+            });
+            return found == book.end() ? nullptr : &*found;
+        };
+        const auto* relocation = mission("Ling Family Hauling", "Ling Cargo Relocation");
+        const B::Terms blocked = relocation ? B::termsOf(*relocation) : B::Terms{};
+        allPassed &= check(blocked.cooldown.low == 15 && blocked.cooldown.high == 30 && blocked.abandon.low == 15 &&
+                               blocked.abandon.high == 15 && !blocked.onceOnly,
+                           "Ling Cargo Relocation's card: blocked 15-30 min after completing it, 15 after abandoning it");
+        bool again = true;
+        for (const auto* m : {mission("Adagio Holdings", "Claim #[CLAIMNUMBER]: [SHIP] Salvage Rights"),
+                              mission("Citizens For Prosperity", "Call for Help: [LOCATION]"),
+                              mission("Hockrow Agency", "Jorrit Dossier: Project Hyperion")}) {
+            again = again && m && MISSION_FACTS[m->lowest].onceOnly && !B::termsOf(*m).onceOnly;
+        }
+        const auto* evaluation = mission("Eckhart Security", "Security Contractor Evaluation");
+        allPassed &= check(again && evaluation && B::termsOf(*evaluation).onceOnly,
+                           "a mission is once only where all of its contracts are: Eckhart's evaluation, not Adagio's "
+                           "Claim #, CFP's Call for Help or Hockrow's Project Hyperion");
+    }
 }
 
 void checkQualitySlider(bool& allPassed) {
