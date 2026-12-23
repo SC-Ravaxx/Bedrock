@@ -425,8 +425,8 @@ void MinerGUI::paintNews(HDC hdc) {
                          Gdiplus::RectF(pane.X + scaleF(16), newsButton_.Y, pane.Width - scaleF(32), bh), &leftMid,
                          &faintBrush);
         } else if (newsPage_ == 0) {
-            // 2.5: Bedrock in the game's own contract texts. An English language
-            // pack of one's own stays in use, with Bedrock's texts in it.
+            // 2.5: Bedrock in the game's own contract texts. A language pack
+            // of one's own stays in use, with Bedrock's texts in it.
             {
                 const Gdiplus::PointF at(M - scaleF(2), y);
                 g.DrawString(L"Bedrock", -1, &titleFont, at, &textBrush);
@@ -445,11 +445,10 @@ void MinerGUI::paintNews(HDC hdc) {
                  L"writes that file - the game\u2019s own English text from your game files, with "
                  L"only these lists added - and updates it whenever you receive a new blueprint."),
                  bodyFont, dimBrush, 16);
-            para(tr(L"Language packs: an English pack stays in use. Contracts with Bedrock\u2019s marks show "
-                 L"Bedrock\u2019s text instead of the pack\u2019s; everything else the pack changes stays. The original "
-                 L"is saved beside it as global.ini.before-bedrock and comes back when you untick the box."),
-                 bodyFont, dimBrush, 16);
-            para(tr(L"A translation into another game language is left as it is \u2013 the lists are English only."),
+            para(tr(L"Other language packs stay in use, translations too. In an English pack, contracts with "
+                 L"Bedrock\u2019s marks show Bedrock\u2019s text; a translation keeps its own, with the marks added. "
+                 L"The original is saved beside it as global.ini.before-bedrock and comes back when you untick the "
+                 L"box."),
                  bodyFont, dimBrush, 16);
             para(tr(L"Bedrock also has a new look: every window has been redesigned with cards and frosted glass."),
                  bodyFont, dimBrush, 16);
@@ -673,9 +672,7 @@ namespace {
 // window.txt, the marker label (MarkerLabel.h; Bexalite 3600 in
 // MiningData.h), the contract marks (GameTextMarks.h: 909 of 980 titles with
 // the difficulty, 807 with the reputation, 258 with a route), when the file is
-// written again (keepGameTextsFresh, a blueprint received), the English words
-// the readers look for (FiveModel.cpp labelWordsAt, LoadoutReader.cpp,
-// ContractScan::bareTitle) and GameTexts.h.
+// written again (keepGameTextsFresh, a blueprint received) and GameTexts.h.
 struct ExplainedPage {
     const wchar_t* title;
     const wchar_t* lead;
@@ -742,12 +739,11 @@ const ExplainedPage EXPLAINED[MinerGUI::EXPLAINED_PAGES] = {
       TR_NOOP(L"Components carry class, size and grade \u2013 Mil/1/D Tundra \u2013 and missiles their tracking signal "
               L"and size, [IR10]."),
       TR_NOOP(L"Bedrock keeps the file up to date with your blueprints and after each patch."),
-      TR_NOOP(L"Bedrock reads the game best with its own language file or with none \u2013 other packs change words "
-              L"it reads on the HUD and in contract titles."),
-      TR_NOOP(L"An English language pack stays in use. Contracts with Bedrock\u2019s marks show Bedrock\u2019s text "
-              L"instead of the pack\u2019s; everything else the pack changes stays. The original is saved beside it as "
-              L"global.ini.before-bedrock and comes back when you untick both boxes.")},
-     TR_NOOP(L"Translations into another game language stay as they are; the marks are English only."),
+      TR_NOOP(L"Other language packs stay in use, translations too. In an English pack, contracts with "
+              L"Bedrock\u2019s marks show Bedrock\u2019s text; a translation keeps its own, with the marks added. The "
+              L"original is saved beside it as global.ini.before-bedrock and comes back when you untick both boxes."),
+      nullptr},
+     nullptr,
      nullptr,
      2},
 };
