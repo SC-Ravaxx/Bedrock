@@ -24,9 +24,8 @@ void Application::logScan(int slot, const std::string& result, int value,
         "time,slot,result,value,confidence,agreement,scan_ms,capture_ms,record_ms,track_ms,"
         "locate_ms,pin_slid,interval_ms,found,best_pin,off_x,off_y,outside,second,second_ms,ship,font,place",
         SCAN_LOG_MAX_BYTES};
-    static int lines = 0;
     std::ofstream log;
-    if (!openDebugCsv(log, LOG, lines++ % 500 == 0)) return;
+    if (!openDebugCsv(log, LOG, scanLogLines_++ % 500 == 0)) return;
 
     log << timeStamp("%H:%M:%S") << "," << slot << "," << result << "," << value << ","
         << static_cast<int>(confidence) << "," << agreement << ","
@@ -128,54 +127,13 @@ void Application::processScanWithGUI() {
     } scanClock{scanStart, scanLine_.scanMs};
 
     // Debug: print the region once
-    static bool showRegionOnce = true;
-    if (showRegionOnce) {
+    if (!regionShown_) {
         std::cout << "\n[Scan region: x=" << signatureRegion_.x << " y=" << signatureRegion_.y
                   << " w=" << signatureRegion_.width << " h=" << signatureRegion_.height << "]" << std::endl;
-        showRegionOnce = false;
+        regionShown_ = true;
     }
 
     std::cout << "." << std::flush;  // scan heartbeat
-
-    static int debugCounter = 0;
-    static int unreadCounter = 0;
-    // Recent readings, for the consistency window below - each with the
-    // moment it was read, because six readings are not a length of time: a
-    // scan that finds nothing puts nothing in the window, so through a quiet
-    // stretch the six slots can span ten minutes.
-    //
-    // In a replayed scan log of ~3,600 readings, a confirmed reading found its
-    // partner one second old half the time, and five seconds old at the 95th
-    // percentile. The exceptions are the cockpit's own furniture. "111,000" is
-    // the mining gauge - "0.00 SCU/S" with the gauge arc for a pin - and
-    // "10,110" is the MOLE's right-hand display, whose
-    // thin tick marks read as ones and zeroes beside an icon that passes for a
-    // pin at 81 %. Both are table values, so two agreeing readings are enough
-    // to show them; both turn up once a minute or so, far outside the aim box,
-    // at 62-81 %. One of eleven 111,000s there was confirmed by a reading 32
-    // seconds older.
-    //
-    // 20 seconds is the bar. In that log every confirmed reading whose partner
-    // was older - and which was not read again a moment later anyway - was one
-    // of these phantoms, bar a 7,200 whose two readings were 19 and 16 seconds
-    // apart. A real marker sits on a rock the player is looking at; it comes
-    // back in the same breath, not in the next minute.
-    static constexpr int RECENT_SLOTS = 6;
-    static constexpr double RECENT_SECONDS = 20.0;
-    // `alone` marks a value only the second reader saw. The fragment rule
-    // below may not lean on such a value: where that reader takes the pin
-    // for a leading figure, every correct reading afterwards looks like a
-    // fragment of its mistake and is rewritten into it - a 26,800 then
-    // holds the display for twenty seconds over a marker that says 6,800.
-    // `voice` says which reader read it on that look (see heardEnough)
-    struct RecentRead {
-        int value = 0;
-        std::chrono::steady_clock::time_point when{};
-        bool alone = false;
-        SignatureVoice voice;
-    };
-    static RecentRead recentReads[RECENT_SLOTS];
-    static int recentPos = 0;
 
     // Hide the overlay before capturing (its frame would end up in the image!)
     // Only when it is actually up: in live mode it goes once and stays gone,
@@ -202,9 +160,8 @@ void Application::processScanWithGUI() {
     // The capture path is only known once something was captured; the
     // settings are written out here too, so debug/ carries them from the
     // first scan on, not only from the first orderly exit
-    static bool sessionNoted = false;
-    if (!sessionNoted) {
-        sessionNoted = true;
+    if (!sessionNoted_) {
+        sessionNoted_ = true;
         saveRegionConfig();
         writeSessionInfo();
     }
@@ -226,8 +183,8 @@ void Application::processScanWithGUI() {
     // Debug: rolling buffer of the last 40 captures. The image is saved after
     // the candidate loop so it shows the capture the reading came from, not
     // whichever candidate happened to be first.
-    const int debugSlot = debugCounter % 40;
-    debugCounter++;
+    const int debugSlot = debugCounter_ % 40;
+    debugCounter_++;
     // A line of scan_log.csv with the scan's time up to it: every way out of the scan logs through here
     auto logLine = [&](const std::string& result, int value, double conf, int agree) {
         scanLine_.scanMs = msSince(scanStart);
@@ -586,9 +543,9 @@ void Application::processScanWithGUI() {
         // Keep failures in their own ring: the normal buffer is overwritten
         // within seconds of scanning, so the frames worth investigating would
         // be gone by the time anyone looks at them
-        saveDebugCapture("unread_" + std::to_string(unreadCounter % 20) + ".png",
+        saveDebugCapture("unread_" + std::to_string(unreadCounter_ % 20) + ".png",
                          labelCandidates.front().image);
-        unreadCounter++;
+        unreadCounter_++;
         return;
     }
 
@@ -625,7 +582,7 @@ void Application::processScanWithGUI() {
             }
             return false;
         };
-        for (const RecentRead& recent : recentReads) {
+        for (const RecentRead& recent : recentReads_) {
             if (!stillCounts(recent) || recent.alone) continue;
             const int value = recent.value;
             if (fragmentOf(scannedValue, value)) {
@@ -656,14 +613,14 @@ void Application::processScanWithGUI() {
     // away values that had already been read correctly.
     int consistentCount = 1;
     std::vector<SignatureVoice> voices{voiceNow};
-    for (const RecentRead& recent : recentReads) {
+    for (const RecentRead& recent : recentReads_) {
         if (stillCounts(recent) && recent.value == scannedValue) {
             consistentCount++;
             voices.push_back(recent.voice);
         }
     }
-    recentReads[recentPos % RECENT_SLOTS] = {scannedValue, readAt, !fromGlyphs && !bothAgreed, voiceNow};
-    recentPos++;
+    recentReads_[recentPos_ % RECENT_SLOTS] = {scannedValue, readAt, !fromGlyphs && !bothAgreed, voiceNow};
+    recentPos_++;
 
     // In-game values are always exact base x cluster multiples (exactValue was
     // determined while picking the label). A read that hits a real table value

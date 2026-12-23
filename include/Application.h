@@ -31,6 +31,7 @@
 #include "GameState.h"
 #include "Updater.h"
 #include "GlyphReader.h"
+#include "HudEvidence.h"
 #include "TextLineReader.h"
 #include "LoadoutReader.h"
 #include "RockContents.h"
@@ -1201,6 +1202,52 @@ private:
     ScanLogLine scanLine_;
     // Appends one line per live scan to debug/scan_log.csv (ScanLoop.cpp)
     void logScan(int slot, const std::string& result, int value, double confidence, int agreement);
+    int scanLogLines_ = 0;   // ...this run's: every 500th looks at the file's size and header first
+    // The scan's own counts in this run: the ring of its captures (region_<n>, 40) and of the unread ones (unread_<n>,
+    // 20), the wide sweep's beat (captureSignatureCandidates), and the two things done once - the region told on the
+    // console, the settings and session.txt written at the first capture
+    int debugCounter_ = 0;
+    int unreadCounter_ = 0;
+    int sweepTick_ = 0;
+    bool regionShown_ = false;
+    bool sessionNoted_ = false;
+    // Recent readings, for the scan's consistency window - each with the
+    // moment it was read, because six readings are not a length of time: a
+    // scan that finds nothing puts nothing in the window, so through a quiet
+    // stretch the six slots can span ten minutes.
+    //
+    // In a replayed scan log of ~3,600 readings, a confirmed reading found its
+    // partner one second old half the time, and five seconds old at the 95th
+    // percentile. The exceptions are the cockpit's own furniture. "111,000" is
+    // the mining gauge - "0.00 SCU/S" with the gauge arc for a pin - and
+    // "10,110" is the MOLE's right-hand display, whose
+    // thin tick marks read as ones and zeroes beside an icon that passes for a
+    // pin at 81 %. Both are table values, so two agreeing readings are enough
+    // to show them; both turn up once a minute or so, far outside the aim box,
+    // at 62-81 %. One of eleven 111,000s there was confirmed by a reading 32
+    // seconds older.
+    //
+    // 20 seconds is the bar. In that log every confirmed reading whose partner
+    // was older - and which was not read again a moment later anyway - was one
+    // of these phantoms, bar a 7,200 whose two readings were 19 and 16 seconds
+    // apart. A real marker sits on a rock the player is looking at; it comes
+    // back in the same breath, not in the next minute.
+    static constexpr int RECENT_SLOTS = 6;
+    static constexpr double RECENT_SECONDS = 20.0;
+    // `alone` marks a value only the second reader saw. The scan's fragment
+    // rule may not lean on such a value: where that reader takes the pin
+    // for a leading figure, every correct reading afterwards looks like a
+    // fragment of its mistake and is rewritten into it - a 26,800 then
+    // holds the display for twenty seconds over a marker that says 6,800.
+    // `voice` says which reader read it on that look (see heardEnough)
+    struct RecentRead {
+        int value = 0;
+        std::chrono::steady_clock::time_point when{};
+        bool alone = false;
+        SignatureVoice voice;
+    };
+    RecentRead recentReads_[RECENT_SLOTS];
+    int recentPos_ = 0;
     double intervalMs_ = 0.0;     // what the scan waited before this one
     // When something was last found - anything at all, including a reading
     // that was held back. Set in logScan so no path can forget it.

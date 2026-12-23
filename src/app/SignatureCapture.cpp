@@ -379,8 +379,7 @@ std::vector<Application::LabelCandidate> Application::captureSignatureCandidates
     {
         const double quiet = std::chrono::duration<double>(
             std::chrono::steady_clock::now() - lastFind_).count();
-        static int sweepTick = 0;
-        const bool wide = (++sweepTick % WIDE_SWEEP_EVERY) == 0;
+        const bool wide = (++sweepTick_ % WIDE_SWEEP_EVERY) == 0;
         // Not "near": <windows.h> still defines that as nothing at all
         const cv::Rect aimArea(signatureRegion_.x - search.x - NEAR_SWEEP_MARGIN,
                                signatureRegion_.y - search.y - NEAR_SWEEP_MARGIN,
