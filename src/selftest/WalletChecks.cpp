@@ -879,6 +879,59 @@ void checkWalletLog(bool& allPassed) {
                              "or a contract by the time and the way the money went; nothing a minute off, or a figure "
                              "that fits none");
 
+    // ---- a deal the terminal loads into the ship or out of it: its fee is in no line ----
+    {
+        const char *SIZE_2 = "12b3419e-8300-4a4e-9dc9-4c2d4469fc11", *SIZE_3 = "393c2115-5ba5-4748-9664-3f5a7998a816",
+                   *DECOY = "b2f14f8c-3780-4706-8bc3-7792fc0b00de", *HYDROGEN = "de9f4d03-6b60-429d-9b26-9f2308bae973";
+        const auto loaded = [](const char* stamp, const char* resource, double scu, double total, bool sold = false) {
+            Trade t;
+            t.stamp = stamp;
+            t.sold = sold;
+            t.resource = resource;
+            t.scu = scu;
+            t.total = total;
+            t.place = "Levski";
+            t.loaded = true;
+            return t;
+        };
+        // five purchases at Levski and what the account did at each, by the game's figures of 23 December 2026
+        struct Bought {
+            Trade deal;
+            long long change;
+            std::string what;
+        };
+        const Bought FIVE[] = {
+            {loaded("2026-12-23T12:00:47.000", SIZE_2, 32, 228018), -229234, "Bought 32 SCU Ship Ammunition - Size 2"},
+            {loaded("2026-12-23T12:01:06.257", SIZE_2, 32, 228018), -229234, "Bought 32 SCU Ship Ammunition - Size 2"},
+            {loaded("2026-12-23T12:01:14.682", SIZE_3, 64, 472519), -474743, "Bought 64 SCU Ship Ammunition - Size 3"},
+            {loaded("2026-12-23T12:01:26.808", DECOY, 64, 274720), -276944, "Bought 64 SCU Ship Decoy Countermeasures"},
+            {loaded("2026-12-23T12:01:47.786", HYDROGEN, 128, 100097), -104337, "Bought 128 SCU Hydrogen Fuel"}};
+        std::vector<MoneyEvent> bought;
+        for (const Bought& b : FIVE) bought.push_back(eventOf(b.deal));
+        bool named = walletKindOf(FIVE[0].what) == WalletKind::COMMODITIES;
+        for (const Bought& b : FIVE) {
+            named &= whatMade(TradeBook::millisOf(b.deal.stamp) / 1000 + 1, b.change, bought) == b.what + " \xC2\xB7 Levski";
+        }
+        allPassed &= check(named, "Wallet: a purchase the terminal loads into the ship is a change's cause with the loading fee "
+                                  "on its price - ship ammunition, countermeasures and hydrogen fuel, each by its name");
+
+        const long long at = TradeBook::millisOf(FIVE[0].deal.stamp) / 1000;
+        const std::string FIRST = FIVE[0].what + " \xC2\xB7 Levski";
+        Trade carried = FIVE[0].deal;
+        carried.loaded = false;
+        const std::vector<Trade> sales = {loaded("2026-12-23T12:00:47.000", HYDROGEN, 608, 277856, true)};
+        const std::string SOLD = "Sold 608 SCU Hydrogen Fuel \xC2\xB7 Levski";
+        allPassed &= check(whatMade(at, -229234, {eventOf(carried)}).empty() && whatMade(at, -228018, {bought[0]}) == FIRST &&
+                               whatMade(at, -228018 + 1, {bought[0]}).empty() && whatMade(at, -228018 - 3000, {bought[0]}).empty() &&
+                               whatMade(at + 28, -229234 - 474743, {bought[0], bought[2]}) ==
+                                   "Bought 32 SCU Ship Ammunition - Size 2, Bought 64 SCU Ship Ammunition - Size 3 \xC2\xB7 Levski" &&
+                               whatMade(at, 277856 - 18298, {eventOf(sales[0])}) == SOLD &&
+                               saleBehind(at, 277856 - 18298, SOLD, sales) == &sales[0] &&
+                               whatMade(at, 277856 + 1, {eventOf(sales[0])}).empty(),
+                           "Wallet: the loading fee only where the terminal loads, never more than twice the game's price "
+                           "for it and never the other way; for two purchases together, and off a sale's money");
+    }
+
     // ---- kept with the change ----
     {
         const fs::path file = root / "wallet.txt";

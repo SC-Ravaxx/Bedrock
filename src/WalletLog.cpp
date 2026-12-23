@@ -80,6 +80,14 @@ std::string eachText(double each) {
 
 constexpr std::string_view CONTRACT_HEAD = "Contract: ";
 
+// The most a terminal takes for loading `scu` SCU. The game prices it at 150
+// aUEC and, by the box, 20 to 30 an SCU (GlobalShopCommodityData of 5.0);
+// Levski took 1.4 times that on 23 December 2026: 1,216 for 32 SCU, 2,224 for
+// 64, 4,240 for 128. Twice the price, for a terminal that takes more.
+constexpr double LOADING_BASE_MOST = 2 * 150, LOADING_SCU_MOST = 2 * 30;
+
+long long loadingFeeMost(double scu) { return std::llround(LOADING_BASE_MOST + LOADING_SCU_MOST * scu); }
+
 // A contract's label: its title as the game's text spells it, without what
 // Bedrock or a language pack writes after it in the game
 // ("Remove Hostile Forces · Easy · 50 STD <EM4>[BP]</EM4>")
@@ -293,6 +301,7 @@ MoneyEvent eventOf(const Trade& trade) {
     MoneyEvent e;
     e.ms = TradeBook::millisOf(trade.stamp);
     e.amount = (trade.sold ? 1 : -1) * std::llround(trade.total);
+    if (trade.loaded) e.feeMost = loadingFeeMost(trade.scu);
     const std::string name = TradeBook::nameOf(trade.resource);
     e.what = std::string(trade.sold ? "Sold " : "Bought ") + scuText(trade.scu) + " SCU " + (name.empty() ? "cargo" : name);
     e.where = trade.place;
@@ -351,6 +360,15 @@ std::string walletKindOf(const std::string& what) {
     return WalletKind::ITEMS;
 }
 
+bool addUpTo(std::initializer_list<const MoneyEvent*> events, long long delta) {
+    long long amount = 0, feeMost = 0;
+    for (const MoneyEvent* e : events) {
+        amount += e->amount;
+        feeMost += e->feeMost;
+    }
+    return delta <= amount && delta >= amount - feeMost;
+}
+
 std::string whatMade(long long at, long long delta, const std::vector<MoneyEvent>& events) {
     if (delta == 0) return std::string();
     const long long t = at * 1000;
@@ -363,7 +381,7 @@ std::string whatMade(long long at, long long delta, const std::vector<MoneyEvent
         return std::llabs(a->ms - t) < std::llabs(b->ms - t);
     });
     for (const MoneyEvent* e : near) {
-        if (e->amount == delta) return labelOf(*e);
+        if (addUpTo({e}, delta)) return labelOf(*e);
     }
     // two or three, one after the other: the balance held still too short between them
     const size_t n = (std::min)(near.size(), (size_t)10);
@@ -379,15 +397,13 @@ std::string whatMade(long long at, long long delta, const std::vector<MoneyEvent
     };
     for (size_t i = 0; i < n; i++) {
         for (size_t j = i + 1; j < n; j++) {
-            if (near[i]->amount + near[j]->amount == delta) return together({near[i], near[j]});
+            if (addUpTo({near[i], near[j]}, delta)) return together({near[i], near[j]});
         }
     }
     for (size_t i = 0; i < n; i++) {
         for (size_t j = i + 1; j < n; j++) {
             for (size_t k = j + 1; k < n; k++) {
-                if (near[i]->amount + near[j]->amount + near[k]->amount == delta) {
-                    return together({near[i], near[j], near[k]});
-                }
+                if (addUpTo({near[i], near[j], near[k]}, delta)) return together({near[i], near[j], near[k]});
             }
         }
     }

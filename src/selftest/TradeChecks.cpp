@@ -90,6 +90,23 @@ void checkTradeBook(bool& allPassed) {
                            "a finished log's trades are read with the place its own lines put the ship at (got " +
                                std::string(seen.empty() ? "nothing" : seen[0].place) + ")");
 
+        // auto-loading: off the request, and kept with it. A trades.txt from
+        // before 3.2 does not say it: the line does, read again
+        std::string loading = purchase;
+        loading.replace(loading.find("autoLoading[0]"), 14, "autoLoading[1]");
+        const TempFolder folder("trades_autoloading");
+        const std::filesystem::path file = folder.made() / TradeBook::FILE_NAME;
+        writeFile(file, "2026-09-28T11:30:00.101\tB\t21825507-7923-4683-9bf3-9cfe316940e3\t50.00\t1377500\t"
+                        "SCShop_ht_delta_shubin_m_store\tLevski\t0\n");
+        TradeBook older, kept;
+        older.load(file);
+        const bool notSaid = older.count() == 1 && !older.trades()[0].loaded;
+        const bool said = older.line(loading, "Levski") && older.trades()[0].loaded && !older.line(loading, "Levski");
+        const bool saved = older.save();
+        kept.load(file);
+        allPassed &= check(!bought.loaded && notSaid && said && saved && kept.count() == 1 && kept.trades()[0].loaded,
+                           "a deal the terminal loads into the ship is known for one, in trades.txt too - and one kept "
+                           "there before that was, once its line is read again");
     }
 }
 

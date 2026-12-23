@@ -112,6 +112,7 @@ bool TradeBook::parseRequest(std::string_view line, Trade& out) {
     trade.resource = std::string(fieldOf(line, "resourceGUID"));
     trade.shop = std::string(fieldOf(line, "shopName"));
     trade.total = numberOf(fieldOf(line, sold ? "amount" : "price"));
+    trade.loaded = fieldOf(line, "autoLoading") == "1";
     // "64" SCU, or "5000.000000 cSCU"
     const std::string_view quantity = fieldOf(line, "quantity");
     trade.scu = numberOf(quantity);
@@ -163,9 +164,11 @@ bool TradeBook::line(std::string_view text, const std::string& place) {
             // The same line read again - a library read anew, the live log
             // become a backup. Whether it was refused is said again by the
             // line after it; where it was made is kept if this reading does
-            // not know.
+            // not know. A trades.txt from before 3.2 does not say what was
+            // auto-loaded: the line does.
             if (trade.place.empty()) trade.place = known->second.place;
-            if (known->second.place == trade.place && !known->second.refused) return false;
+            const bool same = known->second.place == trade.place && known->second.loaded == trade.loaded;
+            if (same && !known->second.refused) return false;
             known->second = trade;
         }
         dirty_ = true;
@@ -351,7 +354,7 @@ std::vector<Trade> TradeBook::trades() const {
     return out;
 }
 
-// stamp <TAB> S|B <TAB> resource <TAB> scu <TAB> total <TAB> shop <TAB> place <TAB> refused
+// stamp <TAB> S|B <TAB> resource <TAB> scu <TAB> total <TAB> shop <TAB> place <TAB> refused <TAB> loaded
 void TradeBook::load(const std::filesystem::path& file) {
     file_ = file;
     byKey_.clear();
@@ -372,6 +375,7 @@ void TradeBook::load(const std::filesystem::path& file) {
         trade.shop = f[5];
         if (f.size() > 6) trade.place = f[6];
         trade.refused = f.size() > 7 && f[7] == "1";
+        trade.loaded = f.size() > 8 && f[8] == "1";
         if (trade.stamp.empty() || trade.resource.empty() || trade.scu <= 0) continue;
         byKey_[trade.stamp + (trade.sold ? "S" : "B") + trade.resource] = trade;
     }
@@ -382,13 +386,15 @@ bool TradeBook::save() {
     if (!dirty_ || file_.empty()) return true;
     std::ostringstream out;
     out << "# Bedrock: what was bought and sold at the commodity terminals, off the game's log." << LINE_END
-        << "# time (UTC), S sold / B bought, the commodity's GUID, SCU, aUEC in all, the shop, the place, 1 = refused"
+        << "# time (UTC), S sold / B bought, the commodity's GUID, SCU, aUEC in all, the shop, the place, 1 = refused, "
+           "1 = auto-loaded"
         << LINE_END;
     char figures[96];
     for (const auto& [key, trade] : byKey_) {
         std::snprintf(figures, sizeof(figures), "%.2f\t%.0f", trade.scu, trade.total);
         out << trade.stamp << "\t" << (trade.sold ? "S" : "B") << "\t" << trade.resource << "\t" << figures << "\t"
-            << trade.shop << "\t" << trade.place << "\t" << (trade.refused ? "1" : "0") << LINE_END;
+            << trade.shop << "\t" << trade.place << "\t" << (trade.refused ? "1" : "0") << "\t"
+            << (trade.loaded ? "1" : "0") << LINE_END;
     }
     dirty_ = !WholeFile::replace(file_, out.str());
     return !dirty_;

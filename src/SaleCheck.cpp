@@ -64,7 +64,7 @@ const Trade* saleBehind(long long at, long long delta, const std::string& what, 
         if (!t.sold || t.refused) continue;
         const MoneyEvent e = eventOf(t);
         const long long off = std::llabs(e.ms - at * 1000);
-        if (e.amount != delta || off > SALE_NEAR_MS) continue;
+        if (!addUpTo({&e}, delta) || off > SALE_NEAR_MS) continue;
         // "Sold 35 SCU Quantainium" alone, or with " · <where>" after it
         if (what != e.what && what.compare(0, e.what.size() + LABEL_DOT.size(), e.what + std::string(LABEL_DOT)) != 0) continue;
         if (!found || off < nearest) {

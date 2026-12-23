@@ -26,6 +26,9 @@
 //
 // so a request counts until that line follows it (see refused).
 //
+// autoLoading[1]: the terminal loads the goods into the ship, or out of it,
+// for a fee. The request's figure is the goods' alone, and no line has the fee.
+//
 // The shop's name is the game's own, and one name serves every station of a
 // kind - SCShop_Admin_lt_base_g is the admin office of each of them. Where
 // the deal was made is the place the same log puts the player at (GameState),
@@ -51,6 +54,7 @@ struct Trade {
     std::string shop;       // the terminal's shop, as the game names it
     std::string place;      // "HUR-L1 Green Glade Station"; the system alone, or "", where the log had not said more
     bool refused = false;   // the shop answered with an error: nothing changed hands
+    bool loaded = false;    // auto-loading: the terminal took a fee the log does not say, besides `total`
     double perScu() const { return scu > 0 ? total / scu : 0.0; }
 };
 

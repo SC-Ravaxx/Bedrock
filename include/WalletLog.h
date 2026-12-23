@@ -31,6 +31,7 @@
 
 #include <deque>
 #include <filesystem>
+#include <initializer_list>
 #include <map>
 #include <string>
 #include <string_view>
@@ -47,6 +48,7 @@ inline constexpr std::string_view LABEL_DOT = " \xC2\xB7 ", LABEL_TIMES = " \xC3
 struct MoneyEvent {
     long long ms = 0;        // when, in milliseconds since 1970, UTC
     long long amount = 0;    // what it came to, aUEC, signed as the balance moves; 0 where not said
+    long long feeMost = 0;   // ...and what the balance lost besides at most: a deal's loading fee, not said either
     int sign = 0;            // where the amount is not said: +1 money in, -1 money out
     std::string what;        // "Sold 35 SCU Quantainium", "Insurance claim", "Contract: Crash the Party"
     std::string where;       // "ARC-L1 Wide Forest Station"; "" not said
@@ -116,8 +118,11 @@ MoneyEvent eventOf(const Trade& trade);
 // An order's bill - when it was placed, what it cost -; false where either is not known
 bool eventOf(const RefineryOrder& order, MoneyEvent& out);
 
+// Whether the events together are a change of `delta` aUEC: their amounts, less the loading fees they may have had
+bool addUpTo(std::initializer_list<const MoneyEvent*> events, long long delta);
+
 // What made a change of `delta` aUEC, the balance first seen at its new
-// figure at `at` (Unix seconds): the event whose amount it is - or two or
+// figure at `at` (Unix seconds): the event that adds up to it - or two or
 // three together, made one after the other -, from half a minute before to
 // a quarter after; where none adds up, the nearest whose amount is not said
 // and whose sign fits, a quarter of a minute either side. "" for none.
