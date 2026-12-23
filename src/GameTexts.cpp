@@ -20,6 +20,7 @@
 #include <cstring>
 #include <ctime>
 #include <fstream>
+#include <mutex>
 #include <set>
 #include <sstream>
 #include <string_view>
@@ -389,6 +390,9 @@ std::string now() {
 // out of the copy kept in Bedrock's data folder, while the archive is the same
 bool baseText(const std::filesystem::path& channel, const std::string& language, std::string& text,
               std::string& error) {
+    // (one at a time: a write and a look at the log's words may both ask)
+    static std::mutex asking;
+    const std::lock_guard<std::mutex> alone(asking);
     const std::filesystem::path archive = GameTexts::placeFor(channel, {"Data.p4k"});
     std::error_code ec;
     const auto size = std::filesystem::file_size(archive, ec);
@@ -736,6 +740,11 @@ std::string GameTexts::gameLanguage(std::string& cfg, bool& added) {
     cfg += "g_language = english" + nl;
     added = true;
     return ENGLISH;
+}
+
+bool GameTexts::englishText(const std::filesystem::path& channel, std::string& text) {
+    std::string error;
+    return baseText(channel, ENGLISH, text, error);
 }
 
 bool GameTexts::build(const std::filesystem::path& channel, const std::vector<bool>& owned,

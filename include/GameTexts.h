@@ -117,6 +117,10 @@ public:
     // them (HOTFIX to LIVE, the usual case) not again.
     static std::vector<std::filesystem::path> channelsBeside(const std::filesystem::path& channel);
 
+    // The game's own English text for this channel, out of its Data.p4k - or out
+    // of the copy kept from the last time. False where there is none.
+    static bool englishText(const std::filesystem::path& channel, std::string& text);
+
     // The pieces, public for the self-test
     static std::string render(const char* text, const std::string& value, const OwnedFn& owned);
     // A language pack with Bedrock's marks and/or names in it, as said above:

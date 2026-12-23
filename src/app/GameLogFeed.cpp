@@ -374,6 +374,7 @@ void Application::pollLibrary() {
     }
     serviceGameTexts();
     keepGameTextsFresh();
+    serviceLogWords();
     serviceUex();
     serviceUexReports();
     serviceDatarunner();
@@ -530,6 +531,21 @@ void Application::keepGameTextsFresh() {
             std::cout << "\nGame texts: " << channel.filename().string() << " was updated - " << taken.note << std::endl;
         }
     }
+}
+
+// The log's words in the languages the game has files for: a pack put in, or
+// written into, is there from the game's next start. So every half minute, and
+// a file is read once a version of it.
+void Application::serviceLogWords() {
+    if (logWordsJob_.ready()) {
+        if (const std::optional<LogWords::Learnt> learnt = logWordsJob_.take("[log words] look")) library_.learnWords(*learnt);
+    }
+    const auto now = std::chrono::steady_clock::now();
+    if (logWordsJob_.busy() || library_.gameLog().empty() || now - lastLogWordsLook_ < std::chrono::seconds(30)) return;
+    lastLogWordsLook_ = now;
+    const std::filesystem::path channel = library_.gameLog().parent_path();
+    const std::map<std::string, std::string> known = library_.wordFiles();
+    logWordsJob_.start([channel, known]() { return LogWords::look(channel, known); });
 }
 
 void Application::pushLibrary() {

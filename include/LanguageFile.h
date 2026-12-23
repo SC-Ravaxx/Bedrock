@@ -30,5 +30,8 @@ std::string bareKey(std::string_view key);
 // before "Competition" is how the QuikCool's description has it
 std::string trimmed(std::string value);
 
+// Every "<...>" taken out: the HUD's markup, "<EM4>[BP]</EM4>"
+std::string withoutMarkup(std::string value);
+
 }  // namespace LanguageFile
 }  // namespace SCMiner

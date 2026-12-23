@@ -2,6 +2,7 @@
 // nothing and the ranks they prove; the blueprint list by contract, the crafted
 // item's number, contract cards and names, the quality slider's marks.
 #include "SelfTestSupport.h"
+#include "LogWords.h"
 #include "MissionBook.h"
 #include "TextTools.h"
 #include "WholeFile.h"
@@ -139,6 +140,140 @@ void checkAssumedInOneMinute(bool& allPassed) {
                            same.again == same.saved,
                        "...a blueprint received before the contract in the same minute takes back nothing: that "
                        "library is saved byte for byte as it was");
+}
+
+// The log of a game in another language: the phrases of its notifications and the blueprints' names, by the text keys of
+// its language file (LogWords)
+void checkOtherLanguageLog(bool& allPassed) {
+    using SCMiner::BlueprintLibrary;
+    using SCMiner::ContractScan;
+    using SCMiner::GameTexts;
+    using SCMiner::LogWords;
+    const std::string mission = "11111111-2222-3333-4444-555555555555";
+    const auto said = [&mission](const char* time, const std::string& text) {
+        return gamelog::at("2026-12-20", time) + "[Notice] <SHUDEvent_OnNotification> Added notification \"" + text +
+               ": \" [85] to queue. New queue size: 1, MissionId: [" + mission + "], ObjectiveId: []";
+    };
+    const std::string header = gamelog::at("2026-12-20", "10:00:00") + "[Trace] @env_session:  'pub-sc-alpha-5000-13468618'";
+    // the game's text and a pack's: a name of its own, one that is another blueprint's in English, one for two of them
+    const std::string english = "\xEF\xBB\xBFitem_a=Marlin\r\nitem_b=Antium Core Jet\r\nitem_c=Balor HCH Helmet Purple\r\n"
+                                "item_d=Balor HCH Helmet Violet\r\nitem_e=A mission of no blueprint\r\n";
+    const std::string file = "\xEF\xBB\xBF" "crafting_hud_notification_received_blueprint=<EM4>Plan Re\xC3\xA7u : %s</EM4>\n"
+                             "mobiGlas_ui_MissionEvent_Activated,P=Contrat Accept\xC3\xA9 :  %s\n"
+                             "mobiGlas_ui_MissionEvent_Complete=Contrat termin\xC3\xA9 : %s\n"
+                             "mobiGlas_ui_MissionEvent_Fail=\xC3\x89" "chec du contrat : %s\n"
+                             "item_a=Voilier\xC3\xA9\nitem_b=Antium Helmet Jet\nitem_c=Casque Violet\nitem_d=Casque Violet\n";
+    const LogWords::Language french = LogWords::of(file, english);
+    LogWords words;
+    words.take(LogWords::Learnt{{{"a file", "1 2"}}, {french}});
+
+    const auto nameIn = [&](const std::string& notification) {
+        std::string name, stamp;
+        return BlueprintLibrary::parseReceived(said("10:00:10", notification), name, stamp, words) ? name : std::string("-");
+    };
+    allPassed &= check(nameIn("<EM4>Plan Re\xC3\xA7u : Voilier\xC3\xA9</EM4>") == "Marlin" &&
+                           nameIn("Plan Re\xC3\xA7u : Ind/1/B Voilier\xC3\xA9") == "Marlin" &&
+                           nameIn("Bauplan erhalten: Marlin") == "Marlin" && nameIn("Plan : Voilier\xC3\xA9") == "-",
+                       "a blueprint received in another language is read by its file's words, and its name led back to the "
+                       "game's English by the text key, Bedrock's prefix before it or not");
+    allPassed &= check(nameIn("Plan Re\xC3\xA7u : Antium Helmet Jet") == "Antium Core Jet" &&
+                           nameIn("Received Blueprint: Antium Helmet Jet") == "Antium Helmet Jet",
+                       "...a name that is another blueprint's in English goes by the language of its line");
+    allPassed &= check(nameIn("Plan Re\xC3\xA7u : Casque Violet") == "Casque Violet" && blueprintRow("Casque Violet") < 0,
+                       "...and one that two blueprints have there is no one's");
+
+    const auto phrase = [&english](const std::string& received) {
+        return LogWords::of("crafting_hud_notification_received_blueprint=" + received + "\n", english).phrases[LogWords::RECEIVED];
+    };
+    allPassed &= check(phrase("Plano: %s") == "Plano:" && phrase("\xE5\x9B\xBE\xEF\xBC\x9A%s") == "\xE5\x9B\xBE\xEF\xBC\x9A" &&
+                           phrase("Plan %s").empty() && phrase("Plan: %s re\xC3\xA7u").empty() && phrase("Plan").empty(),
+                       "...words that no colon ends before the name, or that go on behind it, are not taken for a phrase");
+
+    // the same contract, taken, finished and paid nothing, in the words of four files
+    const auto run = [&](const LogWords& known, const char* accepted, const char* complete, bool marker) {
+        BlueprintLibrary library;
+        ContractScan scan;
+        scan.speaks(&known);
+        std::vector<ContractScan::Unpaid> unpaid;
+        std::vector<std::string> lines = {header};
+        if (marker) lines.push_back(gamelog::at("2026-12-20", "10:01:00") + gamelog::objectiveMarker(mission, "Gen", "Contract"));
+        lines.push_back(said("10:01:01", std::string(accepted) + " Ship In Distress"));
+        const size_t taken = lines.size();
+        lines.push_back(said("10:05:00", std::string(complete) + " Ship In Distress"));
+        lines.push_back(said("10:09:00", "Something later"));
+        std::string story;
+        for (size_t i = 0; i < lines.size(); i++) {
+            scan.line(lines[i], unpaid);
+            if (i + 1 == taken) story += std::to_string(scan.running().size()) + " running, ";
+        }
+        for (const auto& e : scan.rankEvents()) story += e.completed ? "completed " : "accepted ";
+        return story + std::to_string(scan.running().size()) + " left, " + std::to_string(unpaid.size()) + " unpaid";
+    };
+    const std::string inEnglish = run(LogWords::builtIn(), "Contract Accepted:", "Contract Complete:", true);
+    allPassed &= check(inEnglish == "1 running, accepted completed 0 left, 0 unpaid" &&
+                           run(words, "Contrat Accept\xC3\xA9 :", "Contrat termin\xC3\xA9 :", true) == inEnglish &&
+                           run(LogWords::builtIn(), "Auftrag angenommen:", "Auftrag abgeschlossen:", true) == inEnglish &&
+                           run(LogWords::builtIn(), "Vertrag Akzeptiert:", "Vertrag abgeschlossen:", true) == inEnglish,
+                       "a contract taken and finished in another language is read as in English (" + inEnglish + ")");
+    const std::string byTitle = run(LogWords::builtIn(), "Contract Accepted:", "Contract Complete:", false);
+    allPassed &= check(byTitle == "0 running, 0 left, 1 unpaid" &&
+                           run(LogWords::builtIn(), "Auftrag angenommen:", "Auftrag abgeschlossen:", false) == byTitle &&
+                           run(LogWords::builtIn(), "Vertrag Akzeptiert:", "Vertrag abgeschlossen:", false) ==
+                               "0 running, 0 left, 0 unpaid",
+                       "a contract that paid no blueprint is known by that in a language whose words for a blueprint are "
+                       "known, and in no other (" + byTitle + ")");
+
+    // a game folder with a log of it, and the library reading that before and after the words are known
+    const TempFolder root("otherlanguage"), data("otherlanguage_data");
+    const DataFolder ownData(data.made());
+    const std::filesystem::path live = root.path() / "LIVE", pack = live / "data" / "Localization" / "french_(france)" / "global.ini";
+    writeFile(live / "logbackups" / "one.log", header + "\n" + said("10:00:10", "Plan Re\xC3\xA7u : Voilier\xC3\xA9") + "\n");
+    writeFile(live / "Game.log", header + "\n");
+    writeFile(live / "Data.p4k", "p4k");
+    std::error_code ec;
+    writeFile(GameTexts::keptText(live), english);
+    writeFile(std::filesystem::path(GameTexts::keptText(live)).replace_extension(".txt"),
+              "3 " + std::to_string((long long)std::filesystem::last_write_time(live / "Data.p4k", ec).time_since_epoch().count()));
+    writeFile(pack, file);
+    writeFile(live / "data" / "Localization" / "english" / "global.ini",
+              "crafting_hud_notification_received_blueprint=Received Blueprint: %s\r\n"
+              "mobiGlas_ui_MissionEvent_Activated=Contract Accepted:  %s\r\nmobiGlas_ui_MissionEvent_Complete=Contract "
+              "Complete: %s\r\nmobiGlas_ui_MissionEvent_Fail=Contract Failed: %s\r\n");
+    const LogWords::Learnt learnt = LogWords::look(live, {});
+    const LogWords::Learnt again = LogWords::look(live, learnt.files);
+    writeFile(pack, file + "item_z=Neu\n");
+    const LogWords::Learnt changed = LogWords::look(live, learnt.files);
+    allPassed &= check(learnt.files.size() == 2 && learnt.languages.size() == 1 &&
+                           learnt.languages[0].names == french.names && again.files.empty() && again.languages.empty() &&
+                           changed.files.size() == 1 && changed.languages.size() == 1,
+                       "the game's language files are read once a version, and an English one teaches nothing");
+
+    const int marlin = blueprintRow("Marlin");
+    BlueprintLibrary library;
+    const auto readAll = [&library] {
+        do library.poll(); while (library.historyPending());
+    };
+    library.setGameLog(live / "Game.log");
+    readAll();
+    const bool before = library.owned(marlin);
+    const std::string savedBefore = readFile(data.path() / library.fileName());
+    library.learnWords(learnt);
+    const bool readsAgain = library.historyPending();
+    readAll();
+    const bool after = library.owned(marlin), kept = library.archived() == 1;
+    library.learnWords(changed);
+    allPassed &= check(!before && savedBefore.find("words\t") == std::string::npos && readsAgain && after && kept &&
+                           !library.historyPending(),
+                       "logs read before a language was known are read once more when its words turn up, its lines kept, and "
+                       "not again");
+    BlueprintLibrary next;   // the next start, the pack gone and the logs with it
+    std::filesystem::remove_all(live / "data", ec);
+    std::filesystem::remove_all(live / "logbackups", ec);
+    std::filesystem::remove(data.path() / next.fileName(), ec);
+    next.load();
+    next.setGameLog(live / "Game.log");
+    allPassed &= check(next.owned(marlin) && next.sourceOf(marlin) == "log",
+                       "...a language once known stays known: the kept lines are read back after its pack is gone");
 }
 
 }  // namespace
@@ -550,6 +685,7 @@ void checkBlueprintLog(bool& allPassed) {
     }();
     checkPackWords(allPassed);
     checkAssumedInOneMinute(allPassed);
+    checkOtherLanguageLog(allPassed);
 }
 
 void checkCraftingCards(bool& allPassed) {

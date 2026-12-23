@@ -325,6 +325,7 @@ set(CORE_SOURCES
     src/P4kReader.cpp
     src/GameTexts.cpp
     src/LanguageFile.cpp
+    src/LogWords.cpp
     src/MiniJson.cpp
     src/UexPrices.cpp
     src/UexVehicles.cpp
@@ -573,6 +574,7 @@ set(HEADERS
     include/P4kReader.h
     include/GameTexts.h
     include/LanguageFile.h
+    include/LogWords.h
     include/GameTextMarks.h
     include/LoadoutReader.h
     include/LaserRange.h

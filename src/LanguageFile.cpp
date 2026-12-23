@@ -40,5 +40,15 @@ std::string trimmed(std::string s) {
     }
 }
 
+std::string withoutMarkup(std::string s) {
+    for (;;) {
+        const size_t a = s.find('<');
+        if (a == std::string::npos) return s;
+        const size_t b = s.find('>', a);
+        if (b == std::string::npos) return s;
+        s.erase(a, b - a + 1);
+    }
+}
+
 }  // namespace LanguageFile
 }  // namespace SCMiner

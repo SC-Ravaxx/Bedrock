@@ -8,6 +8,7 @@
 #include "FileTimes.h"
 #include "GameLogLine.h"
 #include "GameTextMarks.h"
+#include "LanguageFile.h"
 #include "LocalTime.h"
 #include "TextTools.h"
 #include "WholeFile.h"
@@ -62,34 +63,6 @@ bool fileWithout(const std::filesystem::path& file, const std::set<std::string>&
     return WholeFile::replace(file, kept);
 }
 
-// Every "<...>" taken out: the HUD's markup ("<EM4>[BP]</EM4>") on names in
-// the logs
-void stripMarkup(std::string& s) {
-    for (;;) {
-        const size_t a = s.find('<');
-        if (a == std::string::npos) break;
-        const size_t b = s.find('>', a);
-        if (b == std::string::npos) break;
-        s.erase(a, b - a + 1);
-    }
-}
-
-// Where the name begins in the line of a blueprint received, npos in any other.
-// A pack may colour the words: "<EM4>Received Blueprint: %s [BP]</EM4>"
-size_t receivedNameAt(std::string_view line) {
-    static constexpr std::string_view ADDED = "<SHUDEvent_OnNotification> Added notification \"";
-    static constexpr std::string_view RECEIVED = "Received Blueprint: ";
-    size_t at = line.find(ADDED);
-    if (at == std::string_view::npos) return at;
-    at += ADDED.size();
-    while (line.compare(at, 3, "<EM") == 0) {
-        const size_t end = line.find('>', at);
-        if (end == std::string_view::npos) return end;
-        at = end + 1;
-    }
-    return line.compare(at, RECEIVED.size(), RECEIVED) == 0 ? at + RECEIVED.size() : std::string_view::npos;
-}
-
 // A ship part's class, size and grade, off its folded name: "ind 1 b guardian"; as packs write them "cmp 1c zerorush"
 // and "zerorush competition c", with the game's five classes only: "fbl 8a arms secondwind" is a name of the table
 void dropClassAndGrade(std::string& name) {
@@ -128,9 +101,8 @@ std::int64_t ContractScan::secondsOf(std::string_view line) {
 }
 
 std::string ContractScan::bareTitle(std::string_view logTitle) {
-    std::string s(logTitle);
     // Bedrock's own marks, when its language file is in: "<EM4>[BP]</EM4>"
-    stripMarkup(s);
+    std::string s = LanguageFile::withoutMarkup(std::string(logTitle));
     for (const char* mark : {"[BP*]", "[BP]"}) {
         for (size_t k; (k = s.find(mark)) != std::string::npos;) s.erase(k, std::strlen(mark));
     }
@@ -259,10 +231,9 @@ void ContractScan::endRunning(std::string_view mission) {
 // share always before - so one pass down the file is enough. A shared
 // contract the game names again in a later log has its share in an earlier
 // one: the library hands those in (knownShared).
-void ContractScan::rankLine(std::string_view text) {
+void ContractScan::rankLine(std::string_view text, const LogWords::Heard* note) {
     static constexpr std::string_view MARKER = "Creating objective marker: missionId [";
     static constexpr std::string_view SHARE = "Received share push message:";
-    static constexpr std::string_view NOTE = "<SHUDEvent_OnNotification> Added notification \"Contract ";
     // what stands in brackets after a word, from `from` on; `end` past it
     auto bracketed = [&](std::string_view word, size_t from, size_t& end) -> std::string_view {
         const size_t w = text.find(word, from);
@@ -305,14 +276,9 @@ void ContractScan::rankLine(std::string_view text) {
         if (mission.size() == 36) endRunning(mission);
         return;
     }
-    at = text.find(NOTE);
-    if (at == std::string_view::npos) return;
-    const std::string_view kind = text.substr(at + NOTE.size());
-    bool completed = false;
-    const bool failed = kind.rfind("Failed:", 0) == 0;
-    if (kind.rfind("Accepted:", 0) == 0) completed = false;
-    else if (kind.rfind("Complete:", 0) == 0) completed = true;
-    else if (!failed) return;
+    if (!note || note->note == LogWords::RECEIVED) return;
+    const bool completed = note->note == LogWords::COMPLETE, failed = note->note == LogWords::FAILED;
+    at = note->at;
     size_t end = at;
     const std::string_view mission = bracketed("MissionId: [", at, end);
     if (mission.size() != 36) return;
@@ -353,12 +319,14 @@ void ContractScan::line(std::string_view text, std::vector<Unpaid>& out) {
             version_ = version;
         }
     }
-    rankLine(text);
-    static constexpr std::string_view COMPLETE =
-        "<SHUDEvent_OnNotification> Added notification \"Contract Complete: ";
-    const bool received = receivedNameAt(text) != std::string_view::npos;
-    const size_t complete = received ? std::string_view::npos : text.find(COMPLETE);
-    if (pending_.empty() && !received && complete == std::string_view::npos) return;
+    LogWords::Heard note;
+    const bool heard = words_->hear(text, note);
+    rankLine(text, heard ? &note : nullptr);
+    const bool received = heard && note.note == LogWords::RECEIVED;
+    // (in a language whose words for a blueprint received are not known no
+    // contract can be said to have paid none)
+    const bool complete = heard && note.note == LogWords::COMPLETE && !note.language->phrases[LogWords::RECEIVED].empty();
+    if (pending_.empty() && !received && !complete) return;
 
     const std::int64_t at = secondsOf(text);
     if (at < 0) return;
@@ -378,8 +346,8 @@ void ContractScan::line(std::string_view text, std::vector<Unpaid>& out) {
         else lastReceived_ = at;
         return;
     }
-    if (complete == std::string_view::npos || !ruleHolds_) return;
-    const size_t start = complete + COMPLETE.size();
+    if (!complete || !ruleHolds_) return;
+    const size_t start = note.at;
     size_t tail = text.find(" to queue", start);
     if (tail == std::string_view::npos) tail = text.size();
     const size_t end = text.rfind(": \" [", tail);
@@ -423,9 +391,8 @@ void ContractScan::finish(std::vector<Unpaid>& out) {
 // --- the library ---------------------------------------------------------------
 
 std::string BlueprintLibrary::normalise(const std::string& raw) {
-    std::string s = raw;
     // "<EM4>[BP]</EM4>": the HUD's own markup, still on the names in older logs
-    stripMarkup(s);
+    std::string s = LanguageFile::withoutMarkup(raw);
     for (size_t k; (k = s.find("[BP]")) != std::string::npos;) s.erase(k, 4);
 
     // One case, letters and digits only, one space between words. This also
@@ -447,9 +414,11 @@ std::string BlueprintLibrary::normalise(const std::string& raw) {
     return out;
 }
 
-bool BlueprintLibrary::parseReceived(const std::string& line, std::string& name, std::string& stamp) {
-    const size_t start = receivedNameAt(line);
-    if (start == std::string::npos) return false;
+bool BlueprintLibrary::parseReceived(const std::string& line, std::string& name, std::string& stamp,
+                                     const LogWords& words) {
+    LogWords::Heard note;
+    if (!words.hear(line, note) || note.note != LogWords::RECEIVED) return false;
+    const size_t start = note.at;
     size_t tail = line.find(" to queue", start);
     if (tail == std::string::npos) tail = line.size();
     // The name ends at the last ': " [' before the queue note - the name
@@ -458,6 +427,7 @@ bool BlueprintLibrary::parseReceived(const std::string& line, std::string& name,
     if (end == std::string::npos || end < start) return false;
     name = TextTools::trimmedLine(line.substr(start, end - start));
     if (name.empty()) return false;
+    name = LogWords::inEnglish(note, name);
     // <2026-08-30T21:17:49.987Z> at the front
     stamp = stampOf(line);
     return true;
@@ -487,8 +457,10 @@ void BlueprintLibrary::load() {
     ranksRead_ = false;
     sharesRead_ = false;
     tradesRead_ = false;
+    wordsRead_.clear();
     checkingLogs_ = false;
     foreignLines_.clear();
+    words_.load(AppPaths::file(LogWords::FILE_NAME));
     std::ifstream in(AppPaths::file(fileName().c_str()));
     std::string line;
     while (std::getline(in, line)) {
@@ -508,6 +480,10 @@ void BlueprintLibrary::load() {
         }
         if (line == "trades\t1") {
             tradesRead_ = true;
+            continue;
+        }
+        if (line.rfind("words\t", 0) == 0) {
+            wordsRead_.insert(line.substr(6));
             continue;
         }
         if (line.rfind("doubt\t", 0) == 0) {
@@ -575,11 +551,40 @@ void BlueprintLibrary::load() {
         legacyUntil_ = 0;
         tradesRead_ = true;   // written with the watermarks as the reading goes on
     }
+    // ...and for the words of a language learnt since
+    if (wordsUnread()) {
+        historyUntil_.clear();
+        legacyUntil_ = 0;
+    }
     loadArchive();
     addStarters();
     loadRanks();
     trades_.load(AppPaths::file(channelFile(TradeBook::FILE_NAME).c_str()));
     dirty_ = false;
+}
+
+// Whether the logs were read without the words of a language known by now -
+// said once: they are taken for read with them from here on
+bool BlueprintLibrary::wordsUnread() {
+    const size_t before = wordsRead_.size();
+    wordsRead_.merge(words_.learntPhrases());
+    return wordsRead_.size() > before;
+}
+
+void BlueprintLibrary::learnWords(const LogWords::Learnt& learnt) {
+    if (!words_.take(learnt)) return;
+    words_.save(AppPaths::file(LogWords::FILE_NAME));
+    if (!wordsUnread()) return;
+    // A name kept as one of no row may be a blueprint's now, and comes in
+    // again with its line
+    for (auto it = unknown_.begin(); it != unknown_.end();) {
+        if (byName_.count(normalise(words_.inEnglish(it->first)))) it = unknown_.erase(it);
+        else ++it;
+    }
+    // The old logs once more, and the one being written from its start
+    historyUntil_.clear();
+    dirty_ = true;
+    setGameLog(gameLog_);
 }
 
 // The blueprints every player has from the start, the game's own list
@@ -652,6 +657,7 @@ bool BlueprintLibrary::save() {
     if (ranksRead_) out << "ranks\t1" << LINE_END;
     if (sharesRead_) out << "shares\t1" << LINE_END;
     if (tradesRead_) out << "trades\t1" << LINE_END;
+    for (const auto& words : wordsRead_) out << "words\t" << words << LINE_END;
     for (const auto& [folder, until] : historyUntil_) out << "history_until\t" << folder << "\t" << until << LINE_END;
     for (const auto& title : doubted_) out << "doubt\t" << title << LINE_END;
     for (const auto& [index, e] : owned_) {
@@ -755,7 +761,7 @@ void BlueprintLibrary::queueHistory() {
 
 bool BlueprintLibrary::importLine(const std::string& line) {
     std::string name, stamp;
-    if (!parseReceived(line, name, stamp)) return false;
+    if (!parseReceived(line, name, stamp, words_)) return false;
     const std::string key = normalise(name);
     if (denied_.count(key)) return false;   // ticked off by hand: the log does not overrule that
     const auto it = byName_.find(key);
@@ -884,8 +890,11 @@ int BlueprintLibrary::feedLine(std::string_view line, ContractScan& scan) {
     if (line.empty() || line[0] != '<') return 0;
     if (byName_.empty()) buildIndex();
     scan.knownShared(&sharedMissions_);
+    scan.speaks(&words_);
     int added = 0;
-    if (line.find("Received Blueprint") != std::string_view::npos) {
+    LogWords::Heard note;
+    if (line.find("Received Blueprint") != std::string_view::npos ||
+        (words_.hear(line, note) && note.note == LogWords::RECEIVED)) {
         std::string text(line);
         while (!text.empty() && text.back() == '\r') text.pop_back();
         if (foreign(scan)) {
@@ -1106,14 +1115,14 @@ void BlueprintLibrary::finishLogCheck() {
         std::map<std::string, std::string> firstSeen;     // normalised name -> stamp
         for (const auto& line : archived_) {
             std::string name, stamp;
-            if (!parseReceived(line, name, stamp)) continue;
+            if (!parseReceived(line, name, stamp, words_)) continue;
             const std::string key = normalise(name);
             const auto at = firstSeen.find(key);
             if (at == firstSeen.end() || stamp < at->second) firstSeen[key] = stamp;
         }
         for (const auto& line : foreignLines_) {
             std::string name, stamp;
-            if (!parseReceived(line, name, stamp)) continue;
+            if (!parseReceived(line, name, stamp, words_)) continue;
             const std::string key = normalise(name);
             const auto seen = firstSeen.find(key);
             const auto row = byName_.find(key);

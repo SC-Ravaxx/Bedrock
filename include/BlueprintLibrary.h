@@ -10,6 +10,7 @@
 #include <string_view>
 #include <vector>
 
+#include "LogWords.h"
 #include "Reputation.h"
 #include "TradeBook.h"
 
@@ -61,6 +62,8 @@ public:
     // the library keeps every share and hands them back to each scan.
     std::vector<std::pair<std::string, std::string>>& shares() { return shares_; }
     void knownShared(const std::set<std::string>* missions) { knownShared_ = missions; }
+    // The languages the log may be in; those built in unless told
+    void speaks(const LogWords* words) { words_ = words; }
     // A contract learnt to be shared after it was taken in this log
     void markShared(const std::string& mission);
     // A contract taken in this log and not over yet - the player's own, or
@@ -120,8 +123,10 @@ private:
     std::vector<RankEvent> rankEvents_;
     std::vector<Running> running_;
     int runningChanges_ = 0;
+    const LogWords* words_ = &LogWords::builtIn();
     void endRunning(std::string_view mission);
-    void rankLine(std::string_view text);
+    // `note`: the notification the line is, nullptr for any other line
+    void rankLine(std::string_view text, const LogWords::Heard* note);
 };
 
 // What the player already owns, read off the game's own log. Every blueprint
@@ -129,7 +134,8 @@ private:
 //   <2026-08-30T21:17:49.987Z> [Notice] <SHUDEvent_OnNotification> Added
 //   notification "Received Blueprint: Suckerpunch-XL Cannon: " [85] to queue...
 // and that is the one text the game has for it (global.ini carries exactly
-// one such key). The launcher keeps every old Game.log in logbackups\, so
+// one such key) - in another language in that one's words, which LogWords
+// knows. The launcher keeps every old Game.log in logbackups\, so
 // the history reaches back months; from then on the live log is tailed.
 // Kept in owned_blueprints.txt beside the exe, with what was ticked by hand
 // on top of it. The blueprints every player has from the start
@@ -153,8 +159,10 @@ public:
     static std::string normalise(const std::string& name);
     // Reads the blueprint name out of one log line; false for every line
     // that is not the event itself (the queue dumps repeat the text and must
-    // not count). stamp gets "YYYY-MM-DD HH:MM".
-    static bool parseReceived(const std::string& line, std::string& name, std::string& stamp);
+    // not count). stamp gets "YYYY-MM-DD HH:MM". A name in another language
+    // comes back in English where `words` knows whose it is.
+    static bool parseReceived(const std::string& line, std::string& name, std::string& stamp,
+                              const LogWords& words = LogWords::builtIn());
 
     void load();          // owned_blueprints.txt, when there is one
     // ...written anew whole; false where it could not be, and the next poll
@@ -174,6 +182,12 @@ public:
     // LIVE's library - "LIVE + HOTFIX" is LIVE's too - or one of no known channel
     bool live() const { return channel_.empty() || channel_.rfind("LIVE", 0) == 0; }
     std::string fileName() const { return channelFile(FILE_NAME); }
+
+    // What a look at the game's language files found (LogWords::look), and the
+    // files it need not read again. The words of a language not known before
+    // read every log once more.
+    void learnWords(const LogWords::Learnt& learnt);
+    const std::map<std::string, std::string>& wordFiles() const { return words_.files(); }
 
     // One step of work: the next unread backup, or whatever Game.log has
     // grown by. True when the library changed.
@@ -296,6 +310,11 @@ private:
     // forgot a share at the end of its log, and kept the same contract as
     // the player's own when the next log took it again
     bool sharesRead_ = false;
+    // ...and once more for each language learnt since (LogWords::learntPhrases):
+    // a library saved before passed by the lines in its words
+    std::set<std::string> wordsRead_;
+    bool wordsUnread();
+    LogWords words_;
     bool checkingLogs_ = false;
     std::set<std::string> foreignLines_;
     int foreignDropped_ = 0;

@@ -718,6 +718,8 @@ private:
     std::chrono::steady_clock::time_point lastGameTextsCheck_{};
     std::map<std::string, long long> gameTextsAnswered_;   // per channel: the patch already written or cleared for
     std::string gameTextsNote_;      // what the last one said, for the window
+    AppJob<LogWords::Learnt> logWordsJob_;           // a look at the game's language files, off the UI thread
+    std::chrono::steady_clock::time_point lastLogWordsLook_{};
     // The Settings' Star Citizen page: Game Telemetry in each channel's
     // settings file (GameTelemetry), set from the box there. A change asked
     // for while the game runs waits for it to close: the game writes the
@@ -1386,6 +1388,7 @@ private:
     void applyGadget();              // a gadget stuck on a rock, or taken off it
     void serviceGameTexts();         // starts an owed write, collects a finished one
     void gameTextsChosen();          // either box changed: the file written anew, or taken away
+    void serviceLogWords();          // looks for the words the game's log has in another language
     void serviceUex();               // asks UEX while the Ore Finder, plugins or Wallet want prices; collects them
 
 public:
