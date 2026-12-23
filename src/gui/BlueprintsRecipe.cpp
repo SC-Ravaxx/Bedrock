@@ -81,7 +81,6 @@ void MinerGUI::paintContractCard(Gdiplus::Graphics& g, int cw, int ch, const Cra
     if (src.ships) lines++;
     if (src.cooldown) lines++;
     if (src.respawn) lines++;
-    if (src.abandonCd > 0) lines++;
     if (src.onceOnly) lines++;
     wanted += lines * scaleF(21) + scaleF(6);
     const int pools = src.poolCount ? 1 + src.otherCount : 0;
@@ -217,7 +216,6 @@ void MinerGUI::paintContractCard(Gdiplus::Graphics& g, int cw, int ch, const Cra
         if (src.respawnVar) back += L"  (\u00B1" + std::to_wstring(src.respawnVar) + L")";
         row(tr(L"OFFERED AGAIN"), back);
     }
-    if (src.abandonCd > 0) row(tr(L"AFTER ABANDONING"), tr(L"Blocked ") + std::to_wstring(src.abandonCd) + tr(L" min"));
     if (src.onceOnly) row(tr(L"REPEATABLE"), tr(L"No - Once only"), true);
     y += scaleF(6);
 

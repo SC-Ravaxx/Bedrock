@@ -1339,8 +1339,8 @@ for path in walk(os.path.join("contracts", "contractgenerator")):
             facts = contract_facts(block)
             axes, difficulty, score, risk_words = facts["axes"], facts["difficulty"], facts["score"], facts["risk"]
 
-            # What blocks it for this player once done, or given up
-            cool_done, cool_abandon, once_only = terms_of(block, h_head)
+            # What blocks it for this player once done
+            cool_done, _cool_abandon, once_only = terms_of(block, h_head)
 
             # <ContractGenerationParams_Legacy maxInstancesPerPlayer="1"
             #  respawnTime="5" respawnTimeVariation="2" /> - how long after a
@@ -1448,7 +1448,6 @@ for path in walk(os.path.join("contracts", "contractgenerator")):
                         "contract": contract_id,
                         "pool": pool,
                         "cooldown": cool_done,
-                        "abandonCooldown": cool_abandon,
                         "onceOnly": once_only,
                         "respawn": respawn,
                         "respawnVar": respawn_var,

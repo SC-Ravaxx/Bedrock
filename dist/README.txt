@@ -264,9 +264,9 @@ die, ship could explode", "ship could get damaged, could lose cargo".
 Then: the time limit; ENEMY SHIPS, how many hostile ships come at you at once
 (1 to 8; which ships they are sits behind spawn tags the game database does
 not spell out, so the count is all that can honestly be said); the cooldown
-after finishing and after abandoning (some contracts are gone for good once
-abandoned - that stands there in red); the blueprint chance; the reputation;
-the other blueprints from the same reward pool; and the full briefing text.
+after finishing (a contract that can be done only once says so there, in
+red); the blueprint chance; the reputation; the other blueprints from the
+same reward pool; and the full briefing text.
 Click anywhere or press Esc to close.
 
 REPUTATION comes from the briefing, where the game writes "Reputation
