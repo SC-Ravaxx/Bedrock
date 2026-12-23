@@ -264,10 +264,11 @@ void MinerGUI::drawWhatsNewCard(Gdiplus::Graphics& g, int cw, int ch) {
     gap(10);
     group(tr(L"CHANGED"));
     item(tr(L"LIVE and PTU"));
-    note(tr(L"Each game channel has a wallet of its own, and PTU money no longer"));
-    note(tr(L"mixes with LIVE\u2019s. On the PTU the balance reads BALANCE  \u00B7  PTU. The first"));
-    note(tr(L"start splits your wallet once: its PTU sessions move to PTU\u2019s wallet, and a"));
-    note(tr(L"copy of the old one is kept."));
+    note(tr(L"PTU money no longer mixes with LIVE\u2019s: the PTU and the other test"));
+    note(tr(L"channels each have a wallet of their own now. HOTFIX shares LIVE\u2019s, as it\u2019s"));
+    note(tr(L"the same character. On the PTU the balance reads BALANCE  \u00B7  PTU. The"));
+    note(tr(L"first start splits your wallet once: its PTU sessions move to PTU\u2019s wallet,"));
+    note(tr(L"and a copy of the old one is kept."));
     gap(6);
     item(tr(L"Windows that fit the screen"));
     note(tr(L"Blueprints, Ore Finder, Refinery, Missions, Settings and News open no"));
