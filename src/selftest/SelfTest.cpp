@@ -52,6 +52,11 @@ int runSelfTest() {
     checkDecimalPoint(allPassed);
     checkBlueprintLog(allPassed);
     checkOrdersAndRockScans(allPassed);
+    checkFeedbackMessage(allPassed);
+    checkPanelPictures(allPassed);
+    checkDebugZip(allPassed);
+    checkTypedFields(allPassed);
+    checkGadgetOnRock(allPassed);
     checkRockContents(allPassed);
     checkRefineryTerminal(allPassed);
     checkFabricatorKiosk(allPassed);

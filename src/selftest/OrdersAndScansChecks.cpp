@@ -1,7 +1,7 @@
-// The self-test's one block on what else the game log and the rock panel
-// say: gathering orders, contracts running, the Gear page's words, rock figures and
-// scans (rock_scans.csv), feedback, panel pictures, the debug zip, text fields and
-// gadgets. Kept whole: its checks share their locals.
+// The self-test on what else the game log and the rock panel say: gathering
+// orders, contracts running, the Gear page's words, rock figures and scans
+// (rock_scans.csv) in checkOrdersAndRockScans, then feedback, panel pictures, the
+// debug zip, text fields and gadgets, a function each.
 #include "SelfTestSupport.h"
 #include "FieldKeys.h"
 
@@ -696,877 +696,887 @@ void checkOrdersAndRockScans(bool& allPassed) {
                                      "column's size, how its list went - where the app knows");
             if (!told) std::cout << "    report: " << sent << std::endl;
         }
-
-        // ...and a player's message from the Feedback page, as the service
-        // takes it (Feedback.h; server/refinery/README.md, "Feedback")
-        {
-            namespace F = SCMiner::Feedback;
-            const std::string typed = "  The \"rock panel\" reads C:\\ nothing.\r\nSince 4.10.3 \xC3\xA4hnlich.\t(MOLE)\n\n ";
-            const std::string sent = F::body(typed, " Rock\nHound ", "3.0.4", 41003, "LIVE + HOTFIX", "windows");
-            const bool same = sent ==
-                              "{\"text\":\"The \\\"rock panel\\\" reads C:\\\\ nothing.\\nSince 4.10.3 \xC3\xA4hnlich. (MOLE)\","
-                              "\"name\":\"Rock Hound\",\"version\":\"3.0.4\",\"game\":41003,\"channel\":\"LIVE\","
-                              "\"os\":\"windows\"}";
-            // no name given, a game and a channel not known: the name and
-            // the channel left out, the game 0
-            const bool bare = F::body("a", "  ", "3.0.4", 0, "", "linux") ==
-                                  "{\"text\":\"a\",\"version\":\"3.0.4\",\"game\":0,\"os\":\"linux\"}" &&
-                              F::body("a", "", "3.0.4", 41003, "SOMETHING-NEW", "linux") ==
-                                  "{\"text\":\"a\",\"version\":\"3.0.4\",\"game\":41003,\"os\":\"linux\"}";
-            allPassed &= check(same && bare && std::string(F::platform()) ==
-#ifdef _WIN32
-                                                   "windows",
-#else
-                                                   "linux",
-#endif
-                               "a message goes to the service as it takes it - a quote, a backslash, a line break and "
-                               "an umlaut in it - and without a name where none was given");
-            if (!same) std::cout << "    message: " << sent << std::endl;
-
-            // what does not go, and what is taken out on the way
-            std::string most, over, faces;
-            for (size_t i = 0; i < F::TEXT_MOST; i++) most += "\xC3\xA4";
-            over = most + "b";
-            for (size_t i = 0; i < F::TEXT_MOST; i++) faces += "\xF0\x9F\x98\x80";   // four bytes each
-            const std::string name40(F::NAME_MOST, 'n');
-            const bool empties = F::fault("", "") == F::Fault::Empty && F::fault(" \r\n\t\xC2\xA0 ", "") == F::Fault::Empty &&
-                                 F::body(" \n ", "x", "3.0.4", 41003, "LIVE", "windows").empty();
-            const bool lengths = F::fault(most, "") == F::Fault::None && F::fault("  " + most + "\n", "") == F::Fault::None &&
-                                 F::fault(over, "") == F::Fault::TooLong &&
-                                 F::body(over, "", "3.0.4", 41003, "LIVE", "windows").empty() &&
-                                 F::fault("a", name40) == F::Fault::None &&
-                                 F::fault("a", name40 + "n") == F::Fault::NameTooLong;
-            const std::string widest = F::body(faces, std::string(F::NAME_MOST, 'n'), "3.0.4", 41003, "TECH-PREVIEW", "windows");
-            const bool fitsBody = !widest.empty() && widest.size() <= F::BODY_MOST && F::characters(faces) == F::TEXT_MOST;
-            const bool cleaned = F::message("a\x01" "b\x7F" "c") == "abc" && F::message("a\xC2\x85" "b") == "a\nb" &&
-                                 F::message("a\xE2\x80\xA8" "b\x0B" "c\rd") == "a\nb\nc\nd" &&
-                                 F::message("a\xFF" "b") == "a\xEF\xBF\xBD" "b" && F::name(" a\r\nb\tc ") == "a b c";
-            allPassed &= check(empties && lengths && fitsBody && cleaned,
-                               "a message of nothing or of white space alone does not go, nor one over 4,000 characters; "
-                               "control characters are taken out, a name is one line of 40 at most");
-
-            const bool statuses = F::outcome(201) == F::Outcome::Sent && F::outcome(200) == F::Outcome::Sent &&
-                                  F::outcome(0) == F::Outcome::NoConnection && F::outcome(503) == F::Outcome::NoConnection &&
-                                  F::outcome(429) == F::Outcome::Limited && F::outcome(400) == F::Outcome::Refused &&
-                                  F::outcome(413) == F::Outcome::Refused && F::outcome(415) == F::Outcome::Refused &&
-                                  F::outcome(404) == F::Outcome::Refused;
-            allPassed &= check(statuses, "the service's answer to a message: kept at 201 and 200, no connection without an "
-                                         "answer or at 5xx, too many at 429, turned down at 400, 413 and 415");
-
-            const std::string dot = "  \xC2\xB7  ";
-            const bool along =
-                F::sentWith("3.0.4", 41003, true) ==
-                    "Sent with it: Bedrock 3.0.4" + dot + "Star Citizen 4.10.3" + dot + "Installation number" &&
-                F::sentWith("3.0.4", 0, true) == "Sent with it: Bedrock 3.0.4" + dot + "Installation number" &&
-                F::sentWith("3.0.4", 41003, false) == "Sent with it: Bedrock 3.0.4" + dot + "Star Citizen 4.10.3" &&
-                F::sentWith("3.0.4", 0, false) == "Sent with it: Bedrock 3.0.4";
-            allPassed &= check(along, "the Feedback page names what goes with a message: Bedrock's version, the game's where "
-                                      "the log gave it, the installation number where one is sent");
-
-            // ...a bug report's: the size of its zip in the body, what the
-            // service answers to it, and the zip's own way (DebugZip.h)
-            const std::string withZip = F::body("a", "", "3.0.4", 41003, "LIVE", "windows", 1234567);
-            const std::string withoutZip =
-                "{\"text\":\"a\",\"version\":\"3.0.4\",\"game\":41003,\"channel\":\"LIVE\",\"os\":\"windows\"}";
-            const bool debugKey =
-                withZip == "{\"text\":\"a\",\"version\":\"3.0.4\",\"game\":41003,\"channel\":\"LIVE\",\"os\":\"windows\","
-                           "\"debug\":1234567}" &&
-                F::body("a", "", "3.0.4", 41003, "LIVE", "windows", 0) == withoutZip &&
-                F::body("a", "", "3.0.4", 41003, "LIVE", "windows") == withoutZip;
-            const std::string widestZip = F::body(faces, name40, "3.0.4", 41003, "TECH-PREVIEW", "windows",
-                                                  (std::int64_t)F::DEBUG_MOST);
-            allPassed &= check(debugKey && !widestZip.empty() && widestZip.size() <= F::BODY_MOST,
-                               "a message with a debug folder says the size of its zip as \"debug\", one without says "
-                               "nothing of it");
-            if (!debugKey) std::cout << "    message: " << withZip << std::endl;
-
-            const std::string token = "0123456789abcdef0123456789abcdef";
-            const F::Answer granted = F::answer("{\"ok\": true, \"stored\": true, \"id\": 42, \"upload\": \"" + token + "\"}");
-            const F::Answer refused = F::answer("{\"ok\": true, \"stored\": false,\n \"debug\" : \"refused\"}");
-            const F::Answer plain = F::answer("{\"ok\": true, \"stored\": true}");
-            const F::Answer shortToken = F::answer("{\"id\": 42, \"upload\": \"" + token.substr(1) + "\"}");
-            const F::Answer capitals = F::answer("{\"id\": 42, \"upload\": \"0123456789ABCDEF0123456789ABCDEF\"}");
-            bool junk = shortToken.id == 42 && shortToken.upload.empty() && capitals.upload.empty();
-            // an id that is no whole number above 0, members of an inner
-            // object or inside a string, no object at all
-            for (const std::string& text :
-                 {std::string("{\"id\": \"42\"}"), std::string("{\"id\": 4.2}"), std::string("{\"id\": -42}"),
-                  std::string("{\"id\": 042}"), std::string("{\"id\": 1e3}"), std::string("{\"id\": 42x}"),
-                  std::string("{\"id\": 0}"), std::string("{\"id\": 1234567890123456789012}"),
-                  "{\"error\": {\"id\": 42, \"upload\": \"" + token + "\", \"debug\": \"refused\"}}",
-                  std::string("{\"note\": \"\\\"id\\\": 42, \\\"debug\\\": \\\"refused\\\"\"}"),
-                  std::string("[{\"id\": 42}]"), std::string("id: 42"), std::string("{\"debug\": \"Refused\"}"),
-                  std::string()}) {
-                const F::Answer junkAnswer = F::answer(text);
-                junk = junk && junkAnswer.id == 0 && junkAnswer.upload.empty() && !junkAnswer.debugRefused;
-            }
-            const bool answers = granted.id == 42 && granted.upload == token && !granted.debugRefused &&
-                                 refused.debugRefused && refused.id == 0 && refused.upload.empty() && plain.id == 0 &&
-                                 plain.upload.empty() && !plain.debugRefused && junk;
-            allPassed &= check(answers, "the service's answer to a message gives its number and a token of 32 lowercase hex "
-                                        "for the zip, or refuses the zip; a token of 31, an id that is no number, a member "
-                                        "of an inner object give nothing");
-
-            const std::vector<std::string> uploadHeaders = F::debugHeaders(token);
-            const bool upload =
-                F::debugPath(42) == "/v1/feedback/42/debug" && uploadHeaders.size() == 2 &&
-                uploadHeaders[0] == "X-Bedrock-Upload: " + token && uploadHeaders[1] == "Content-Type: application/zip" &&
-                F::debugOutcome(201) == F::DebugOutcome::Sent && F::debugOutcome(0) == F::DebugOutcome::NoConnection &&
-                F::debugOutcome(413) == F::DebugOutcome::TooLarge &&
-                F::debugOutcome(500) == F::DebugOutcome::NoConnection &&
-                F::debugOutcome(503) == F::DebugOutcome::NoConnection && F::debugOutcome(507) == F::DebugOutcome::Full &&
-                F::debugOutcome(400) == F::DebugOutcome::TurnedDown && F::debugOutcome(403) == F::DebugOutcome::TurnedDown &&
-                F::debugOutcome(404) == F::DebugOutcome::TurnedDown && F::debugOutcome(409) == F::DebugOutcome::Sent;
-            allPassed &= check(upload, "the zip goes to /v1/feedback/<id>/debug with its token; stored at 201 and 409, no "
-                                       "connection without an answer or at 5xx, too large at 413, the service full at 507, "
-                                       "turned down at 400, 403 and 404");
-
-            // the answer to a message sent again that has its zip: no
-            // token, nothing more to send - as strictly read as the rest
-            const F::Answer stored = F::answer("{\"ok\": true, \"stored\": false, \"debug\": \"stored\"}");
-            bool storedOnly = stored.debugStored && !stored.debugRefused && stored.id == 0 && stored.upload.empty() &&
-                              !refused.debugStored && !granted.debugStored && !plain.debugStored;
-            for (const std::string& text :
-                 {std::string("{\"debug\": \"Stored\"}"), std::string("{\"debug\": \"stored \"}"),
-                  std::string("{\"debug\": true}"), std::string("{\"error\": {\"debug\": \"stored\"}}"),
-                  std::string("{\"note\": \"\\\"debug\\\": \\\"stored\\\"\"}"), std::string("[{\"debug\": \"stored\"}]")}) {
-                storedOnly = storedOnly && !F::answer(text).debugStored;
-            }
-            allPassed &= check(storedOnly, "the service's answer says \"stored\" where a message sent again has its zip "
-                                           "already; \"Stored\", an inner object's or a word in a string do not count");
-
-            // Send, all of it, through a poster that answers as told and
-            // notes what it was asked to send: the message, then the zip
-            struct Call {
-                std::string path;
-                std::vector<std::string> headers;
-                std::string payload;
-            };
-            struct Sending {
-                F::Result result;
-                std::vector<Call> calls;
-                std::vector<std::pair<std::int64_t, std::int64_t>> told;
-            };
-            const std::string zip = "PK\x03\x04" + std::string(3000, 'z');
-            const auto sendWith = [&](const std::string& zipBytes, int status, const std::string& said, int uploadStatus) {
-                Sending out;
-                const std::string body = F::body("a", "", "3.0.4", 41003, "LIVE", "windows", (std::int64_t)zipBytes.size());
-                out.result = F::send(
-                    body, zipBytes,
-                    [&](const std::string& path, const std::vector<std::string>& headers, const std::string& payload,
-                        const F::Progress& progress, std::string& answer) {
-                        out.calls.push_back({path, headers, payload});
-                        if (out.calls.size() == 1) {
-                            answer = said;
-                            return status;
-                        }
-                        // the zip, in two pieces
-                        const std::int64_t size = (std::int64_t)payload.size();
-                        if (progress) {
-                            progress(size / 2, size);
-                            progress(size, size);
-                        }
-                        answer = "{\"ok\": true, \"stored\": true}";
-                        return uploadStatus;
-                    },
-                    [&](std::int64_t sentBytes, std::int64_t total) { out.told.push_back({sentBytes, total}); });
-                return out;
-            };
-            const std::string granting = "{\"ok\": true, \"stored\": true, \"id\": 42, \"upload\": \"" + token + "\"}";
-            const std::int64_t zipSize = (std::int64_t)zip.size();
-
-            const Sending alone = sendWith("", 201, "{\"ok\": true, \"stored\": true}", 0);
-            const bool messageAlone = alone.result.status == 201 && alone.result.debug == F::DebugOutcome::None &&
-                                      alone.calls.size() == 1 && alone.calls[0].path == "/v1/feedback" &&
-                                      alone.calls[0].headers == std::vector<std::string>{"Content-Type: application/json"} &&
-                                      alone.calls[0].payload == withoutZip && alone.told.empty() &&
-                                      F::send("", zip, [&](const std::string&, const std::vector<std::string>&,
-                                                           const std::string&, const F::Progress&, std::string&) {
-                                          return 201;
-                                      }).status == 413;
-            allPassed &= check(messageAlone, "Send without a debug folder is one request: the message, saying nothing of a zip");
-
-            const Sending upped = sendWith(zip, 201, granting, 201);
-            const std::vector<std::pair<std::int64_t, std::int64_t>> steps = {{0, zipSize}, {zipSize / 2, zipSize},
-                                                                              {zipSize, zipSize}};
-            const bool goesUp =
-                upped.result.status == 201 && upped.result.debug == F::DebugOutcome::Sent &&
-                upped.result.debugStatus == 201 && upped.calls.size() == 2 &&
-                upped.calls[0].payload.find(",\"debug\":" + std::to_string(zipSize) + "}") != std::string::npos &&
-                upped.calls[1].path == "/v1/feedback/42/debug" && upped.calls[1].headers == F::debugHeaders(token) &&
-                upped.calls[1].payload == zip && upped.told == steps;
-            allPassed &= check(goesUp, "Send with a debug folder: the message says its zip's size, the zip goes up after it "
-                                       "to the message's number with its token, how far it is told from 0 on");
-
-            bool uploads = true;
-            for (const auto& [status, debug] :
-                 std::vector<std::pair<int, F::DebugOutcome>>{{409, F::DebugOutcome::Sent},
-                                                              {413, F::DebugOutcome::TooLarge},
-                                                              {507, F::DebugOutcome::Full},
-                                                              {0, F::DebugOutcome::NoConnection},
-                                                              {502, F::DebugOutcome::NoConnection},
-                                                              {403, F::DebugOutcome::TurnedDown}}) {
-                const Sending one = sendWith(zip, 201, granting, status);
-                uploads = uploads && one.result.status == 201 && one.result.debug == debug &&
-                          one.result.debugStatus == status && one.calls.size() == 2;
-            }
-            allPassed &= check(uploads, "an upload answered 409 - the message has its zip, one sent again after its answer "
-                                        "was lost - counts as sent, as 201 does; 413, 507, none or 5xx, 403 do not");
-
-            // no upload: the answer says the service has the zip, or lets
-            // none in, or gives no token; the message did not go
-            const Sending again = sendWith(zip, 200, "{\"ok\": true, \"stored\": false, \"debug\": \"stored\"}", 201);
-            const Sending turnedAway = sendWith(zip, 201, "{\"ok\": true, \"stored\": true, \"debug\": \"refused\"}", 201);
-            const Sending tokenless = sendWith(zip, 201, "{\"ok\": true, \"stored\": true}", 201);
-            const Sending both = sendWith(zip, 201,
-                                       "{\"ok\": true, \"id\": 42, \"upload\": \"" + token + "\", \"debug\": \"refused\"}", 201);
-            bool held = again.result.debug == F::DebugOutcome::Sent && again.calls.size() == 1 &&
-                        turnedAway.result.debug == F::DebugOutcome::Refused && turnedAway.calls.size() == 1 &&
-                        tokenless.result.debug == F::DebugOutcome::Refused && tokenless.calls.size() == 1 &&
-                        both.result.debug == F::DebugOutcome::Refused && both.calls.size() == 1 &&
-                        again.told.empty() && turnedAway.told.empty() && tokenless.told.empty();
-            for (int status : {0, 429, 400, 413, 503}) {
-                const Sending failed = sendWith(zip, status, granting, 201);
-                held = held && failed.result.status == status && failed.result.debug == F::DebugOutcome::None &&
-                       failed.calls.size() == 1 && failed.told.empty();
-            }
-            allPassed &= check(held, "no upload where the message's answer says its zip is stored, refuses it or gives no "
-                                     "token, nor where the message did not go");
-
-            // what the page shows, for every message outcome and debug
-            // folder's
-            bool page = true;
-            const std::vector<F::DebugOutcome> debugs = {F::DebugOutcome::None,         F::DebugOutcome::Sent,
-                                                         F::DebugOutcome::Refused,      F::DebugOutcome::NoConnection,
-                                                         F::DebugOutcome::TooLarge,     F::DebugOutcome::Full,
-                                                         F::DebugOutcome::TurnedDown};
-            const std::vector<F::Shown> whenSent = {F::Shown::Sent,         F::Shown::Sent,
-                                                    F::Shown::DebugRefused, F::Shown::DebugNoConnection,
-                                                    F::Shown::DebugTooLarge, F::Shown::DebugFull,
-                                                    F::Shown::DebugTurnedDown};
-            for (size_t i = 0; i < debugs.size(); i++) {
-                page = page && F::shown(F::Outcome::Sent, debugs[i]) == whenSent[i] &&
-                       F::shown(F::Outcome::NoConnection, debugs[i]) == F::Shown::NoConnection &&
-                       F::shown(F::Outcome::Limited, debugs[i]) == F::Shown::Limited &&
-                       F::shown(F::Outcome::Refused, debugs[i]) == F::Shown::Refused;
-            }
-            allPassed &= check(page, "the page shows SENT for a message that went with its debug folder or without one "
-                                     "wanted, why the folder did not go where it did not, NOT SENT for a message that did not");
-
-            const bool alongDebug =
-                F::sentWith("3.0.4", 41003, true, true) == "Sent with it: Bedrock 3.0.4" + dot + "Star Citizen 4.10.3" + dot +
-                                                               "Installation number" + dot + "Debug folder" &&
-                F::sentWith("3.0.4", 0, false, true) == "Sent with it: Bedrock 3.0.4" + dot + "Debug folder" &&
-                F::sentWith("3.0.4", 41003, true, false) == F::sentWith("3.0.4", 41003, true);
-            allPassed &= check(alongDebug, "the Feedback page names the debug folder last among what goes with a message "
-                                           "while it is to go, and not otherwise");
-
-            const std::int64_t mb = 1024 * 1024;
-            const bool sizes = F::megabytes(0) == 1 && F::megabytes(1) == 1 && F::megabytes(2 * mb - 1) == 1 &&
-                               F::megabytes(12 * mb + mb / 2) == 12 && F::megabytes(28 * mb) == 28 &&
-                               F::megabytes((std::int64_t)F::DEBUG_MOST) == 32;
-            allPassed &= check(sizes, "an upload's sizes in whole MB, rounded down, 1 at least");
-        }
-
-        // The app's own pictures of the rock panel (PanelKeep.h): one per
-        // rock, one of a panel seen and not read, a ring of twenty
-        {
-            using SCMiner::PanelKeep;
-            const cv::Size screen(5120, 1440);
-            // a look: the labels where the MOLE pilot seat has them on his
-            // screen (17 November 2026), read or not, the mass as read
-            auto lookAt = [](bool found, const std::string& mass) {
-                SCMiner::ScanPanel p;
-                p.labels = cv::Point(3056, 680);
-                p.labelScale = 1.0;
-                p.labelGlyph = SCMiner::FIVE_PANEL;
-                p.found = found;
-                p.massText = mass;
-                if (found) {
-                    p.stats.mass = (float)std::atof(mass.c_str());
-                    p.figuresRead = 3;
-                }
-                return p;
-            };
-            const SCMiner::ScanPanel nothing;
-            // A sequence of looks 0.7 s apart, as a player scans rocks in a
-            // cluster: on the PTU (5.0) the masses of the twenty pictures the
-            // PTU build kept in two minutes on 17 November 2026 - panels still
-            // scanning (000, its zeros read as eights), rocks looked at again,
-            // 40024 read as 48824 - then the masses LIVE gave (4.10.3): a
-            // blank look, a numeral misread, 12560 read as 18568
-            const std::vector<std::pair<bool, std::string>> five = {
-                {false, "000"},  {false, "088"},  {true, "8728"},  {true, "8728"},  {true, "8720"},
-                {true, "25612"}, {true, "25512"}, {true, "19554"}, {true, "25612"}, {true, "40024"},
-                {true, "48824"}, {false, ""},     {true, "19554"}, {false, "000"},  {true, "40024"}};
-            const std::vector<std::pair<bool, std::string>> live = {
-                {true, "11294"}, {true, "11294"}, {false, ""},     {true, "11284"}, {true, "5891"}, {true, "11294"},
-                {true, "5891"},  {true, "12560"}, {true, "12568"}, {true, "18568"}, {true, "5891"}};
-            PanelKeep keep;
-            double t = 0;
-            std::string rocks;
-            int unreadKept = 0;
-            for (const auto& looks : {five, live}) {
-                for (const auto& [found, mass] : looks) {
-                    const PanelKeep::Kept kept = keep.look(lookAt(found, mass), screen, t += 0.7);
-                    if (kept == PanelKeep::Kept::Rock) rocks += " " + mass;
-                    if (kept == PanelKeep::Kept::Unread) unreadKept++;
-                }
-            }
-            allPassed &= check(rocks == " 8728 25612 19554 40024 11294 5891 12560" && unreadKept == 0,
-                               "the panel's pictures: one per rock on a sequence of looks - none for a mass a numeral "
-                               "off, a zero read as an eight, a rock looked at again, a panel still scanning (got" +
-                                   rocks + ", " + std::to_string(unreadKept) + " unread)");
-
-            // A panel whose labels are found and figures not: one picture once
-            // it stays so for five seconds, no more while it stays - an hour
-            // of looks - one a minute at most, none for a rock kept already
-            PanelKeep seen;
-            double s = 0;
-            int early = 0, hour = 0, back = 0, soon = 0, golem = 0, broken = 0;
-            auto unreadLook = [&](const std::string& mass) {
-                return seen.look(lookAt(false, mass), screen, s += 0.7) == PanelKeep::Kept::Unread;
-            };
-            for (int i = 0; i < 6; i++) early += unreadLook("");                           // 4.2 s
-            for (int i = 0; i < 5143; i++) hour += unreadLook("");                         // an hour
-            for (int i = 0; i < 18; i++) seen.look(nothing, screen, s += 0.7);             // away 12.6 s
-            for (int i = 0; i < 10; i++) back += unreadLook("");                           // back: one
-            for (int i = 0; i < 18; i++) seen.look(nothing, screen, s += 0.7);
-            for (int i = 0; i < 10; i++) soon += unreadLook("");                           // inside the minute
-            for (int i = 0; i < 18; i++) seen.look(nothing, screen, s += 0.7);
-            seen.look(lookAt(true, "4097"), screen, s += 70);                              // a rock read...
-            for (int i = 0; i < 20; i++) golem += unreadLook("4097");                       // ...its figures red
-            for (int i = 0; i < 18; i++) seen.look(nothing, screen, s += 0.7);
-            for (int round = 0; round < 4; round++) {                                      // read now and then
-                for (int i = 0; i < 6; i++) broken += unreadLook("");
-                seen.look(lookAt(true, std::to_string(20000 + round * 3000)), screen, s += 0.7);
-            }
-            allPassed &= check(early == 0 && hour == 1 && back == 1 && soon == 0 && golem == 0 && broken == 0,
-                               "a panel seen and not read: one picture once it stays unread for five seconds, none more "
-                               "in an hour of looks at it, one a minute at most, none for a rock pictured already or "
-                               "between readings (got " + std::to_string(early) + " " + std::to_string(hour) + " " +
-                                   std::to_string(back) + " " + std::to_string(soon) + " " + std::to_string(golem) + " " +
-                                   std::to_string(broken) + ")");
-
-            // The ring in a folder of its own: twenty-one pictures, the 21st
-            // in the first's place; a new start goes on after the newest file;
-            // the .txt says what it is
-            namespace fs = std::filesystem;
-            std::error_code ec;
-            const TempFolder temp("panelkeep");
-            const fs::path& folder = temp.path();
-            cv::Mat frame(screen, CV_8UC3, cv::Scalar(0, 0, 0));
-            cv::putText(frame, "MASS: 11294", cv::Point(3056, 700), cv::FONT_HERSHEY_SIMPLEX, 0.7, cv::Scalar(0, 140, 255), 2);
-            PanelKeep::About about;
-            about.channel = "LIVE";
-            about.ship = "ARGO MOLE";
-            about.seated = true;
-            about.toneMapped = true;
-            PanelKeep rings;
-            std::vector<std::string> names;
-            bool wrote = true;
-            for (int i = 0; i < 21; i++) {
-                std::string name;
-                wrote &= rings.write(folder.string(), frame, lookAt(true, "11294"),
-                                     i == 20 ? PanelKeep::Kept::Unread : PanelKeep::Kept::Rock, about, &name);
-                names.push_back(name);
-            }
-            int files = 0;
-            for (fs::directory_iterator it(folder, ec), done; !ec && it != done; it.increment(ec)) files++;
-            const std::string first = readFile(folder / "panel5_1.txt"), second = readFile(folder / "panel5_2.txt");
-            const bool named = names.size() == 21 && names[0] == "panel5_1" && names[19] == "panel5_20" &&
-                               names[20] == "panel5_1";
-            const bool told = first.find("frame 5120x1440") == 0 && first.find("\ntone mapped 1") != std::string::npos &&
-                              first.find("\nkept unread") != std::string::npos &&
-                              first.find("\npanel 5.0") != std::string::npos &&
-                              first.find("\nship ARGO MOLE, seated") != std::string::npos &&
-                              first.find("\nchannel LIVE") != std::string::npos &&
-                              second.find("\nkept rock 11294") != std::string::npos;
-            // a new start: panel5_7 the newest file
-            const auto now = fs::file_time_type::clock::now();
-            fs::last_write_time(folder / "panel5_7.png", now + std::chrono::hours(1), ec);
-            PanelKeep restarted;
-            const int next = restarted.nextNumber(folder.string());
-            const cv::Mat back1 = cv::imread((folder / "panel5_1.png").string());
-            const cv::Rect cut = PanelKeep::cut(lookAt(true, "11294"), screen);
-            allPassed &= check(wrote && named && files == 40 && told && next == 8 && back1.cols == cut.width &&
-                                   back1.rows == cut.height,
-                               "the panel's pictures go round a ring of twenty, panel5_<n>: the 21st takes the first's "
-                               "place, a new start goes on after the newest file, each .txt says what it is (got " +
-                                   std::to_string(files) + " files, next " + std::to_string(next) + ")");
-            if (!named || !told) {
-                std::cout << "    names: " << (names.size() > 20 ? names[20] : std::string("-"))
-                          << "\n    panel5_1.txt: " << first << std::endl;
-            }
-        }
-
-        // ...and the debug folder that goes with a bug report, as a zip
-        // (DebugZip.h): a made-up folder of a made-up user, "Mining"
-        {
-            namespace D = SCMiner::DebugZip;
-            namespace fs = std::filesystem;
-            std::error_code ec;
-            const TempFolder temp("debugzip");
-            const fs::path& folder = temp.path();
-            fs::create_directories(folder / "uex_sent", ec);
-            fs::create_directories(folder / "recording", ec);
-            auto put = [&](const std::string& name, const std::string& bytes) { writeFile(folder / name, bytes); };
-            const D::Masks masks{"C:\\Users\\Mining", "Mining"};
-            const std::string session = "Bedrock 3.0.4  2026-11-16 20:15:00\n"
-                                        "program: C:\\Bedrock\n"
-                                        "data:    C:\\Users\\Mining\\AppData\\Local\\Bedrock\n"
-                                        "laser: Mining laser\n";
-            put("session.txt", session);
-            put("region_config.txt", "x=1650\ngamelog=C:/Users/Mining/Games/StarCitizen/LIVE/Game.log\n");
-            put("rock_scans.csv", "observed,ore,mass\n1794000000,Taranite,25005\n");
-            put("rock_readings.csv", "time,ore,mass\n20:15:00.120,Taranite,25005\n");
-            // a scan log of 3 MiB, its lines of different lengths
-            const std::string logHeader = "time,slot,result,value,confidence\n";
-            std::string scanLog = logHeader;
-            for (int i = 0; scanLog.size() < 3 * 1024 * 1024; i++) {
-                scanLog += "20:15:" + std::to_string(10 + i % 50) + ",1,ok," + std::to_string(i) + "," +
-                           std::string((size_t)(i % 41), '9') + "\n";
-            }
-            put("scan_log.csv", scanLog);
-            // what stays out
-            put("scan_log.old.csv", logHeader + "20:14:59,1,ok,1,99\n");
-            put("rock_readings.old.csv", "time,ore,mass\n");
-            put("panel_miss_1.png", "\x89PNG the whole screen");
-            put("region_3.png", "\x89PNG region");
-            put("uex_sent/a.jpg", "jpg");
-            put("recording/x.mp4", "mp4");
-            // five snapshots: four by the time in their names - written in
-            // another order, their files' times the other way round - and
-            // one named otherwise, by its file's time: now, the newest. The
-            // second newest without its .txt.
-            const std::string note = "data:    C:\\Users\\Mining\\AppData\\Local\\Bedrock\n"
-                                     "snapshot: the game picture at 0,0\n";
-            for (const char* base : {"snapshot_20200103_100000", "snapshot_20200101_100000", "snapshot_20200104_100000",
-                                     "snapshot_20200102_100000"}) {
-                put(std::string(base) + ".png", "\x89PNG " + std::string(20000, base[16]));
-                if (std::string(base) != "snapshot_20200104_100000") put(std::string(base) + ".txt", note);
-            }
-            const auto now = fs::file_time_type::clock::now();
-            for (int day = 1; day <= 4; day++) {
-                fs::last_write_time(folder / ("snapshot_2020010" + std::to_string(day) + "_100000.png"),
-                                    now - std::chrono::hours(day), ec);
-            }
-            put("snapshot_manual.png", "\x89PNG " + std::string(30000, 'm'));
-            put("snapshot_manual.txt", note);
-
-            const std::vector<std::string> expected = {
-                "session.txt",         "region_config.txt",   "rock_scans.csv",
-                "rock_readings.csv",   "scan_log.csv",        "snapshot_manual.png",
-                "snapshot_manual.txt", "snapshot_20200104_100000.png", "snapshot_20200103_100000.png",
-                "snapshot_20200103_100000.txt"};
-            auto namesOf = [](const std::vector<D::Entry>& entries) {
-                std::vector<std::string> names;
-                for (const D::Entry& entry : entries) names.push_back(entry.name);
-                return names;
-            };
-            const std::vector<D::Entry> picked = D::pick(folder, masks, SCMiner::Feedback::DEBUG_MOST);
-            const bool order = namesOf(picked) == expected;
-            allPassed &= check(order, "a debug folder's zip takes its texts and the three newest snapshots - by the time in "
-                                      "the name, else the file's - each with its .txt where there is one, and nothing else");
-            if (!order) {
-                std::cout << "    picked:";
-                for (const std::string& name : namesOf(picked)) std::cout << " " << name;
-                std::cout << std::endl;
-            }
-            auto pickedText = [&](const std::string& name) {
-                for (const D::Entry& entry : picked) {
-                    if (entry.name == name) return entry.data;
-                }
-                return std::string();
-            };
-
-            const std::string logTail = pickedText("scan_log.csv");
-            bool tail = false;
-            if (logTail.size() > logHeader.size() && logTail.compare(0, logHeader.size(), logHeader) == 0) {
-                const std::string rest = logTail.substr(logHeader.size());
-                const size_t at = scanLog.size() - rest.size();
-                tail = rest.size() <= D::LOG_TAIL && rest.size() > D::LOG_TAIL - 100 && rest.size() < scanLog.size() &&
-                       scanLog.compare(at, rest.size(), rest) == 0 && scanLog[at - 1] == '\n';
-            }
-            allPassed &= check(tail, "the scan log goes as its header and whole lines of its end, 2 MiB at most beside the "
-                                     "header");
-
-            // the user hidden: by Windows' rules and by Linux', whichever
-            // system this is
-            const std::string paths = "data:    C:\\Users\\Mining\\AppData\\Local\\Bedrock\n"
-                                      "gamelog=C:/Users/Mining/Games/StarCitizen/LIVE/Game.log\n"
-                                      "{\"path\": \"C:\\\\Users\\\\Mining\\\\AppData\\\\Local\"}\n"
-                                      "exe: c:\\users\\MINING\\Downloads\\Bedrock\\Bedrock.exe\n"
-                                      "shortcut: C:\\Users\\Mining\\OneDrive\\Desktop\\Bedrock.lnk\n"
-                                      "game: D:\\Games\\mining\\StarCitizen | D:\\Mining2\\x | D:\\Mining.old\n"
-                                      "Mining laser: Mining, the ship's Mining\n";
-            const std::string pathsHidden = "data:    %USERPROFILE%\\AppData\\Local\\Bedrock\n"
-                                            "gamelog=%USERPROFILE%/Games/StarCitizen/LIVE/Game.log\n"
-                                            "{\"path\": \"%USERPROFILE%\\\\AppData\\\\Local\"}\n"
-                                            "exe: %USERPROFILE%\\Downloads\\Bedrock\\Bedrock.exe\n"
-                                            "shortcut: %USERPROFILE%\\OneDrive\\Desktop\\Bedrock.lnk\n"
-                                            "game: D:\\Games\\<user>\\StarCitizen | D:\\Mining2\\x | D:\\Mining.old\n"
-                                            "Mining laser: Mining, the ship's Mining\n";
-            const std::string onWindows = D::masked(paths, masks, D::Rules::Windows);
-            const std::string onLinux =
-                D::masked("/home/mining/.local/share/bedrock | /home/MINING/x | /data/home/mining/y | /mnt/games/mining | "
-                          "mining laser | /home/mining2/z",
-                          D::Masks{"/home/mining", "mining"}, D::Rules::Linux);
-            bool hidden = onWindows == pathsHidden &&
-                          onLinux == "~/.local/share/bedrock | /home/MINING/x | /data/home/<user>/y | /mnt/games/<user> | "
-                                     "mining laser | /home/mining2/z";
-            // ...and in what pick() takes, every text masked by this system's rules
-            for (const D::Entry& entry : picked) {
-                if (entry.name.size() > 4 && entry.name.compare(entry.name.size() - 4, 4, ".png") == 0) continue;
-                hidden = hidden && entry.data.find("\\Mining\\") == std::string::npos &&
-                         entry.data.find("/Mining/") == std::string::npos;
-            }
-            hidden = hidden && pickedText("session.txt") == D::masked(session, masks) &&
-                     pickedText("session.txt").find("laser: Mining laser") != std::string::npos &&
-                     pickedText("snapshot_manual.txt") == D::masked(note, masks);
-            allPassed &= check(hidden, "the user is hidden in the texts: the home folder written with \\, / or \\\\, in "
-                                       "another case, with OneDrive in it, becomes %USERPROFILE% (~ on Linux), the name as "
-                                       "a part of a path <user>; the same word outside a path stays");
-            if (onWindows != pathsHidden) std::cout << "    masked: " << onWindows << std::endl;
-            if (!onLinux.empty() && onLinux[0] != '~') std::cout << "    masked: " << onLinux << std::endl;
-
-            // a limit too small for three snapshots: the oldest of them is
-            // left out and no older one tried instead; the texts go whatever
-            // the limit
-            const size_t whole = D::zipSize(picked);
-            const std::vector<D::Entry> fewer = D::pick(folder, masks, whole - 1);
-            const bool limited =
-                namesOf(fewer) == std::vector<std::string>(expected.begin(), expected.end() - 2) &&
-                D::zipSize(fewer) <= whole - 1 &&
-                namesOf(D::pick(folder, masks, 0)) == std::vector<std::string>(expected.begin(), expected.begin() + 5);
-            allPassed &= check(limited, "a zip too small for three snapshots leaves the oldest of them out, and no older one "
-                                        "in its place; the texts go whatever the limit");
-
-            // the zip, read back
-            const std::string packed = D::zip(picked);
-            std::vector<D::Entry> back;
-            std::string why;
-            bool same = D::unzip(packed, back, why) && back.size() == picked.size() && packed.size() == whole &&
-                        D::zip(picked) == packed;
-            for (size_t i = 0; same && i < back.size(); i++) {
-                same = back[i].name == "debug/" + picked[i].name && back[i].data == picked[i].data;
-            }
-            // the UTF-8 flag (bit 11) in the first local header and the first central one
-            auto byteAt = [&](size_t at) { return at < packed.size() ? (size_t)(unsigned char)packed[at] : (size_t)0; };
-            const size_t central = packed.size() < 22 ? 0
-                                                      : byteAt(packed.size() - 6) | byteAt(packed.size() - 5) << 8 |
-                                                            byteAt(packed.size() - 4) << 16 | byteAt(packed.size() - 3) << 24;
-            const bool flagged = packed.compare(0, 4, "PK\x03\x04") == 0 && (byteAt(7) & 0x08) != 0 &&
-                                 byteAt(central) == 'P' && byteAt(central + 2) == 1 && (byteAt(central + 9) & 0x08) != 0;
-            // no entries: the end record alone; names beyond ASCII and every
-            // byte value; the time to two seconds
-            std::vector<D::Entry> none{D::Entry{}};
-            const std::string empty = D::zip({});
-            const bool emptyZip = empty.size() == 22 && empty.compare(0, 4, "PK\x05\x06") == 0 && D::zipSize({}) == 22 &&
-                                  D::unzip(empty, none, why) && none.empty();
-            std::string bytes;
-            for (int i = 0; i < 256; i++) bytes += (char)i;
-            const std::vector<D::Entry> own = {{"a.txt", "abc", 1794000000}, {"b \xC3\xA4.png", bytes, 1794000002}};
-            const std::string ownZip = D::zip(own);
-            std::vector<D::Entry> ownBack;
-            const bool ownSame = D::unzip(ownZip, ownBack, why) && ownBack.size() == 2 && ownBack[0].name == "debug/a.txt" &&
-                                 ownBack[0].data == "abc" && ownBack[0].written == 1794000000 &&
-                                 ownBack[1].name == "debug/b \xC3\xA4.png" && ownBack[1].data == bytes &&
-                                 ownBack[1].written == 1794000002 && D::zipSize(own) == ownZip.size();
-            // a changed byte fails its CRC; zip's own CRC-32 against the
-            // known one; ZIP64's count refused
-            std::string broken = ownZip;
-            broken[30 + 11] ^= 0x20;   // "abc" after the 30 bytes of its header and its name, debug/a.txt
-            std::vector<D::Entry> brokenBack;
-            std::string brokenWhy;
-            const bool caught = !D::unzip(broken, brokenBack, brokenWhy) && brokenBack.empty() &&
-                                brokenWhy.find("CRC") != std::string::npos;
-            const bool crc = D::crc32("123456789") == 0xCBF43926u && D::crc32("") == 0;
-            const bool counted = D::zipSize(std::vector<D::Entry>(65534, D::Entry{"x", "", 0})) == 65534u * (30 + 7 + 46 + 7) + 22 &&
-                                 D::zip(std::vector<D::Entry>(65535, D::Entry{"x", "", 0})).empty() &&
-                                 D::zipSize(std::vector<D::Entry>(65535, D::Entry{"x", "", 0})) == 0;
-            allPassed &= check(same && flagged && emptyZip && ownSame && caught && crc && counted,
-                               "the zip reads back entry by entry, byte for byte, under debug/ with the UTF-8 flag, the same "
-                               "bytes for the same files; no entries make an empty zip of 22 bytes; a changed byte fails its "
-                               "CRC; 65,535 entries are refused");
-            if (!same || !ownSame) std::cout << "    unzip: " << why << std::endl;
-
-            // a text over its limit: whole lines of its end, within the limit
-            // also where the mask is longer than the name it hides
-            std::string longText;
-            for (int i = 0; longText.size() < D::WHOLE_MOST + D::WHOLE_MOST / 2; i++) {
-                longText += "line " + std::to_string(i) + ": D:\\Al\\Games\\" + std::string((size_t)(i % 29), 'x') + "\n";
-            }
-            put("session.txt", longText);
-            const D::Masks al{"C:\\Users\\Al", "Al"};
-            const std::vector<D::Entry> texts = D::pick(folder, al, 0);
-            bool cutWhole = !texts.empty() && texts[0].name == "session.txt";
-            if (cutWhole) {
-                const std::string& cut = texts[0].data;
-                const std::string all = D::masked(longText, al);
-                cutWhole = cut.size() <= D::WHOLE_MOST && cut.size() > D::WHOLE_MOST - 100 && all.size() > cut.size() &&
-                           all.compare(all.size() - cut.size(), cut.size(), cut) == 0 &&
-                           all[all.size() - cut.size() - 1] == '\n' && cut.find("\\Al\\") == std::string::npos &&
-                           cut.find("\\<user>\\") != std::string::npos;
-            }
-            allPassed &= check(cutWhole, "a text over its limit goes as whole lines of its end, within the limit also where "
-                                         "<user> is longer than the name it hides");
-        }
-
-        // ...with the rock panel's cuts (PanelKeep.h): the ten newest by the
-        // file's time after the snapshots, each with its .txt masked; the
-        // whole screen (panel_miss_<n>.png) stays out
-        {
-            namespace D = SCMiner::DebugZip;
-            namespace fs = std::filesystem;
-            std::error_code ec;
-            const TempFolder temp("debugzip_cuts");
-            const fs::path& folder = temp.made();
-            auto put = [&](const std::string& name, const std::string& bytes) { writeFile(folder / name, bytes); };
-            // the home folder by this system's rules, as pick() masks it
-            // (Linux: ~)
-            const bool windowsRules = D::RULES_HERE == D::Rules::Windows;
-            const std::string homePath =
-                windowsRules ? "C:\\Users\\Mining\\AppData\\Local\\Bedrock" : "/home/mining/.local/share/bedrock";
-            const std::string homeLeak = windowsRules ? "\\Mining\\" : "/mining/";
-            const std::string homeMark = windowsRules ? "%USERPROFILE%" : "~/";
-            const D::Masks masks = windowsRules ? D::Masks{"C:\\Users\\Mining", "Mining"} : D::Masks{"/home/mining", "mining"};
-            put("session.txt", "data:    " + homePath + "\n");
-            put("snapshot_20200101_100000.png", "\x89PNG " + std::string(20000, 's'));
-            put("snapshot_20200101_100000.txt", "snapshot\n");
-            put("panel_miss_1.png", "\x89PNG " + std::string(50000, 'w'));
-            put("panel_01.png", "\x89PNG not a ring's");
-            // fifteen cuts, their times in another order than their numbers:
-            // the k-th of `order` k minutes old
-            const std::vector<std::string> order = {"panel_3",  "panel5_2", "panel_12", "panel_1",  "panel5_1",
-                                                    "panel_7",  "panel_2",  "panel_11", "panel_4",  "panel_9",
-                                                    "panel5_3", "panel_5",  "panel_6",  "panel_8",  "panel_10"};
-            const auto now = fs::file_time_type::clock::now();
-            for (size_t k = 0; k < order.size(); k++) {
-                put(order[k] + ".png", "\x89PNG " + std::string(30000, (char)('a' + k)));
-                put(order[k] + ".txt", "frame 5120x1440\nkept rock 1129" + std::to_string(k) + "\nread " + homePath + "\n");
-                fs::last_write_time(folder / (order[k] + ".png"), now - std::chrono::minutes(k + 1), ec);
-            }
-            std::vector<std::string> expected = {"session.txt", "snapshot_20200101_100000.png",
-                                                 "snapshot_20200101_100000.txt"};
-            for (size_t k = 0; k < 10; k++) {
-                expected.push_back(order[k] + ".png");
-                expected.push_back(order[k] + ".txt");
-            }
-            auto namesOf = [](const std::vector<D::Entry>& entries) {
-                std::vector<std::string> names;
-                for (const D::Entry& entry : entries) names.push_back(entry.name);
-                return names;
-            };
-            const std::vector<D::Entry> picked = D::pick(folder, masks, SCMiner::Feedback::DEBUG_MOST);
-            bool masked = true;
-            for (const D::Entry& entry : picked) {
-                if (entry.name.size() > 4 && entry.name.compare(entry.name.size() - 4, 4, ".txt") == 0) {
-                    masked = masked && entry.data.find(homeLeak) == std::string::npos;
-                }
-            }
-            const bool tenNewest = namesOf(picked) == expected && masked &&
-                                   picked.size() > 4 && picked[4].data.find(homeMark) != std::string::npos;
-            allPassed &= check(tenNewest, "a debug folder's zip takes the ten newest panel cuts after the snapshots, newest "
-                                          "first by the file's time, each with its .txt masked; not the whole screen");
-            if (namesOf(picked) != expected) {
-                std::cout << "    picked:";
-                for (const std::string& name : namesOf(picked)) std::cout << " " << name;
-                std::cout << std::endl;
-            }
-            // ...within its limit: a cut that would take it over is left out,
-            // and no older one in its place
-            const size_t whole = D::zipSize(picked);
-            const std::vector<D::Entry> fewer = D::pick(folder, masks, whole - 1);
-            // (the texts, the snapshot and three cuts; none where fewer came)
-            const std::vector<D::Entry> firstNine(picked.begin(), picked.begin() + (std::min)(picked.size(), (size_t)9));
-            const std::vector<D::Entry> three =
-                picked.size() >= 9 ? D::pick(folder, masks, D::zipSize(firstNine)) : std::vector<D::Entry>();
-            const bool limited = namesOf(fewer) == std::vector<std::string>(expected.begin(), expected.end() - 2) &&
-                                 D::zipSize(fewer) <= whole - 1 &&
-                                 namesOf(three) == std::vector<std::string>(expected.begin(), expected.begin() + 9);
-            allPassed &= check(limited, "...within the zip's limit: a cut that would take it over is left out, and no "
-                                        "older one in its place");
-        }
-
-        // ...typed into fields the window paints itself (TextField.h)
-        {
-            using SCMiner::TextField;
-            namespace T = SCMiner::Chars;
-            TextField field(true, 12);
-            for (char32_t c : std::u32string(U"Hello")) field.type(c);
-            field.type(U'\r');   // Enter
-            field.type(U'x');
-            const bool broke = field.text() == U"Hello\nx" && field.caret() == 7;
-            field.backspace();
-            field.backspace();   // the x, then the line break
-            const bool joined = field.text() == U"Hello" && field.caret() == 5;
-            field.moveTo(1, false);
-            field.moveTo(5, true);   // "ello" marked
-            const bool marks = field.marked() && field.markedText() == U"ello";
-            field.type(U'i');
-            const bool over = field.text() == U"Hi" && !field.marked() && field.caret() == 2;
-            const bool control = !field.type(0x01) && !field.type(0x7F) && field.text() == U"Hi";
-            const bool filled = field.put(U"0123456789ABCDEF") && field.text() == U"Hi0123456789" && !field.type(U'z') &&
-                                !field.put(U"more");
-            TextField one(false, 40);
-            const bool oneLine = one.put(U"a\r\nb\tc") && one.text() == U"a b c" && !one.type(U'\n') && !one.type(U'\r');
-            allPassed &= check(broke && joined && marks && over && control && filled && oneLine,
-                               "a typed field: Enter breaks the line and Backspace joins it again, a letter takes the "
-                               "place of what is marked, and no more goes in than the field holds");
-
-            TextField words(true, 100);
-            words.set(U"rock panel, MOLE");
-            words.left(false, true);
-            const bool w1 = words.caret() == 12;
-            words.left(false, true);
-            const bool w2 = words.caret() == 10;
-            words.left(false, true);
-            const bool w3 = words.caret() == 5;
-            words.right(true, true);
-            const bool w4 = words.caret() == 10 && words.markedText() == U"panel";
-            words.right(false);   // lets go of the mark at its end
-            const bool w5 = words.caret() == 10 && !words.marked();
-            words.markWord(7);
-            const bool w6 = words.markedText() == U"panel";
-            words.markWord(16);
-            const bool w7 = words.markedText() == U"MOLE";
-            words.moveTo(16, false);
-            words.backspace(true);
-            const bool w8 = words.text() == U"rock panel, ";
-            const bool w9 = words.undo() && words.text() == U"rock panel, MOLE" && words.redo() &&
-                            words.text() == U"rock panel, " && !words.redo();
-            for (char32_t c : std::u32string(U"abc")) words.type(c);
-            const bool w10 = words.text() == U"rock panel, abc" && words.undo() && words.text() == U"rock panel, ";
-            words.markAll();
-            const bool w11 = words.markedText() == U"rock panel, " && words.cut() && words.empty() && words.undo() &&
-                             words.text() == U"rock panel, ";
-            allPassed &= check(w1 && w2 && w3 && w4 && w5 && w6 && w7 && w8 && w9 && w10 && w11,
-                               "a typed field's keys: the caret goes word by word, a double click marks a word, letters "
-                               "typed in a row are one step back, and forward again");
-
-            // ...and as the windows hand them on (FieldKeys.h), the same in the
-            // Feedback page and in every search
-            {
-                using SCMiner::FieldKey;
-                TextField search(false, 40);
-                search.set(U"defiance tactical");
-                char32_t half = 0;
-                const bool all = SCMiner::fieldKey(search, 'A', false, true, nullptr) == FieldKey::Moved &&
-                                 search.markFrom() == 0 && search.markTo() == search.text().size();
-                // Ctrl+A comes as a character as well (U+0001): it types nothing
-                const bool ctrlChar = !SCMiner::fieldChar(search, 0x01, half) && search.text() == U"defiance tactical";
-                const bool replaced = SCMiner::fieldChar(search, L'h', half) && search.text() == U"h" && !search.marked();
-                const bool letter = SCMiner::fieldKey(search, 'A', false, false, nullptr) == FieldKey::Other &&
-                                    SCMiner::fieldKey(search, VK_ESCAPE, false, false, nullptr) == FieldKey::Other;
-                search.set(U"gold ore");
-                const bool keys = SCMiner::fieldKey(search, VK_HOME, true, false, nullptr) == FieldKey::Moved &&
-                                  search.markedText() == U"gold ore" &&
-                                  SCMiner::fieldKey(search, VK_DELETE, false, false, nullptr) == FieldKey::Edited &&
-                                  search.empty() &&
-                                  SCMiner::fieldKey(search, 'Z', false, true, nullptr) == FieldKey::Edited &&
-                                  search.text() == U"gold ore";
-                search.set(U"a");
-                const bool halves = !SCMiner::fieldChar(search, 0xD83D, half) && SCMiner::fieldChar(search, 0xDE00, half) &&
-                                    search.text() == U"a\U0001F600";
-                allPassed &= check(all && ctrlChar && replaced && letter && keys && halves,
-                                   "a search field's keys: Ctrl+A marks all of it and the next letter takes its place, "
-                                   "Shift+Home marks back to the start, Delete takes it out, Ctrl+Z brings it back; a "
-                                   "letter without Ctrl and Esc are the window's");
-            }
-
-            const std::string faceBytes = "a\xF0\x9F\x98\x80" "b";   // U+1F600 between two letters
-            const std::u32string face = T::fromUtf8(faceBytes);
-            const std::wstring wide = T::toWide(face);
-            const bool one32 = face.size() == 3 && face[1] == 0x1F600 && T::toUtf8(face) == faceBytes &&
-                               T::fromWide(wide) == face && wide.size() == (sizeof(wchar_t) == 2 ? 4u : 3u);
-            const bool half = T::fromWide(std::wstring(1, (wchar_t)0xD83D)) == std::u32string(1, (char32_t)0xFFFD) &&
-                              T::toUtf8(std::u32string(1, (char32_t)0xD83D)) == "\xEF\xBF\xBD";
-            TextField two(true, 2);
-            two.put(face);   // room for two of the three
-            const bool counted = two.text() == face.substr(0, 2);
-            two.backspace();
-            allPassed &= check(one32 && half && counted && two.text() == U"a",
-                               "a character beyond the Basic Multilingual Plane is one place in a typed field and on "
-                               "its way to UTF-8 and back; half a surrogate pair is none");
-
-            // the lines of a field ten letters wide, a letter one wide
-            const SCMiner::TextWidth each = [](size_t from, size_t to) { return (float)(to - from); };
-            const std::u32string text = U"alpha beta gamma\n\nabcdefghijkl";
-            const std::vector<SCMiner::TextLine> lines = SCMiner::wrapLines(text, 10.0f, each);
-            const auto is = [&](size_t k, size_t from, size_t to, bool hard) {
-                return k < lines.size() && lines[k].from == from && lines[k].to == to && lines[k].hard == hard;
-            };
-            const bool laid = lines.size() == 5 && is(0, 0, 11, false) && is(1, 11, 16, true) && is(2, 17, 17, true) &&
-                              is(3, 18, 28, false) && is(4, 28, 30, true);
-            const bool carets = laid && SCMiner::lineOfCaret(lines, 11, false) == 1 && SCMiner::lineOfCaret(lines, 16, false) == 1 &&
-                                SCMiner::lineOfCaret(lines, 17, false) == 2 && SCMiner::lineOfCaret(lines, 28, false) == 4 &&
-                                SCMiner::lineOfCaret(lines, 28, true) == 3 && SCMiner::lineOfCaret(lines, 30, false) == 4;
-            const bool ends = laid && SCMiner::lineEnd(text, lines[0]) == 10 && SCMiner::lineEnd(text, lines[1]) == 16 &&
-                              SCMiner::lineEnd(text, lines[3]) == 28;
-            const SCMiner::CaretX intoLine1 = [&](size_t at) { return each(lines[1].from, at); };
-            const bool places = laid && SCMiner::placeAt(lines[1], 2.4f, intoLine1) == 13 &&
-                                SCMiner::placeAt(lines[1], 2.6f, intoLine1) == 14 &&
-                                SCMiner::placeAt(lines[1], 99.0f, intoLine1) == 16 &&
-                                SCMiner::placeAt(lines[1], -3.0f, intoLine1) == 11;
-            const std::vector<SCMiner::TextLine> spaces = SCMiner::wrapLines(U"aaaa      ", 5.0f, each);
-            const std::vector<SCMiner::TextLine> none = SCMiner::wrapLines(U"", 5.0f, each);
-            const std::vector<SCMiner::TextLine> last = SCMiner::wrapLines(U"a\n", 5.0f, each);
-            const bool edges = spaces.size() == 1 && spaces[0].to == 10 && none.size() == 1 && none[0].to == 0 &&
-                               last.size() == 2 && last[1].from == 2 && last[1].to == 2;
-            allPassed &= check(laid && carets && ends && places && edges,
-                               "a typed field's lines break behind the last word that fits and inside a word wider than "
-                               "the field; the caret stands at a broken line's end or at the next one's start");
-        }
-
-        // The gadget: what the panel prints with it on, taken back
-        const SCMiner::MiningGadget* sabir = SCMiner::gadgetById("shin_sabir");
-        SCMiner::RockStats rock;
-        rock.mass = 21470;
-        rock.resistance = 56;
-        rock.instability = 12.4f;
-        rock.ore = "SAVRILIUM (ORE)";
-        const SCMiner::RockStats printed = SCMiner::withGadget(rock, sabir);
-        const SCMiner::RockStats back = SCMiner::withoutGadget(printed, sabir);
-        SCMiner::RockStats iron = rock;
-        iron.mass = 8000;
-        iron.ore = "IRON (ORE)";
-        SCMiner::GadgetOnRock on;
-        on.gadget = sabir;
-        on.oreWord = "Savrilium";
-        const SCMiner::RockStats first = on.take(iron);          // another ore: not the rock it went on
-        const bool leftAlone = !on.onView && on.mass == 0 && first.resistance == iron.resistance;
-        const SCMiner::RockStats own1 = on.take(printed);        // the first of its ore: taken for it
-        const bool takenBack = on.onView && std::abs(own1.resistance - 56.0f) < 0.01f &&
-                               std::abs(own1.instability - 12.4f) < 0.01f;
-        const SCMiner::RockStats next = on.take(iron);
-        allPassed &= check(sabir && printed.resistance < 56.0f && std::abs(back.resistance - 56.0f) < 0.01f &&
-                               leftAlone && takenBack && !on.onView && next.resistance == iron.resistance,
-                           "a gadget on a rock: the figures the panel prints with it are taken back to the rock's "
-                           "own, and any other rock is read as it stands");
-
-        // ...and the log's lines for it
-        SCMiner::GameState::Event placed, inHand, another;
-        const bool p = SCMiner::GameState::parse(
-            "<2026-09-12T09:08:24.458Z> [Notice] <[ActorState] Place> [ACTOR STATE][CSCActorControlAdditiveStatePlace::"
-            "DoPlace] 'Somebody' [204700000001] placed 'Mining_Gadget_SHIN_Sabir_800000000101' [800000000101] on "
-            "entity 'MineableRock_AsteroidLegendary_Savrilium_812345675858' [812345675858] [Team_ActorFeatures][Actor]",
-            &placed);
-        const bool h = SCMiner::GameState::parse(
-            "<2026-09-12T09:08:52.480Z> [Notice] <AttachmentReceived> Player[Somebody] Attachment[Mining_Gadget_SHIN_"
-            "Sabir_800000000101, Mining_Gadget_SHIN_Sabir, 800000000101] Status[persistent] Port[weapon_attach_hand_"
-            "right] Elapsed[49.816944] [Team_CoreGameplayFeatures][Inventory]",
-            &inHand);
-        another = inHand;
-        another.gadgetEntity = "804707040000";
-        SCMiner::GameState state;
-        const bool went = state.apply(placed) && state.gadgetOnRock() == "Mining_Gadget_SHIN_Sabir" &&
-                          state.gadgetRock() == "MineableRock_AsteroidLegendary_Savrilium";
-        const bool stays = !state.apply(another) && !state.apply(placed) && !state.gadgetOnRock().empty();
-        const bool off = state.apply(inHand) && state.gadgetOnRock().empty() && state.gadgetChanges() == 2;
-        allPassed &= check(p && h && inHand.gadgetInHand && went && stays && off,
-                           "the log says when a gadget goes on a rock, and when that very one is back in the hand");
     }
+}
+
+void checkFeedbackMessage(bool& allPassed) {
+    // ...and a player's message from the Feedback page, as the service
+    // takes it (Feedback.h; server/refinery/README.md, "Feedback")
+    {
+        namespace F = SCMiner::Feedback;
+        const std::string typed = "  The \"rock panel\" reads C:\\ nothing.\r\nSince 4.10.3 \xC3\xA4hnlich.\t(MOLE)\n\n ";
+        const std::string sent = F::body(typed, " Rock\nHound ", "3.0.4", 41003, "LIVE + HOTFIX", "windows");
+        const bool same = sent ==
+                          "{\"text\":\"The \\\"rock panel\\\" reads C:\\\\ nothing.\\nSince 4.10.3 \xC3\xA4hnlich. (MOLE)\","
+                          "\"name\":\"Rock Hound\",\"version\":\"3.0.4\",\"game\":41003,\"channel\":\"LIVE\","
+                          "\"os\":\"windows\"}";
+        // no name given, a game and a channel not known: the name and
+        // the channel left out, the game 0
+        const bool bare = F::body("a", "  ", "3.0.4", 0, "", "linux") ==
+                              "{\"text\":\"a\",\"version\":\"3.0.4\",\"game\":0,\"os\":\"linux\"}" &&
+                          F::body("a", "", "3.0.4", 41003, "SOMETHING-NEW", "linux") ==
+                              "{\"text\":\"a\",\"version\":\"3.0.4\",\"game\":41003,\"os\":\"linux\"}";
+        allPassed &= check(same && bare && std::string(F::platform()) ==
+#ifdef _WIN32
+                                               "windows",
+#else
+                                               "linux",
+#endif
+                           "a message goes to the service as it takes it - a quote, a backslash, a line break and "
+                           "an umlaut in it - and without a name where none was given");
+        if (!same) std::cout << "    message: " << sent << std::endl;
+
+        // what does not go, and what is taken out on the way
+        std::string most, over, faces;
+        for (size_t i = 0; i < F::TEXT_MOST; i++) most += "\xC3\xA4";
+        over = most + "b";
+        for (size_t i = 0; i < F::TEXT_MOST; i++) faces += "\xF0\x9F\x98\x80";   // four bytes each
+        const std::string name40(F::NAME_MOST, 'n');
+        const bool empties = F::fault("", "") == F::Fault::Empty && F::fault(" \r\n\t\xC2\xA0 ", "") == F::Fault::Empty &&
+                             F::body(" \n ", "x", "3.0.4", 41003, "LIVE", "windows").empty();
+        const bool lengths = F::fault(most, "") == F::Fault::None && F::fault("  " + most + "\n", "") == F::Fault::None &&
+                             F::fault(over, "") == F::Fault::TooLong &&
+                             F::body(over, "", "3.0.4", 41003, "LIVE", "windows").empty() &&
+                             F::fault("a", name40) == F::Fault::None &&
+                             F::fault("a", name40 + "n") == F::Fault::NameTooLong;
+        const std::string widest = F::body(faces, std::string(F::NAME_MOST, 'n'), "3.0.4", 41003, "TECH-PREVIEW", "windows");
+        const bool fitsBody = !widest.empty() && widest.size() <= F::BODY_MOST && F::characters(faces) == F::TEXT_MOST;
+        const bool cleaned = F::message("a\x01" "b\x7F" "c") == "abc" && F::message("a\xC2\x85" "b") == "a\nb" &&
+                             F::message("a\xE2\x80\xA8" "b\x0B" "c\rd") == "a\nb\nc\nd" &&
+                             F::message("a\xFF" "b") == "a\xEF\xBF\xBD" "b" && F::name(" a\r\nb\tc ") == "a b c";
+        allPassed &= check(empties && lengths && fitsBody && cleaned,
+                           "a message of nothing or of white space alone does not go, nor one over 4,000 characters; "
+                           "control characters are taken out, a name is one line of 40 at most");
+
+        const bool statuses = F::outcome(201) == F::Outcome::Sent && F::outcome(200) == F::Outcome::Sent &&
+                              F::outcome(0) == F::Outcome::NoConnection && F::outcome(503) == F::Outcome::NoConnection &&
+                              F::outcome(429) == F::Outcome::Limited && F::outcome(400) == F::Outcome::Refused &&
+                              F::outcome(413) == F::Outcome::Refused && F::outcome(415) == F::Outcome::Refused &&
+                              F::outcome(404) == F::Outcome::Refused;
+        allPassed &= check(statuses, "the service's answer to a message: kept at 201 and 200, no connection without an "
+                                     "answer or at 5xx, too many at 429, turned down at 400, 413 and 415");
+
+        const std::string dot = "  \xC2\xB7  ";
+        const bool along =
+            F::sentWith("3.0.4", 41003, true) ==
+                "Sent with it: Bedrock 3.0.4" + dot + "Star Citizen 4.10.3" + dot + "Installation number" &&
+            F::sentWith("3.0.4", 0, true) == "Sent with it: Bedrock 3.0.4" + dot + "Installation number" &&
+            F::sentWith("3.0.4", 41003, false) == "Sent with it: Bedrock 3.0.4" + dot + "Star Citizen 4.10.3" &&
+            F::sentWith("3.0.4", 0, false) == "Sent with it: Bedrock 3.0.4";
+        allPassed &= check(along, "the Feedback page names what goes with a message: Bedrock's version, the game's where "
+                                  "the log gave it, the installation number where one is sent");
+
+        // ...a bug report's: the size of its zip in the body, what the
+        // service answers to it, and the zip's own way (DebugZip.h)
+        const std::string withZip = F::body("a", "", "3.0.4", 41003, "LIVE", "windows", 1234567);
+        const std::string withoutZip =
+            "{\"text\":\"a\",\"version\":\"3.0.4\",\"game\":41003,\"channel\":\"LIVE\",\"os\":\"windows\"}";
+        const bool debugKey =
+            withZip == "{\"text\":\"a\",\"version\":\"3.0.4\",\"game\":41003,\"channel\":\"LIVE\",\"os\":\"windows\","
+                       "\"debug\":1234567}" &&
+            F::body("a", "", "3.0.4", 41003, "LIVE", "windows", 0) == withoutZip &&
+            F::body("a", "", "3.0.4", 41003, "LIVE", "windows") == withoutZip;
+        const std::string widestZip = F::body(faces, name40, "3.0.4", 41003, "TECH-PREVIEW", "windows",
+                                              (std::int64_t)F::DEBUG_MOST);
+        allPassed &= check(debugKey && !widestZip.empty() && widestZip.size() <= F::BODY_MOST,
+                           "a message with a debug folder says the size of its zip as \"debug\", one without says "
+                           "nothing of it");
+        if (!debugKey) std::cout << "    message: " << withZip << std::endl;
+
+        const std::string token = "0123456789abcdef0123456789abcdef";
+        const F::Answer granted = F::answer("{\"ok\": true, \"stored\": true, \"id\": 42, \"upload\": \"" + token + "\"}");
+        const F::Answer refused = F::answer("{\"ok\": true, \"stored\": false,\n \"debug\" : \"refused\"}");
+        const F::Answer plain = F::answer("{\"ok\": true, \"stored\": true}");
+        const F::Answer shortToken = F::answer("{\"id\": 42, \"upload\": \"" + token.substr(1) + "\"}");
+        const F::Answer capitals = F::answer("{\"id\": 42, \"upload\": \"0123456789ABCDEF0123456789ABCDEF\"}");
+        bool junk = shortToken.id == 42 && shortToken.upload.empty() && capitals.upload.empty();
+        // an id that is no whole number above 0, members of an inner
+        // object or inside a string, no object at all
+        for (const std::string& text :
+             {std::string("{\"id\": \"42\"}"), std::string("{\"id\": 4.2}"), std::string("{\"id\": -42}"),
+              std::string("{\"id\": 042}"), std::string("{\"id\": 1e3}"), std::string("{\"id\": 42x}"),
+              std::string("{\"id\": 0}"), std::string("{\"id\": 1234567890123456789012}"),
+              "{\"error\": {\"id\": 42, \"upload\": \"" + token + "\", \"debug\": \"refused\"}}",
+              std::string("{\"note\": \"\\\"id\\\": 42, \\\"debug\\\": \\\"refused\\\"\"}"),
+              std::string("[{\"id\": 42}]"), std::string("id: 42"), std::string("{\"debug\": \"Refused\"}"),
+              std::string()}) {
+            const F::Answer junkAnswer = F::answer(text);
+            junk = junk && junkAnswer.id == 0 && junkAnswer.upload.empty() && !junkAnswer.debugRefused;
+        }
+        const bool answers = granted.id == 42 && granted.upload == token && !granted.debugRefused &&
+                             refused.debugRefused && refused.id == 0 && refused.upload.empty() && plain.id == 0 &&
+                             plain.upload.empty() && !plain.debugRefused && junk;
+        allPassed &= check(answers, "the service's answer to a message gives its number and a token of 32 lowercase hex "
+                                    "for the zip, or refuses the zip; a token of 31, an id that is no number, a member "
+                                    "of an inner object give nothing");
+
+        const std::vector<std::string> uploadHeaders = F::debugHeaders(token);
+        const bool upload =
+            F::debugPath(42) == "/v1/feedback/42/debug" && uploadHeaders.size() == 2 &&
+            uploadHeaders[0] == "X-Bedrock-Upload: " + token && uploadHeaders[1] == "Content-Type: application/zip" &&
+            F::debugOutcome(201) == F::DebugOutcome::Sent && F::debugOutcome(0) == F::DebugOutcome::NoConnection &&
+            F::debugOutcome(413) == F::DebugOutcome::TooLarge &&
+            F::debugOutcome(500) == F::DebugOutcome::NoConnection &&
+            F::debugOutcome(503) == F::DebugOutcome::NoConnection && F::debugOutcome(507) == F::DebugOutcome::Full &&
+            F::debugOutcome(400) == F::DebugOutcome::TurnedDown && F::debugOutcome(403) == F::DebugOutcome::TurnedDown &&
+            F::debugOutcome(404) == F::DebugOutcome::TurnedDown && F::debugOutcome(409) == F::DebugOutcome::Sent;
+        allPassed &= check(upload, "the zip goes to /v1/feedback/<id>/debug with its token; stored at 201 and 409, no "
+                                   "connection without an answer or at 5xx, too large at 413, the service full at 507, "
+                                   "turned down at 400, 403 and 404");
+
+        // the answer to a message sent again that has its zip: no
+        // token, nothing more to send - as strictly read as the rest
+        const F::Answer stored = F::answer("{\"ok\": true, \"stored\": false, \"debug\": \"stored\"}");
+        bool storedOnly = stored.debugStored && !stored.debugRefused && stored.id == 0 && stored.upload.empty() &&
+                          !refused.debugStored && !granted.debugStored && !plain.debugStored;
+        for (const std::string& text :
+             {std::string("{\"debug\": \"Stored\"}"), std::string("{\"debug\": \"stored \"}"),
+              std::string("{\"debug\": true}"), std::string("{\"error\": {\"debug\": \"stored\"}}"),
+              std::string("{\"note\": \"\\\"debug\\\": \\\"stored\\\"\"}"), std::string("[{\"debug\": \"stored\"}]")}) {
+            storedOnly = storedOnly && !F::answer(text).debugStored;
+        }
+        allPassed &= check(storedOnly, "the service's answer says \"stored\" where a message sent again has its zip "
+                                       "already; \"Stored\", an inner object's or a word in a string do not count");
+
+        // Send, all of it, through a poster that answers as told and
+        // notes what it was asked to send: the message, then the zip
+        struct Call {
+            std::string path;
+            std::vector<std::string> headers;
+            std::string payload;
+        };
+        struct Sending {
+            F::Result result;
+            std::vector<Call> calls;
+            std::vector<std::pair<std::int64_t, std::int64_t>> told;
+        };
+        const std::string zip = "PK\x03\x04" + std::string(3000, 'z');
+        const auto sendWith = [&](const std::string& zipBytes, int status, const std::string& said, int uploadStatus) {
+            Sending out;
+            const std::string body = F::body("a", "", "3.0.4", 41003, "LIVE", "windows", (std::int64_t)zipBytes.size());
+            out.result = F::send(
+                body, zipBytes,
+                [&](const std::string& path, const std::vector<std::string>& headers, const std::string& payload,
+                    const F::Progress& progress, std::string& answer) {
+                    out.calls.push_back({path, headers, payload});
+                    if (out.calls.size() == 1) {
+                        answer = said;
+                        return status;
+                    }
+                    // the zip, in two pieces
+                    const std::int64_t size = (std::int64_t)payload.size();
+                    if (progress) {
+                        progress(size / 2, size);
+                        progress(size, size);
+                    }
+                    answer = "{\"ok\": true, \"stored\": true}";
+                    return uploadStatus;
+                },
+                [&](std::int64_t sentBytes, std::int64_t total) { out.told.push_back({sentBytes, total}); });
+            return out;
+        };
+        const std::string granting = "{\"ok\": true, \"stored\": true, \"id\": 42, \"upload\": \"" + token + "\"}";
+        const std::int64_t zipSize = (std::int64_t)zip.size();
+
+        const Sending alone = sendWith("", 201, "{\"ok\": true, \"stored\": true}", 0);
+        const bool messageAlone = alone.result.status == 201 && alone.result.debug == F::DebugOutcome::None &&
+                                  alone.calls.size() == 1 && alone.calls[0].path == "/v1/feedback" &&
+                                  alone.calls[0].headers == std::vector<std::string>{"Content-Type: application/json"} &&
+                                  alone.calls[0].payload == withoutZip && alone.told.empty() &&
+                                  F::send("", zip, [&](const std::string&, const std::vector<std::string>&,
+                                                       const std::string&, const F::Progress&, std::string&) {
+                                      return 201;
+                                  }).status == 413;
+        allPassed &= check(messageAlone, "Send without a debug folder is one request: the message, saying nothing of a zip");
+
+        const Sending upped = sendWith(zip, 201, granting, 201);
+        const std::vector<std::pair<std::int64_t, std::int64_t>> steps = {{0, zipSize}, {zipSize / 2, zipSize},
+                                                                          {zipSize, zipSize}};
+        const bool goesUp =
+            upped.result.status == 201 && upped.result.debug == F::DebugOutcome::Sent &&
+            upped.result.debugStatus == 201 && upped.calls.size() == 2 &&
+            upped.calls[0].payload.find(",\"debug\":" + std::to_string(zipSize) + "}") != std::string::npos &&
+            upped.calls[1].path == "/v1/feedback/42/debug" && upped.calls[1].headers == F::debugHeaders(token) &&
+            upped.calls[1].payload == zip && upped.told == steps;
+        allPassed &= check(goesUp, "Send with a debug folder: the message says its zip's size, the zip goes up after it "
+                                   "to the message's number with its token, how far it is told from 0 on");
+
+        bool uploads = true;
+        for (const auto& [status, debug] :
+             std::vector<std::pair<int, F::DebugOutcome>>{{409, F::DebugOutcome::Sent},
+                                                          {413, F::DebugOutcome::TooLarge},
+                                                          {507, F::DebugOutcome::Full},
+                                                          {0, F::DebugOutcome::NoConnection},
+                                                          {502, F::DebugOutcome::NoConnection},
+                                                          {403, F::DebugOutcome::TurnedDown}}) {
+            const Sending one = sendWith(zip, 201, granting, status);
+            uploads = uploads && one.result.status == 201 && one.result.debug == debug &&
+                      one.result.debugStatus == status && one.calls.size() == 2;
+        }
+        allPassed &= check(uploads, "an upload answered 409 - the message has its zip, one sent again after its answer "
+                                    "was lost - counts as sent, as 201 does; 413, 507, none or 5xx, 403 do not");
+
+        // no upload: the answer says the service has the zip, or lets
+        // none in, or gives no token; the message did not go
+        const Sending again = sendWith(zip, 200, "{\"ok\": true, \"stored\": false, \"debug\": \"stored\"}", 201);
+        const Sending turnedAway = sendWith(zip, 201, "{\"ok\": true, \"stored\": true, \"debug\": \"refused\"}", 201);
+        const Sending tokenless = sendWith(zip, 201, "{\"ok\": true, \"stored\": true}", 201);
+        const Sending both = sendWith(zip, 201,
+                                   "{\"ok\": true, \"id\": 42, \"upload\": \"" + token + "\", \"debug\": \"refused\"}", 201);
+        bool held = again.result.debug == F::DebugOutcome::Sent && again.calls.size() == 1 &&
+                    turnedAway.result.debug == F::DebugOutcome::Refused && turnedAway.calls.size() == 1 &&
+                    tokenless.result.debug == F::DebugOutcome::Refused && tokenless.calls.size() == 1 &&
+                    both.result.debug == F::DebugOutcome::Refused && both.calls.size() == 1 &&
+                    again.told.empty() && turnedAway.told.empty() && tokenless.told.empty();
+        for (int status : {0, 429, 400, 413, 503}) {
+            const Sending failed = sendWith(zip, status, granting, 201);
+            held = held && failed.result.status == status && failed.result.debug == F::DebugOutcome::None &&
+                   failed.calls.size() == 1 && failed.told.empty();
+        }
+        allPassed &= check(held, "no upload where the message's answer says its zip is stored, refuses it or gives no "
+                                 "token, nor where the message did not go");
+
+        // what the page shows, for every message outcome and debug
+        // folder's
+        bool page = true;
+        const std::vector<F::DebugOutcome> debugs = {F::DebugOutcome::None,         F::DebugOutcome::Sent,
+                                                     F::DebugOutcome::Refused,      F::DebugOutcome::NoConnection,
+                                                     F::DebugOutcome::TooLarge,     F::DebugOutcome::Full,
+                                                     F::DebugOutcome::TurnedDown};
+        const std::vector<F::Shown> whenSent = {F::Shown::Sent,         F::Shown::Sent,
+                                                F::Shown::DebugRefused, F::Shown::DebugNoConnection,
+                                                F::Shown::DebugTooLarge, F::Shown::DebugFull,
+                                                F::Shown::DebugTurnedDown};
+        for (size_t i = 0; i < debugs.size(); i++) {
+            page = page && F::shown(F::Outcome::Sent, debugs[i]) == whenSent[i] &&
+                   F::shown(F::Outcome::NoConnection, debugs[i]) == F::Shown::NoConnection &&
+                   F::shown(F::Outcome::Limited, debugs[i]) == F::Shown::Limited &&
+                   F::shown(F::Outcome::Refused, debugs[i]) == F::Shown::Refused;
+        }
+        allPassed &= check(page, "the page shows SENT for a message that went with its debug folder or without one "
+                                 "wanted, why the folder did not go where it did not, NOT SENT for a message that did not");
+
+        const bool alongDebug =
+            F::sentWith("3.0.4", 41003, true, true) == "Sent with it: Bedrock 3.0.4" + dot + "Star Citizen 4.10.3" + dot +
+                                                           "Installation number" + dot + "Debug folder" &&
+            F::sentWith("3.0.4", 0, false, true) == "Sent with it: Bedrock 3.0.4" + dot + "Debug folder" &&
+            F::sentWith("3.0.4", 41003, true, false) == F::sentWith("3.0.4", 41003, true);
+        allPassed &= check(alongDebug, "the Feedback page names the debug folder last among what goes with a message "
+                                       "while it is to go, and not otherwise");
+
+        const std::int64_t mb = 1024 * 1024;
+        const bool sizes = F::megabytes(0) == 1 && F::megabytes(1) == 1 && F::megabytes(2 * mb - 1) == 1 &&
+                           F::megabytes(12 * mb + mb / 2) == 12 && F::megabytes(28 * mb) == 28 &&
+                           F::megabytes((std::int64_t)F::DEBUG_MOST) == 32;
+        allPassed &= check(sizes, "an upload's sizes in whole MB, rounded down, 1 at least");
+    }
+}
+
+void checkPanelPictures(bool& allPassed) {
+    // The app's own pictures of the rock panel (PanelKeep.h): one per
+    // rock, one of a panel seen and not read, a ring of twenty
+    {
+        using SCMiner::PanelKeep;
+        const cv::Size screen(5120, 1440);
+        // a look: the labels where the MOLE pilot seat has them on his
+        // screen (17 November 2026), read or not, the mass as read
+        auto lookAt = [](bool found, const std::string& mass) {
+            SCMiner::ScanPanel p;
+            p.labels = cv::Point(3056, 680);
+            p.labelScale = 1.0;
+            p.labelGlyph = SCMiner::FIVE_PANEL;
+            p.found = found;
+            p.massText = mass;
+            if (found) {
+                p.stats.mass = (float)std::atof(mass.c_str());
+                p.figuresRead = 3;
+            }
+            return p;
+        };
+        const SCMiner::ScanPanel nothing;
+        // A sequence of looks 0.7 s apart, as a player scans rocks in a
+        // cluster: on the PTU (5.0) the masses of the twenty pictures the
+        // PTU build kept in two minutes on 17 November 2026 - panels still
+        // scanning (000, its zeros read as eights), rocks looked at again,
+        // 40024 read as 48824 - then the masses LIVE gave (4.10.3): a
+        // blank look, a numeral misread, 12560 read as 18568
+        const std::vector<std::pair<bool, std::string>> five = {
+            {false, "000"},  {false, "088"},  {true, "8728"},  {true, "8728"},  {true, "8720"},
+            {true, "25612"}, {true, "25512"}, {true, "19554"}, {true, "25612"}, {true, "40024"},
+            {true, "48824"}, {false, ""},     {true, "19554"}, {false, "000"},  {true, "40024"}};
+        const std::vector<std::pair<bool, std::string>> live = {
+            {true, "11294"}, {true, "11294"}, {false, ""},     {true, "11284"}, {true, "5891"}, {true, "11294"},
+            {true, "5891"},  {true, "12560"}, {true, "12568"}, {true, "18568"}, {true, "5891"}};
+        PanelKeep keep;
+        double t = 0;
+        std::string rocks;
+        int unreadKept = 0;
+        for (const auto& looks : {five, live}) {
+            for (const auto& [found, mass] : looks) {
+                const PanelKeep::Kept kept = keep.look(lookAt(found, mass), screen, t += 0.7);
+                if (kept == PanelKeep::Kept::Rock) rocks += " " + mass;
+                if (kept == PanelKeep::Kept::Unread) unreadKept++;
+            }
+        }
+        allPassed &= check(rocks == " 8728 25612 19554 40024 11294 5891 12560" && unreadKept == 0,
+                           "the panel's pictures: one per rock on a sequence of looks - none for a mass a numeral "
+                           "off, a zero read as an eight, a rock looked at again, a panel still scanning (got" +
+                               rocks + ", " + std::to_string(unreadKept) + " unread)");
+
+        // A panel whose labels are found and figures not: one picture once
+        // it stays so for five seconds, no more while it stays - an hour
+        // of looks - one a minute at most, none for a rock kept already
+        PanelKeep seen;
+        double s = 0;
+        int early = 0, hour = 0, back = 0, soon = 0, golem = 0, broken = 0;
+        auto unreadLook = [&](const std::string& mass) {
+            return seen.look(lookAt(false, mass), screen, s += 0.7) == PanelKeep::Kept::Unread;
+        };
+        for (int i = 0; i < 6; i++) early += unreadLook("");                           // 4.2 s
+        for (int i = 0; i < 5143; i++) hour += unreadLook("");                         // an hour
+        for (int i = 0; i < 18; i++) seen.look(nothing, screen, s += 0.7);             // away 12.6 s
+        for (int i = 0; i < 10; i++) back += unreadLook("");                           // back: one
+        for (int i = 0; i < 18; i++) seen.look(nothing, screen, s += 0.7);
+        for (int i = 0; i < 10; i++) soon += unreadLook("");                           // inside the minute
+        for (int i = 0; i < 18; i++) seen.look(nothing, screen, s += 0.7);
+        seen.look(lookAt(true, "4097"), screen, s += 70);                              // a rock read...
+        for (int i = 0; i < 20; i++) golem += unreadLook("4097");                       // ...its figures red
+        for (int i = 0; i < 18; i++) seen.look(nothing, screen, s += 0.7);
+        for (int round = 0; round < 4; round++) {                                      // read now and then
+            for (int i = 0; i < 6; i++) broken += unreadLook("");
+            seen.look(lookAt(true, std::to_string(20000 + round * 3000)), screen, s += 0.7);
+        }
+        allPassed &= check(early == 0 && hour == 1 && back == 1 && soon == 0 && golem == 0 && broken == 0,
+                           "a panel seen and not read: one picture once it stays unread for five seconds, none more "
+                           "in an hour of looks at it, one a minute at most, none for a rock pictured already or "
+                           "between readings (got " + std::to_string(early) + " " + std::to_string(hour) + " " +
+                               std::to_string(back) + " " + std::to_string(soon) + " " + std::to_string(golem) + " " +
+                               std::to_string(broken) + ")");
+
+        // The ring in a folder of its own: twenty-one pictures, the 21st
+        // in the first's place; a new start goes on after the newest file;
+        // the .txt says what it is
+        namespace fs = std::filesystem;
+        std::error_code ec;
+        const TempFolder temp("panelkeep");
+        const fs::path& folder = temp.path();
+        cv::Mat frame(screen, CV_8UC3, cv::Scalar(0, 0, 0));
+        cv::putText(frame, "MASS: 11294", cv::Point(3056, 700), cv::FONT_HERSHEY_SIMPLEX, 0.7, cv::Scalar(0, 140, 255), 2);
+        PanelKeep::About about;
+        about.channel = "LIVE";
+        about.ship = "ARGO MOLE";
+        about.seated = true;
+        about.toneMapped = true;
+        PanelKeep rings;
+        std::vector<std::string> names;
+        bool wrote = true;
+        for (int i = 0; i < 21; i++) {
+            std::string name;
+            wrote &= rings.write(folder.string(), frame, lookAt(true, "11294"),
+                                 i == 20 ? PanelKeep::Kept::Unread : PanelKeep::Kept::Rock, about, &name);
+            names.push_back(name);
+        }
+        int files = 0;
+        for (fs::directory_iterator it(folder, ec), done; !ec && it != done; it.increment(ec)) files++;
+        const std::string first = readFile(folder / "panel5_1.txt"), second = readFile(folder / "panel5_2.txt");
+        const bool named = names.size() == 21 && names[0] == "panel5_1" && names[19] == "panel5_20" &&
+                           names[20] == "panel5_1";
+        const bool told = first.find("frame 5120x1440") == 0 && first.find("\ntone mapped 1") != std::string::npos &&
+                          first.find("\nkept unread") != std::string::npos &&
+                          first.find("\npanel 5.0") != std::string::npos &&
+                          first.find("\nship ARGO MOLE, seated") != std::string::npos &&
+                          first.find("\nchannel LIVE") != std::string::npos &&
+                          second.find("\nkept rock 11294") != std::string::npos;
+        // a new start: panel5_7 the newest file
+        const auto now = fs::file_time_type::clock::now();
+        fs::last_write_time(folder / "panel5_7.png", now + std::chrono::hours(1), ec);
+        PanelKeep restarted;
+        const int next = restarted.nextNumber(folder.string());
+        const cv::Mat back1 = cv::imread((folder / "panel5_1.png").string());
+        const cv::Rect cut = PanelKeep::cut(lookAt(true, "11294"), screen);
+        allPassed &= check(wrote && named && files == 40 && told && next == 8 && back1.cols == cut.width &&
+                               back1.rows == cut.height,
+                           "the panel's pictures go round a ring of twenty, panel5_<n>: the 21st takes the first's "
+                           "place, a new start goes on after the newest file, each .txt says what it is (got " +
+                               std::to_string(files) + " files, next " + std::to_string(next) + ")");
+        if (!named || !told) {
+            std::cout << "    names: " << (names.size() > 20 ? names[20] : std::string("-"))
+                      << "\n    panel5_1.txt: " << first << std::endl;
+        }
+    }
+}
+
+void checkDebugZip(bool& allPassed) {
+    // ...and the debug folder that goes with a bug report, as a zip
+    // (DebugZip.h): a made-up folder of a made-up user, "Mining"
+    {
+        namespace D = SCMiner::DebugZip;
+        namespace fs = std::filesystem;
+        std::error_code ec;
+        const TempFolder temp("debugzip");
+        const fs::path& folder = temp.path();
+        fs::create_directories(folder / "uex_sent", ec);
+        fs::create_directories(folder / "recording", ec);
+        auto put = [&](const std::string& name, const std::string& bytes) { writeFile(folder / name, bytes); };
+        const D::Masks masks{"C:\\Users\\Mining", "Mining"};
+        const std::string session = "Bedrock 3.0.4  2026-11-16 20:15:00\n"
+                                    "program: C:\\Bedrock\n"
+                                    "data:    C:\\Users\\Mining\\AppData\\Local\\Bedrock\n"
+                                    "laser: Mining laser\n";
+        put("session.txt", session);
+        put("region_config.txt", "x=1650\ngamelog=C:/Users/Mining/Games/StarCitizen/LIVE/Game.log\n");
+        put("rock_scans.csv", "observed,ore,mass\n1794000000,Taranite,25005\n");
+        put("rock_readings.csv", "time,ore,mass\n20:15:00.120,Taranite,25005\n");
+        // a scan log of 3 MiB, its lines of different lengths
+        const std::string logHeader = "time,slot,result,value,confidence\n";
+        std::string scanLog = logHeader;
+        for (int i = 0; scanLog.size() < 3 * 1024 * 1024; i++) {
+            scanLog += "20:15:" + std::to_string(10 + i % 50) + ",1,ok," + std::to_string(i) + "," +
+                       std::string((size_t)(i % 41), '9') + "\n";
+        }
+        put("scan_log.csv", scanLog);
+        // what stays out
+        put("scan_log.old.csv", logHeader + "20:14:59,1,ok,1,99\n");
+        put("rock_readings.old.csv", "time,ore,mass\n");
+        put("panel_miss_1.png", "\x89PNG the whole screen");
+        put("region_3.png", "\x89PNG region");
+        put("uex_sent/a.jpg", "jpg");
+        put("recording/x.mp4", "mp4");
+        // five snapshots: four by the time in their names - written in
+        // another order, their files' times the other way round - and
+        // one named otherwise, by its file's time: now, the newest. The
+        // second newest without its .txt.
+        const std::string note = "data:    C:\\Users\\Mining\\AppData\\Local\\Bedrock\n"
+                                 "snapshot: the game picture at 0,0\n";
+        for (const char* base : {"snapshot_20200103_100000", "snapshot_20200101_100000", "snapshot_20200104_100000",
+                                 "snapshot_20200102_100000"}) {
+            put(std::string(base) + ".png", "\x89PNG " + std::string(20000, base[16]));
+            if (std::string(base) != "snapshot_20200104_100000") put(std::string(base) + ".txt", note);
+        }
+        const auto now = fs::file_time_type::clock::now();
+        for (int day = 1; day <= 4; day++) {
+            fs::last_write_time(folder / ("snapshot_2020010" + std::to_string(day) + "_100000.png"),
+                                now - std::chrono::hours(day), ec);
+        }
+        put("snapshot_manual.png", "\x89PNG " + std::string(30000, 'm'));
+        put("snapshot_manual.txt", note);
+
+        const std::vector<std::string> expected = {
+            "session.txt",         "region_config.txt",   "rock_scans.csv",
+            "rock_readings.csv",   "scan_log.csv",        "snapshot_manual.png",
+            "snapshot_manual.txt", "snapshot_20200104_100000.png", "snapshot_20200103_100000.png",
+            "snapshot_20200103_100000.txt"};
+        auto namesOf = [](const std::vector<D::Entry>& entries) {
+            std::vector<std::string> names;
+            for (const D::Entry& entry : entries) names.push_back(entry.name);
+            return names;
+        };
+        const std::vector<D::Entry> picked = D::pick(folder, masks, SCMiner::Feedback::DEBUG_MOST);
+        const bool order = namesOf(picked) == expected;
+        allPassed &= check(order, "a debug folder's zip takes its texts and the three newest snapshots - by the time in "
+                                  "the name, else the file's - each with its .txt where there is one, and nothing else");
+        if (!order) {
+            std::cout << "    picked:";
+            for (const std::string& name : namesOf(picked)) std::cout << " " << name;
+            std::cout << std::endl;
+        }
+        auto pickedText = [&](const std::string& name) {
+            for (const D::Entry& entry : picked) {
+                if (entry.name == name) return entry.data;
+            }
+            return std::string();
+        };
+
+        const std::string logTail = pickedText("scan_log.csv");
+        bool tail = false;
+        if (logTail.size() > logHeader.size() && logTail.compare(0, logHeader.size(), logHeader) == 0) {
+            const std::string rest = logTail.substr(logHeader.size());
+            const size_t at = scanLog.size() - rest.size();
+            tail = rest.size() <= D::LOG_TAIL && rest.size() > D::LOG_TAIL - 100 && rest.size() < scanLog.size() &&
+                   scanLog.compare(at, rest.size(), rest) == 0 && scanLog[at - 1] == '\n';
+        }
+        allPassed &= check(tail, "the scan log goes as its header and whole lines of its end, 2 MiB at most beside the "
+                                 "header");
+
+        // the user hidden: by Windows' rules and by Linux', whichever
+        // system this is
+        const std::string paths = "data:    C:\\Users\\Mining\\AppData\\Local\\Bedrock\n"
+                                  "gamelog=C:/Users/Mining/Games/StarCitizen/LIVE/Game.log\n"
+                                  "{\"path\": \"C:\\\\Users\\\\Mining\\\\AppData\\\\Local\"}\n"
+                                  "exe: c:\\users\\MINING\\Downloads\\Bedrock\\Bedrock.exe\n"
+                                  "shortcut: C:\\Users\\Mining\\OneDrive\\Desktop\\Bedrock.lnk\n"
+                                  "game: D:\\Games\\mining\\StarCitizen | D:\\Mining2\\x | D:\\Mining.old\n"
+                                  "Mining laser: Mining, the ship's Mining\n";
+        const std::string pathsHidden = "data:    %USERPROFILE%\\AppData\\Local\\Bedrock\n"
+                                        "gamelog=%USERPROFILE%/Games/StarCitizen/LIVE/Game.log\n"
+                                        "{\"path\": \"%USERPROFILE%\\\\AppData\\\\Local\"}\n"
+                                        "exe: %USERPROFILE%\\Downloads\\Bedrock\\Bedrock.exe\n"
+                                        "shortcut: %USERPROFILE%\\OneDrive\\Desktop\\Bedrock.lnk\n"
+                                        "game: D:\\Games\\<user>\\StarCitizen | D:\\Mining2\\x | D:\\Mining.old\n"
+                                        "Mining laser: Mining, the ship's Mining\n";
+        const std::string onWindows = D::masked(paths, masks, D::Rules::Windows);
+        const std::string onLinux =
+            D::masked("/home/mining/.local/share/bedrock | /home/MINING/x | /data/home/mining/y | /mnt/games/mining | "
+                      "mining laser | /home/mining2/z",
+                      D::Masks{"/home/mining", "mining"}, D::Rules::Linux);
+        bool hidden = onWindows == pathsHidden &&
+                      onLinux == "~/.local/share/bedrock | /home/MINING/x | /data/home/<user>/y | /mnt/games/<user> | "
+                                 "mining laser | /home/mining2/z";
+        // ...and in what pick() takes, every text masked by this system's rules
+        for (const D::Entry& entry : picked) {
+            if (entry.name.size() > 4 && entry.name.compare(entry.name.size() - 4, 4, ".png") == 0) continue;
+            hidden = hidden && entry.data.find("\\Mining\\") == std::string::npos &&
+                     entry.data.find("/Mining/") == std::string::npos;
+        }
+        hidden = hidden && pickedText("session.txt") == D::masked(session, masks) &&
+                 pickedText("session.txt").find("laser: Mining laser") != std::string::npos &&
+                 pickedText("snapshot_manual.txt") == D::masked(note, masks);
+        allPassed &= check(hidden, "the user is hidden in the texts: the home folder written with \\, / or \\\\, in "
+                                   "another case, with OneDrive in it, becomes %USERPROFILE% (~ on Linux), the name as "
+                                   "a part of a path <user>; the same word outside a path stays");
+        if (onWindows != pathsHidden) std::cout << "    masked: " << onWindows << std::endl;
+        if (!onLinux.empty() && onLinux[0] != '~') std::cout << "    masked: " << onLinux << std::endl;
+
+        // a limit too small for three snapshots: the oldest of them is
+        // left out and no older one tried instead; the texts go whatever
+        // the limit
+        const size_t whole = D::zipSize(picked);
+        const std::vector<D::Entry> fewer = D::pick(folder, masks, whole - 1);
+        const bool limited =
+            namesOf(fewer) == std::vector<std::string>(expected.begin(), expected.end() - 2) &&
+            D::zipSize(fewer) <= whole - 1 &&
+            namesOf(D::pick(folder, masks, 0)) == std::vector<std::string>(expected.begin(), expected.begin() + 5);
+        allPassed &= check(limited, "a zip too small for three snapshots leaves the oldest of them out, and no older one "
+                                    "in its place; the texts go whatever the limit");
+
+        // the zip, read back
+        const std::string packed = D::zip(picked);
+        std::vector<D::Entry> back;
+        std::string why;
+        bool same = D::unzip(packed, back, why) && back.size() == picked.size() && packed.size() == whole &&
+                    D::zip(picked) == packed;
+        for (size_t i = 0; same && i < back.size(); i++) {
+            same = back[i].name == "debug/" + picked[i].name && back[i].data == picked[i].data;
+        }
+        // the UTF-8 flag (bit 11) in the first local header and the first central one
+        auto byteAt = [&](size_t at) { return at < packed.size() ? (size_t)(unsigned char)packed[at] : (size_t)0; };
+        const size_t central = packed.size() < 22 ? 0
+                                                  : byteAt(packed.size() - 6) | byteAt(packed.size() - 5) << 8 |
+                                                        byteAt(packed.size() - 4) << 16 | byteAt(packed.size() - 3) << 24;
+        const bool flagged = packed.compare(0, 4, "PK\x03\x04") == 0 && (byteAt(7) & 0x08) != 0 &&
+                             byteAt(central) == 'P' && byteAt(central + 2) == 1 && (byteAt(central + 9) & 0x08) != 0;
+        // no entries: the end record alone; names beyond ASCII and every
+        // byte value; the time to two seconds
+        std::vector<D::Entry> none{D::Entry{}};
+        const std::string empty = D::zip({});
+        const bool emptyZip = empty.size() == 22 && empty.compare(0, 4, "PK\x05\x06") == 0 && D::zipSize({}) == 22 &&
+                              D::unzip(empty, none, why) && none.empty();
+        std::string bytes;
+        for (int i = 0; i < 256; i++) bytes += (char)i;
+        const std::vector<D::Entry> own = {{"a.txt", "abc", 1794000000}, {"b \xC3\xA4.png", bytes, 1794000002}};
+        const std::string ownZip = D::zip(own);
+        std::vector<D::Entry> ownBack;
+        const bool ownSame = D::unzip(ownZip, ownBack, why) && ownBack.size() == 2 && ownBack[0].name == "debug/a.txt" &&
+                             ownBack[0].data == "abc" && ownBack[0].written == 1794000000 &&
+                             ownBack[1].name == "debug/b \xC3\xA4.png" && ownBack[1].data == bytes &&
+                             ownBack[1].written == 1794000002 && D::zipSize(own) == ownZip.size();
+        // a changed byte fails its CRC; zip's own CRC-32 against the
+        // known one; ZIP64's count refused
+        std::string broken = ownZip;
+        broken[30 + 11] ^= 0x20;   // "abc" after the 30 bytes of its header and its name, debug/a.txt
+        std::vector<D::Entry> brokenBack;
+        std::string brokenWhy;
+        const bool caught = !D::unzip(broken, brokenBack, brokenWhy) && brokenBack.empty() &&
+                            brokenWhy.find("CRC") != std::string::npos;
+        const bool crc = D::crc32("123456789") == 0xCBF43926u && D::crc32("") == 0;
+        const bool counted = D::zipSize(std::vector<D::Entry>(65534, D::Entry{"x", "", 0})) == 65534u * (30 + 7 + 46 + 7) + 22 &&
+                             D::zip(std::vector<D::Entry>(65535, D::Entry{"x", "", 0})).empty() &&
+                             D::zipSize(std::vector<D::Entry>(65535, D::Entry{"x", "", 0})) == 0;
+        allPassed &= check(same && flagged && emptyZip && ownSame && caught && crc && counted,
+                           "the zip reads back entry by entry, byte for byte, under debug/ with the UTF-8 flag, the same "
+                           "bytes for the same files; no entries make an empty zip of 22 bytes; a changed byte fails its "
+                           "CRC; 65,535 entries are refused");
+        if (!same || !ownSame) std::cout << "    unzip: " << why << std::endl;
+
+        // a text over its limit: whole lines of its end, within the limit
+        // also where the mask is longer than the name it hides
+        std::string longText;
+        for (int i = 0; longText.size() < D::WHOLE_MOST + D::WHOLE_MOST / 2; i++) {
+            longText += "line " + std::to_string(i) + ": D:\\Al\\Games\\" + std::string((size_t)(i % 29), 'x') + "\n";
+        }
+        put("session.txt", longText);
+        const D::Masks al{"C:\\Users\\Al", "Al"};
+        const std::vector<D::Entry> texts = D::pick(folder, al, 0);
+        bool cutWhole = !texts.empty() && texts[0].name == "session.txt";
+        if (cutWhole) {
+            const std::string& cut = texts[0].data;
+            const std::string all = D::masked(longText, al);
+            cutWhole = cut.size() <= D::WHOLE_MOST && cut.size() > D::WHOLE_MOST - 100 && all.size() > cut.size() &&
+                       all.compare(all.size() - cut.size(), cut.size(), cut) == 0 &&
+                       all[all.size() - cut.size() - 1] == '\n' && cut.find("\\Al\\") == std::string::npos &&
+                       cut.find("\\<user>\\") != std::string::npos;
+        }
+        allPassed &= check(cutWhole, "a text over its limit goes as whole lines of its end, within the limit also where "
+                                     "<user> is longer than the name it hides");
+    }
+
+    // ...with the rock panel's cuts (PanelKeep.h): the ten newest by the
+    // file's time after the snapshots, each with its .txt masked; the
+    // whole screen (panel_miss_<n>.png) stays out
+    {
+        namespace D = SCMiner::DebugZip;
+        namespace fs = std::filesystem;
+        std::error_code ec;
+        const TempFolder temp("debugzip_cuts");
+        const fs::path& folder = temp.made();
+        auto put = [&](const std::string& name, const std::string& bytes) { writeFile(folder / name, bytes); };
+        // the home folder by this system's rules, as pick() masks it
+        // (Linux: ~)
+        const bool windowsRules = D::RULES_HERE == D::Rules::Windows;
+        const std::string homePath =
+            windowsRules ? "C:\\Users\\Mining\\AppData\\Local\\Bedrock" : "/home/mining/.local/share/bedrock";
+        const std::string homeLeak = windowsRules ? "\\Mining\\" : "/mining/";
+        const std::string homeMark = windowsRules ? "%USERPROFILE%" : "~/";
+        const D::Masks masks = windowsRules ? D::Masks{"C:\\Users\\Mining", "Mining"} : D::Masks{"/home/mining", "mining"};
+        put("session.txt", "data:    " + homePath + "\n");
+        put("snapshot_20200101_100000.png", "\x89PNG " + std::string(20000, 's'));
+        put("snapshot_20200101_100000.txt", "snapshot\n");
+        put("panel_miss_1.png", "\x89PNG " + std::string(50000, 'w'));
+        put("panel_01.png", "\x89PNG not a ring's");
+        // fifteen cuts, their times in another order than their numbers:
+        // the k-th of `order` k minutes old
+        const std::vector<std::string> order = {"panel_3",  "panel5_2", "panel_12", "panel_1",  "panel5_1",
+                                                "panel_7",  "panel_2",  "panel_11", "panel_4",  "panel_9",
+                                                "panel5_3", "panel_5",  "panel_6",  "panel_8",  "panel_10"};
+        const auto now = fs::file_time_type::clock::now();
+        for (size_t k = 0; k < order.size(); k++) {
+            put(order[k] + ".png", "\x89PNG " + std::string(30000, (char)('a' + k)));
+            put(order[k] + ".txt", "frame 5120x1440\nkept rock 1129" + std::to_string(k) + "\nread " + homePath + "\n");
+            fs::last_write_time(folder / (order[k] + ".png"), now - std::chrono::minutes(k + 1), ec);
+        }
+        std::vector<std::string> expected = {"session.txt", "snapshot_20200101_100000.png",
+                                             "snapshot_20200101_100000.txt"};
+        for (size_t k = 0; k < 10; k++) {
+            expected.push_back(order[k] + ".png");
+            expected.push_back(order[k] + ".txt");
+        }
+        auto namesOf = [](const std::vector<D::Entry>& entries) {
+            std::vector<std::string> names;
+            for (const D::Entry& entry : entries) names.push_back(entry.name);
+            return names;
+        };
+        const std::vector<D::Entry> picked = D::pick(folder, masks, SCMiner::Feedback::DEBUG_MOST);
+        bool masked = true;
+        for (const D::Entry& entry : picked) {
+            if (entry.name.size() > 4 && entry.name.compare(entry.name.size() - 4, 4, ".txt") == 0) {
+                masked = masked && entry.data.find(homeLeak) == std::string::npos;
+            }
+        }
+        const bool tenNewest = namesOf(picked) == expected && masked &&
+                               picked.size() > 4 && picked[4].data.find(homeMark) != std::string::npos;
+        allPassed &= check(tenNewest, "a debug folder's zip takes the ten newest panel cuts after the snapshots, newest "
+                                      "first by the file's time, each with its .txt masked; not the whole screen");
+        if (namesOf(picked) != expected) {
+            std::cout << "    picked:";
+            for (const std::string& name : namesOf(picked)) std::cout << " " << name;
+            std::cout << std::endl;
+        }
+        // ...within its limit: a cut that would take it over is left out,
+        // and no older one in its place
+        const size_t whole = D::zipSize(picked);
+        const std::vector<D::Entry> fewer = D::pick(folder, masks, whole - 1);
+        // (the texts, the snapshot and three cuts; none where fewer came)
+        const std::vector<D::Entry> firstNine(picked.begin(), picked.begin() + (std::min)(picked.size(), (size_t)9));
+        const std::vector<D::Entry> three =
+            picked.size() >= 9 ? D::pick(folder, masks, D::zipSize(firstNine)) : std::vector<D::Entry>();
+        const bool limited = namesOf(fewer) == std::vector<std::string>(expected.begin(), expected.end() - 2) &&
+                             D::zipSize(fewer) <= whole - 1 &&
+                             namesOf(three) == std::vector<std::string>(expected.begin(), expected.begin() + 9);
+        allPassed &= check(limited, "...within the zip's limit: a cut that would take it over is left out, and no "
+                                    "older one in its place");
+    }
+}
+
+void checkTypedFields(bool& allPassed) {
+    // ...typed into fields the window paints itself (TextField.h)
+    {
+        using SCMiner::TextField;
+        namespace T = SCMiner::Chars;
+        TextField field(true, 12);
+        for (char32_t c : std::u32string(U"Hello")) field.type(c);
+        field.type(U'\r');   // Enter
+        field.type(U'x');
+        const bool broke = field.text() == U"Hello\nx" && field.caret() == 7;
+        field.backspace();
+        field.backspace();   // the x, then the line break
+        const bool joined = field.text() == U"Hello" && field.caret() == 5;
+        field.moveTo(1, false);
+        field.moveTo(5, true);   // "ello" marked
+        const bool marks = field.marked() && field.markedText() == U"ello";
+        field.type(U'i');
+        const bool over = field.text() == U"Hi" && !field.marked() && field.caret() == 2;
+        const bool control = !field.type(0x01) && !field.type(0x7F) && field.text() == U"Hi";
+        const bool filled = field.put(U"0123456789ABCDEF") && field.text() == U"Hi0123456789" && !field.type(U'z') &&
+                            !field.put(U"more");
+        TextField one(false, 40);
+        const bool oneLine = one.put(U"a\r\nb\tc") && one.text() == U"a b c" && !one.type(U'\n') && !one.type(U'\r');
+        allPassed &= check(broke && joined && marks && over && control && filled && oneLine,
+                           "a typed field: Enter breaks the line and Backspace joins it again, a letter takes the "
+                           "place of what is marked, and no more goes in than the field holds");
+
+        TextField words(true, 100);
+        words.set(U"rock panel, MOLE");
+        words.left(false, true);
+        const bool w1 = words.caret() == 12;
+        words.left(false, true);
+        const bool w2 = words.caret() == 10;
+        words.left(false, true);
+        const bool w3 = words.caret() == 5;
+        words.right(true, true);
+        const bool w4 = words.caret() == 10 && words.markedText() == U"panel";
+        words.right(false);   // lets go of the mark at its end
+        const bool w5 = words.caret() == 10 && !words.marked();
+        words.markWord(7);
+        const bool w6 = words.markedText() == U"panel";
+        words.markWord(16);
+        const bool w7 = words.markedText() == U"MOLE";
+        words.moveTo(16, false);
+        words.backspace(true);
+        const bool w8 = words.text() == U"rock panel, ";
+        const bool w9 = words.undo() && words.text() == U"rock panel, MOLE" && words.redo() &&
+                        words.text() == U"rock panel, " && !words.redo();
+        for (char32_t c : std::u32string(U"abc")) words.type(c);
+        const bool w10 = words.text() == U"rock panel, abc" && words.undo() && words.text() == U"rock panel, ";
+        words.markAll();
+        const bool w11 = words.markedText() == U"rock panel, " && words.cut() && words.empty() && words.undo() &&
+                         words.text() == U"rock panel, ";
+        allPassed &= check(w1 && w2 && w3 && w4 && w5 && w6 && w7 && w8 && w9 && w10 && w11,
+                           "a typed field's keys: the caret goes word by word, a double click marks a word, letters "
+                           "typed in a row are one step back, and forward again");
+
+        // ...and as the windows hand them on (FieldKeys.h), the same in the
+        // Feedback page and in every search
+        {
+            using SCMiner::FieldKey;
+            TextField search(false, 40);
+            search.set(U"defiance tactical");
+            char32_t half = 0;
+            const bool all = SCMiner::fieldKey(search, 'A', false, true, nullptr) == FieldKey::Moved &&
+                             search.markFrom() == 0 && search.markTo() == search.text().size();
+            // Ctrl+A comes as a character as well (U+0001): it types nothing
+            const bool ctrlChar = !SCMiner::fieldChar(search, 0x01, half) && search.text() == U"defiance tactical";
+            const bool replaced = SCMiner::fieldChar(search, L'h', half) && search.text() == U"h" && !search.marked();
+            const bool letter = SCMiner::fieldKey(search, 'A', false, false, nullptr) == FieldKey::Other &&
+                                SCMiner::fieldKey(search, VK_ESCAPE, false, false, nullptr) == FieldKey::Other;
+            search.set(U"gold ore");
+            const bool keys = SCMiner::fieldKey(search, VK_HOME, true, false, nullptr) == FieldKey::Moved &&
+                              search.markedText() == U"gold ore" &&
+                              SCMiner::fieldKey(search, VK_DELETE, false, false, nullptr) == FieldKey::Edited &&
+                              search.empty() &&
+                              SCMiner::fieldKey(search, 'Z', false, true, nullptr) == FieldKey::Edited &&
+                              search.text() == U"gold ore";
+            search.set(U"a");
+            const bool halves = !SCMiner::fieldChar(search, 0xD83D, half) && SCMiner::fieldChar(search, 0xDE00, half) &&
+                                search.text() == U"a\U0001F600";
+            allPassed &= check(all && ctrlChar && replaced && letter && keys && halves,
+                               "a search field's keys: Ctrl+A marks all of it and the next letter takes its place, "
+                               "Shift+Home marks back to the start, Delete takes it out, Ctrl+Z brings it back; a "
+                               "letter without Ctrl and Esc are the window's");
+        }
+
+        const std::string faceBytes = "a\xF0\x9F\x98\x80" "b";   // U+1F600 between two letters
+        const std::u32string face = T::fromUtf8(faceBytes);
+        const std::wstring wide = T::toWide(face);
+        const bool one32 = face.size() == 3 && face[1] == 0x1F600 && T::toUtf8(face) == faceBytes &&
+                           T::fromWide(wide) == face && wide.size() == (sizeof(wchar_t) == 2 ? 4u : 3u);
+        const bool half = T::fromWide(std::wstring(1, (wchar_t)0xD83D)) == std::u32string(1, (char32_t)0xFFFD) &&
+                          T::toUtf8(std::u32string(1, (char32_t)0xD83D)) == "\xEF\xBF\xBD";
+        TextField two(true, 2);
+        two.put(face);   // room for two of the three
+        const bool counted = two.text() == face.substr(0, 2);
+        two.backspace();
+        allPassed &= check(one32 && half && counted && two.text() == U"a",
+                           "a character beyond the Basic Multilingual Plane is one place in a typed field and on "
+                           "its way to UTF-8 and back; half a surrogate pair is none");
+
+        // the lines of a field ten letters wide, a letter one wide
+        const SCMiner::TextWidth each = [](size_t from, size_t to) { return (float)(to - from); };
+        const std::u32string text = U"alpha beta gamma\n\nabcdefghijkl";
+        const std::vector<SCMiner::TextLine> lines = SCMiner::wrapLines(text, 10.0f, each);
+        const auto is = [&](size_t k, size_t from, size_t to, bool hard) {
+            return k < lines.size() && lines[k].from == from && lines[k].to == to && lines[k].hard == hard;
+        };
+        const bool laid = lines.size() == 5 && is(0, 0, 11, false) && is(1, 11, 16, true) && is(2, 17, 17, true) &&
+                          is(3, 18, 28, false) && is(4, 28, 30, true);
+        const bool carets = laid && SCMiner::lineOfCaret(lines, 11, false) == 1 && SCMiner::lineOfCaret(lines, 16, false) == 1 &&
+                            SCMiner::lineOfCaret(lines, 17, false) == 2 && SCMiner::lineOfCaret(lines, 28, false) == 4 &&
+                            SCMiner::lineOfCaret(lines, 28, true) == 3 && SCMiner::lineOfCaret(lines, 30, false) == 4;
+        const bool ends = laid && SCMiner::lineEnd(text, lines[0]) == 10 && SCMiner::lineEnd(text, lines[1]) == 16 &&
+                          SCMiner::lineEnd(text, lines[3]) == 28;
+        const SCMiner::CaretX intoLine1 = [&](size_t at) { return each(lines[1].from, at); };
+        const bool places = laid && SCMiner::placeAt(lines[1], 2.4f, intoLine1) == 13 &&
+                            SCMiner::placeAt(lines[1], 2.6f, intoLine1) == 14 &&
+                            SCMiner::placeAt(lines[1], 99.0f, intoLine1) == 16 &&
+                            SCMiner::placeAt(lines[1], -3.0f, intoLine1) == 11;
+        const std::vector<SCMiner::TextLine> spaces = SCMiner::wrapLines(U"aaaa      ", 5.0f, each);
+        const std::vector<SCMiner::TextLine> none = SCMiner::wrapLines(U"", 5.0f, each);
+        const std::vector<SCMiner::TextLine> last = SCMiner::wrapLines(U"a\n", 5.0f, each);
+        const bool edges = spaces.size() == 1 && spaces[0].to == 10 && none.size() == 1 && none[0].to == 0 &&
+                           last.size() == 2 && last[1].from == 2 && last[1].to == 2;
+        allPassed &= check(laid && carets && ends && places && edges,
+                           "a typed field's lines break behind the last word that fits and inside a word wider than "
+                           "the field; the caret stands at a broken line's end or at the next one's start");
+    }
+}
+
+void checkGadgetOnRock(bool& allPassed) {
+    // The gadget: what the panel prints with it on, taken back
+    const SCMiner::MiningGadget* sabir = SCMiner::gadgetById("shin_sabir");
+    SCMiner::RockStats rock;
+    rock.mass = 21470;
+    rock.resistance = 56;
+    rock.instability = 12.4f;
+    rock.ore = "SAVRILIUM (ORE)";
+    const SCMiner::RockStats printed = SCMiner::withGadget(rock, sabir);
+    const SCMiner::RockStats back = SCMiner::withoutGadget(printed, sabir);
+    SCMiner::RockStats iron = rock;
+    iron.mass = 8000;
+    iron.ore = "IRON (ORE)";
+    SCMiner::GadgetOnRock on;
+    on.gadget = sabir;
+    on.oreWord = "Savrilium";
+    const SCMiner::RockStats first = on.take(iron);          // another ore: not the rock it went on
+    const bool leftAlone = !on.onView && on.mass == 0 && first.resistance == iron.resistance;
+    const SCMiner::RockStats own1 = on.take(printed);        // the first of its ore: taken for it
+    const bool takenBack = on.onView && std::abs(own1.resistance - 56.0f) < 0.01f &&
+                           std::abs(own1.instability - 12.4f) < 0.01f;
+    const SCMiner::RockStats next = on.take(iron);
+    allPassed &= check(sabir && printed.resistance < 56.0f && std::abs(back.resistance - 56.0f) < 0.01f &&
+                           leftAlone && takenBack && !on.onView && next.resistance == iron.resistance,
+                       "a gadget on a rock: the figures the panel prints with it are taken back to the rock's "
+                       "own, and any other rock is read as it stands");
+
+    // ...and the log's lines for it
+    SCMiner::GameState::Event placed, inHand, another;
+    const bool p = SCMiner::GameState::parse(
+        "<2026-09-12T09:08:24.458Z> [Notice] <[ActorState] Place> [ACTOR STATE][CSCActorControlAdditiveStatePlace::"
+        "DoPlace] 'Somebody' [204700000001] placed 'Mining_Gadget_SHIN_Sabir_800000000101' [800000000101] on "
+        "entity 'MineableRock_AsteroidLegendary_Savrilium_812345675858' [812345675858] [Team_ActorFeatures][Actor]",
+        &placed);
+    const bool h = SCMiner::GameState::parse(
+        "<2026-09-12T09:08:52.480Z> [Notice] <AttachmentReceived> Player[Somebody] Attachment[Mining_Gadget_SHIN_"
+        "Sabir_800000000101, Mining_Gadget_SHIN_Sabir, 800000000101] Status[persistent] Port[weapon_attach_hand_"
+        "right] Elapsed[49.816944] [Team_CoreGameplayFeatures][Inventory]",
+        &inHand);
+    another = inHand;
+    another.gadgetEntity = "804707040000";
+    SCMiner::GameState state;
+    const bool went = state.apply(placed) && state.gadgetOnRock() == "Mining_Gadget_SHIN_Sabir" &&
+                      state.gadgetRock() == "MineableRock_AsteroidLegendary_Savrilium";
+    const bool stays = !state.apply(another) && !state.apply(placed) && !state.gadgetOnRock().empty();
+    const bool off = state.apply(inHand) && state.gadgetOnRock().empty() && state.gadgetChanges() == 2;
+    allPassed &= check(p && h && inHand.gadgetInHand && went && stays && off,
+                       "the log says when a gadget goes on a rock, and when that very one is back in the hand");
 }
 
 }  // namespace selftest_detail

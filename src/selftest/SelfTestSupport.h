@@ -247,7 +247,13 @@ struct GdiplusRun {
 // The areas, in the order runSelfTest calls them (src/selftest/<area>Checks.cpp)
 void checkDecimalPoint(bool& allPassed);   // LangChecks.cpp
 void checkBlueprintLog(bool& allPassed);
+// OrdersAndScansChecks.cpp:
 void checkOrdersAndRockScans(bool& allPassed);
+void checkFeedbackMessage(bool& allPassed);
+void checkPanelPictures(bool& allPassed);
+void checkDebugZip(bool& allPassed);
+void checkTypedFields(bool& allPassed);
+void checkGadgetOnRock(bool& allPassed);
 void checkRockContents(bool& allPassed);
 void checkRefineryTerminal(bool& allPassed);
 void checkFabricatorKiosk(bool& allPassed);
