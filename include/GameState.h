@@ -176,7 +176,7 @@ public:
                                    // name: "1902223495" is open space in Stanton (<Update Inventory Location>)
         // The game's version, off the header's server name - 50000 for
         // "ptu-sc-alpha-500-13215521", 41000 for "pub-sc-alpha-4100-..." (as
-        // ContractScan reads it); 0 on any other line
+        // GameLogLine::versionIn reads it for every reader); 0 on any other line
         int game = 0;
         bool any() const {
             return !system.empty() || !ship.empty() || !place.empty() || !target.empty() ||

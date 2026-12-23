@@ -621,8 +621,8 @@ bool GameState::parse(std::string_view line, Event* out) {
         event.stamp = std::string(line.substr(1, 19));
     }
     // Which game wrote the log, in the name of the servers it talks to, as
-    // ContractScan reads it: "@env_session: 'ptu-sc-alpha-500-13215521'"
-    // is 5.0.0, "...-sc-alpha-4100-..." 4.10.0
+    // GameLogLine::versionIn reads it for every reader: "@env_session:
+    // 'ptu-sc-alpha-500-13215521'" is 5.0.0, "...-sc-alpha-4100-..." 4.10.0
     if (!line.empty() && line[0] == '<') {
         if (const int game = GameLogLine::versionIn(line); game > 0) {
             event.game = game;
@@ -893,21 +893,21 @@ bool GameState::applyOwn(const Event& event) {
     // Arrived at a target: the place it is
     auto arriveAt = [&](const std::string& target) {
         const std::string far = jumpDestination(target);
+        const GamePlace place = placeByDestination(target, system_, generation());
         // For rockPlace(): arrived, and somewhere the app names or not
         travelling_ = false;
         rockPlaceFresh();
-        unnamed_ = far.empty() && !placeByDestination(target, system_, generation()).known();
+        unnamed_ = far.empty() && !place.known();
         haloTarget_.clear();
         haloSince_.clear();
         if (!far.empty()) {
             // At the jump point, still on this side; the crossing itself
             // is not logged, the next place seen tells (see jumpTo_)
             jumpTo_ = far;
-            const GamePlace place = placeByDestination(target, system_, generation());
             name(place.name, place.system);
             setPlace(place.name);
             setSystem(place.system);
-        } else if (const GamePlace place = placeByDestination(target, system_, generation()); place.known()) {
+        } else if (place.known()) {
             if (!place.system.empty()) name(place.name, place.system);
             setPlace(place.name);
             if (!place.system.empty()) setSystem(place.system);
@@ -1111,8 +1111,9 @@ void GameState::setGameLog(const std::filesystem::path& log) {
         std::ifstream head(log_, std::ios::binary);
         std::string text;
         for (int n = 0; n < 1000 && game_ == 0 && std::getline(head, text); n++) {
-            Event event;
-            if (parse(text, &event) && event.game > 0) game_ = event.game;
+            if (!text.empty() && text[0] == '<') {
+                if (const int game = GameLogLine::versionIn(text); game > 0) game_ = game;
+            }
         }
     }
     readFrom(from, &offset_, from > 0);
