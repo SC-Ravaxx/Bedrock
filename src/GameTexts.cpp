@@ -418,7 +418,7 @@ bool gameText(const std::filesystem::path& channel, const std::string& language,
     std::string error;
     if (baseText(channel, language, text, error)) return true;
     note = language == ENGLISH ? englishNote(TR_NOOP("Game text unreadable: {0}"), {error})
-                               : englishNote(TR_NOOP("No texts for game language {0} - Nothing written"), {language});
+                               : englishNote(TR_NOOP("Not written - No texts in {0}"), {language});
     return false;
 }
 
