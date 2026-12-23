@@ -18,6 +18,7 @@
 
 #include "CraftingData.h"
 #include "DevTools.h"
+#include "DevSwitch.h"
 #include "FabricatorKiosk.h"
 #include "TextLineReader.h"
 
@@ -190,7 +191,7 @@ int runFabricatorMargins(const std::string& listFile) {
         std::cerr << "no list " << listFile << std::endl;
         return 1;
     }
-    const bool edits = std::getenv("SCMINER_FABRICATOR_EDITS") != nullptr;
+    const bool edits = DEV_ENV("SCMINER_FABRICATOR_EDITS") != nullptr;
     std::cout.setf(std::ios::fixed);
     std::cout.precision(3);
     std::string row;

@@ -47,7 +47,7 @@ static std::vector<SCMiner::Datarunner::Row> shotDatarunnerRows(const std::vecto
     namespace D = SCMiner::Datarunner;
     using SCMiner::Certainty;
     std::vector<D::Row> rows;
-    if (const char* path = std::getenv("SCMINER_DATARUNNER_SHOT")) {
+    if (const char* path = DEV_ENV("SCMINER_DATARUNNER_SHOT")) {
         static SCMiner::TextLineReader reader;
         static const bool loaded = reader.loadEmbedded();
         if (loaded) rows = D::readPicture(std::filesystem::path(path), reader).rows;
@@ -360,7 +360,7 @@ void ShotRun::shootDatarunner() {
                 shot->rows.clear();
                 return shot;
             };
-            if (const char* list = std::getenv("SCMINER_DATARUNNER_VISIT")) {
+            if (const char* list = DEV_ENV("SCMINER_DATARUNNER_VISIT")) {
                 static SCMiner::TextLineReader reader;
                 static const bool loaded = reader.loadEmbedded();
                 std::vector<std::string> seen;

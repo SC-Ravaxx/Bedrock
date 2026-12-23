@@ -1446,9 +1446,9 @@ int runRefineryShare(const std::string& picture, const std::string& service, con
 int runRefinery(const std::vector<std::string>& files, const std::string& drawDir) {
     SCMiner::TextLineReader* lines = panelLines();
     if (!lines) return 1;
-    const char* augment = std::getenv("SCMINER_REFINERY_AUGMENT");
+    const char* augment = DEV_ENV("SCMINER_REFINERY_AUGMENT");
     // every n-th picture only (SCMINER_BENCH_EVERY), for the long runs
-    const char* everyEnv = std::getenv("SCMINER_BENCH_EVERY");
+    const char* everyEnv = DEV_ENV("SCMINER_BENCH_EVERY");
     const int every = everyEnv ? (std::max)(1, std::atoi(everyEnv)) : 1;
     int index = -1;
     if (!drawDir.empty()) {
@@ -1465,7 +1465,7 @@ int runRefinery(const std::vector<std::string>& files, const std::string& drawDi
         if (augment) frame = augmented(frame, augment);
         pictures++;
         const auto t0 = std::chrono::steady_clock::now();
-        const std::vector<SCMiner::RefineryBar> bars = SCMiner::findRefineryBars(frame, std::getenv("SCMINER_EVERY_BAR") != nullptr);
+        const std::vector<SCMiner::RefineryBar> bars = SCMiner::findRefineryBars(frame, DEV_ENV("SCMINER_EVERY_BAR") != nullptr);
         const double f = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
         findMs += f;
         std::cout << std::filesystem::path(file).filename().string() << ": " << bars.size() << " bars, find "
@@ -1523,8 +1523,8 @@ int runRefinery(const std::vector<std::string>& files, const std::string& drawDi
 }
 
 void fabricatorInLight(cv::Mat& frame) {
-    const char* gamma = std::getenv("SCMINER_FABRICATOR_GAMMA");
-    const char* gain = std::getenv("SCMINER_FABRICATOR_GAIN");
+    const char* gamma = DEV_ENV("SCMINER_FABRICATOR_GAMMA");
+    const char* gain = DEV_ENV("SCMINER_FABRICATOR_GAIN");
     const double y = gamma ? std::atof(gamma) : 1.0, g = gain ? std::atof(gain) : 1.0;
     if (frame.empty() || (y == 1.0 && g == 1.0) || y <= 0 || g <= 0) return;
     cv::Mat levels(1, 256, CV_8U);
@@ -1544,7 +1544,7 @@ int runFabricator(const std::string& file, int x, int y) {
     }
     cv::Point pointer(x, y);
     double scale = 1.0;
-    if (const char* f = std::getenv("SCMINER_FABRICATOR_SCALE")) scale = std::atof(f);
+    if (const char* f = DEV_ENV("SCMINER_FABRICATOR_SCALE")) scale = std::atof(f);
     if (scale > 0.1 && scale < 4.0 && std::abs(scale - 1.0) > 1e-6) {
         cv::Mat sized;
         cv::resize(frame, sized, cv::Size(), scale, scale, scale < 1.0 ? cv::INTER_AREA : cv::INTER_CUBIC);
@@ -1620,7 +1620,7 @@ int runFabricator(const std::string& file, int x, int y) {
     }
     // SCMINER_FABRICATOR_BARS=<w>,<w>...: the boxes anywhere in the picture
     // that look like the tooltip of a list with a bar that wide
-    if (const char* widths = std::getenv("SCMINER_FABRICATOR_BARS")) {
+    if (const char* widths = DEV_ENV("SCMINER_FABRICATOR_BARS")) {
         std::stringstream list(widths);
         for (std::string w; std::getline(list, w, ',');) {
             const int width = std::atoi(w.c_str());
@@ -1645,7 +1645,7 @@ int runRefineryReplay(const std::string& dir, const std::string& station, long l
     SCMiner::RefineryOrderBook book;
     // SCMINER_REFINERY_BOOK: a book to start from - orders placed before the
     // pictures, to be seen done and collected in them
-    if (const char* from = std::getenv("SCMINER_REFINERY_BOOK")) {
+    if (const char* from = DEV_ENV("SCMINER_REFINERY_BOOK")) {
         std::cout << "starting from " << from << ": " << (book.load(from) ? book.orders().size() : 0) << " orders"
                   << std::endl;
     }
@@ -1683,7 +1683,7 @@ int runRefineryReplay(const std::string& dir, const std::string& station, long l
         std::cout << std::endl;
     }
     // ...and SCMINER_REFINERY_SAVE: where to keep the book for the next set
-    if (const char* to = std::getenv("SCMINER_REFINERY_SAVE")) book.save(to);
+    if (const char* to = DEV_ENV("SCMINER_REFINERY_SAVE")) book.save(to);
     return 0;
 }
 
