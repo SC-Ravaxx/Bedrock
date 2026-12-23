@@ -19,8 +19,6 @@ namespace SCMiner {
 
 namespace {
 
-const std::string DOT = " \xC2\xB7 ";
-
 // SCU below this is none: what is left of a buy after sales of a fraction
 constexpr double SCU_NONE = 1e-6;
 
@@ -32,8 +30,8 @@ bool endsWith(const std::string& s, const std::string& tail) {
 
 // What a label says after its first " · " (a claim's ship); "" none
 std::string afterDot(const std::string& what) {
-    const size_t dot = what.find(DOT);
-    return dot == std::string::npos ? std::string() : what.substr(dot + DOT.size());
+    const size_t dot = what.find(LABEL_DOT);
+    return dot == std::string::npos ? std::string() : what.substr(dot + LABEL_DOT.size());
 }
 
 // "Sold 35 SCU Quantainium": a sale or a buy, its SCU, its commodity
@@ -177,7 +175,7 @@ WalletActivity activityNow(bool pilot, int turret, const std::string& ship, bool
 }
 
 std::vector<WalletDeal> walletDeals(const std::string& what) {
-    const std::string head = what.substr(0, what.find(DOT));
+    const std::string head = what.substr(0, what.find(LABEL_DOT));
     std::vector<WalletDeal> deals;
     for (size_t from = 0;;) {
         const size_t comma = head.find(", ", from);

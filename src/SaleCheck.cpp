@@ -25,8 +25,6 @@ namespace {
 // whatMade names a change by an event from half a minute before it on
 constexpr long long SALE_NEAR_MS = 30000;
 
-const std::string DOT = " \xC2\xB7 ";
-
 // A name from UEX as one line of the wallet file
 std::string oneLine(std::string text) {
     for (char& c : text) {
@@ -76,7 +74,7 @@ const Trade* saleBehind(long long at, long long delta, const std::string& what, 
         const long long off = std::llabs(e.ms - at * 1000);
         if (e.amount != delta || off > SALE_NEAR_MS) continue;
         // "Sold 35 SCU Quantainium" alone, or with " · <where>" after it
-        if (what != e.what && what.compare(0, e.what.size() + DOT.size(), e.what + DOT) != 0) continue;
+        if (what != e.what && what.compare(0, e.what.size() + LABEL_DOT.size(), e.what + std::string(LABEL_DOT)) != 0) continue;
         if (!found || off < nearest) {
             found = &t;
             nearest = off;
@@ -116,7 +114,7 @@ bool checkSalesWaiting(Wallet& wallet, std::vector<long long>& waiting, const st
 }
 
 std::string saleLine(const SaleCheck& check) {
-    return std::to_string(check.under) + " " + oneLine(check.system) + DOT + oneLine(check.terminal);
+    return std::to_string(check.under) + " " + oneLine(check.system) + std::string(LABEL_DOT) + oneLine(check.terminal);
 }
 
 bool readSaleLine(const std::string& rest, SaleCheck& out) {
@@ -124,11 +122,11 @@ bool readSaleLine(const std::string& rest, SaleCheck& out) {
     int under = -1;
     std::string names;
     if (!(words >> under) || under < 0 || !std::getline(words >> std::ws, names)) return false;
-    const size_t dot = names.find(DOT);
+    const size_t dot = names.find(LABEL_DOT);
     if (dot == 0 || dot == std::string::npos) return false;
     out.under = under;
     out.system = names.substr(0, dot);
-    out.terminal = names.substr(dot + DOT.size());
+    out.terminal = names.substr(dot + LABEL_DOT.size());
     return true;
 }
 

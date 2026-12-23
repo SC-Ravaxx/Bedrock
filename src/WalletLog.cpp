@@ -81,7 +81,7 @@ std::string eachText(double each) {
     return t;
 }
 
-std::string labelOf(const MoneyEvent& e) { return e.where.empty() ? e.what : e.what + " \xC2\xB7 " + e.where; }
+std::string labelOf(const MoneyEvent& e) { return e.where.empty() ? e.what : e.what + std::string(LABEL_DOT) + e.where; }
 
 }  // namespace
 
@@ -134,7 +134,7 @@ std::vector<MoneyEvent> WalletLog::named() {
         e.what = renamed(e.what);   // (read before the texts were known)
         if (e.ship.empty()) continue;
         const std::string cls = ships_.classOf(e.ship);
-        if (!cls.empty()) e.what += " \xC2\xB7 " + shipName(cls, vehicles_);
+        if (!cls.empty()) e.what += std::string(LABEL_DOT) + shipName(cls, vehicles_);
     }
     return out;
 }
@@ -159,13 +159,12 @@ std::string WalletLog::itemName(const std::string& itemClass) {
 // "Bought 1,000 × <item> · 30 each", "Sold <item>": the item between the verb
 // (and the count) and the first " · ", or the end
 std::string WalletLog::renamed(const std::string& what) {
-    static const std::string TIMES = " \xC3\x97 ", DOT = " \xC2\xB7 ";
     for (const std::string verb : {"Bought ", "Sold "}) {
         if (what.compare(0, verb.size(), verb) != 0) continue;
         size_t from = verb.size();
-        const size_t dot = what.find(DOT, from);
-        const size_t times = what.find(TIMES, from);
-        if (times != std::string::npos && times < dot) from = times + TIMES.size();
+        const size_t dot = what.find(LABEL_DOT, from);
+        const size_t times = what.find(LABEL_TIMES, from);
+        if (times != std::string::npos && times < dot) from = times + LABEL_TIMES.size();
         const size_t to = dot == std::string::npos ? what.size() : dot;
         const std::string item = what.substr(from, to - from);
         const std::string name = itemName(item);
@@ -200,18 +199,18 @@ bool WalletLog::purchase(std::string_view line, std::vector<MoneyEvent>& out) {
     const long long quantity = std::atoll(field(line, "quantity[").c_str());
     if (!(paid > 0)) return false;
     const std::string what = std::string(sold ? "Sold " : "Bought ") +
-                             (quantity > 1 ? grouped(quantity) + " \xC3\x97 " : "") + itemName(item);
+                             (quantity > 1 ? grouped(quantity) + std::string(LABEL_TIMES) : "") + itemName(item);
     out.clear();
     MoneyEvent all;
     all.ms = ms;
     all.amount = (sold ? 1 : -1) * std::llround(paid);
-    all.what = quantity > 1 ? what + " \xC2\xB7 " + eachText(paid / (double)quantity) + " each" : what;
+    all.what = quantity > 1 ? what + std::string(LABEL_DOT) + eachText(paid / (double)quantity) + " each" : what;
     out.push_back(all);
     if (quantity > 1) {
         // (the price as one piece's)
         MoneyEvent each = all;
         each.amount = (sold ? 1 : -1) * std::llround(paid * (double)quantity);
-        each.what = what + " \xC2\xB7 " + eachText(paid) + " each";
+        each.what = what + std::string(LABEL_DOT) + eachText(paid) + " each";
         out.push_back(each);
     }
     return true;
@@ -313,9 +312,9 @@ std::string walletKindOf(const std::string& what) {
     if (what.find(" SCU ") != std::string::npos) return WalletKind::COMMODITIES;
     // a shop's: the item, without how many and what one cost
     std::string item = what.substr(what.find(' ') + 1);
-    const size_t times = item.find(" \xC3\x97 ");
-    if (times != std::string::npos) item.erase(0, times + 4);
-    const size_t dot = item.find(" \xC2\xB7 ");
+    const size_t times = item.find(LABEL_TIMES);
+    if (times != std::string::npos) item.erase(0, times + LABEL_TIMES.size());
+    const size_t dot = item.find(LABEL_DOT);
     if (dot != std::string::npos) item.erase(dot);
     for (const MiningLaser& l : MINING_LASERS) {
         if (item == l.name) return WalletKind::MINING_GEAR;
@@ -367,7 +366,7 @@ std::string whatMade(long long at, long long delta, const std::vector<MoneyEvent
             what += e->what;
             if (e->where != where) where.clear();
         }
-        return where.empty() ? what : what + " \xC2\xB7 " + where;
+        return where.empty() ? what : what + std::string(LABEL_DOT) + where;
     };
     for (size_t i = 0; i < n; i++) {
         for (size_t j = i + 1; j < n; j++) {

@@ -16,9 +16,8 @@ namespace {
 // The place a label ends with - the `where` whatMade puts after its last " · ": "Sold 35 SCU Quantainium · ARC-L1
 // Wide Forest Station" -; "" where it names none
 std::string placeOf(const std::string& what) {
-    static const std::string DOT = " \xC2\xB7 ";
-    const size_t dot = what.rfind(DOT);
-    return dot == std::string::npos ? std::string() : TextTools::trimmed(what.substr(dot + DOT.size()));
+    const size_t dot = what.rfind(LABEL_DOT);
+    return dot == std::string::npos ? std::string() : TextTools::trimmed(what.substr(dot + LABEL_DOT.size()));
 }
 
 // Whether two places are one: where Bedrock knows both, by where they stand (navPoint, as a sale's check finds its

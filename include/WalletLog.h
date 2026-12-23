@@ -38,6 +38,12 @@
 
 namespace SCMiner {
 
+// The separators of a label's parts - "Sold 35 SCU Quantainium · ARC-L1 Wide
+// Forest Station", "Bought 1,000 × <item> · 30 each" -: wallet.txt keeps them
+// (the L lines, and a P line's system and terminal), and the labels' readers
+// split at them
+inline constexpr std::string_view LABEL_DOT = " \xC2\xB7 ", LABEL_TIMES = " \xC3\x97 ";
+
 struct MoneyEvent {
     long long ms = 0;        // when, in milliseconds since 1970, UTC
     long long amount = 0;    // what it came to, aUEC, signed as the balance moves; 0 where not said
