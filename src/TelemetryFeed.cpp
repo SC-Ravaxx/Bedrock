@@ -7,54 +7,12 @@
 #include <cstdint>
 #include <ctime>
 
-#ifdef _WIN32
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <winsock2.h>
-#include <ws2tcpip.h>
-#ifdef _MSC_VER
-#pragma comment(lib, "ws2_32.lib")
-#endif
-namespace {
-using Socket = SOCKET;
-constexpr Socket NO_SOCKET = INVALID_SOCKET;
-void closeSocket(Socket s) { closesocket(s); }
-bool wouldBlock() {
-    const int e = WSAGetLastError();
-    return e == WSAEWOULDBLOCK || e == WSAEINPROGRESS;
-}
-void setBlocking(Socket s, bool on) {
-    u_long nonBlocking = on ? 0 : 1;
-    ioctlsocket(s, FIONBIO, &nonBlocking);
-}
-}  // namespace
-#else
-#include <arpa/inet.h>
-#include <cerrno>
-#include <fcntl.h>
-#include <netinet/in.h>
-#include <sys/select.h>
-#include <sys/socket.h>
-#include <sys/time.h>
-#include <unistd.h>
-namespace {
-using Socket = int;
-constexpr Socket NO_SOCKET = -1;
-void closeSocket(Socket s) { ::close(s); }
-bool wouldBlock() { return errno == EINPROGRESS || errno == EWOULDBLOCK; }
-void setBlocking(Socket s, bool on) {
-    const int flags = fcntl(s, F_GETFL, 0);
-    fcntl(s, F_SETFL, on ? (flags & ~O_NONBLOCK) : (flags | O_NONBLOCK));
-}
-}  // namespace
-#endif
+#include "PlainSocket.h"
 
 namespace SCMiner {
 namespace Telemetry {
+
+using namespace PlainSocket;
 
 namespace {
 
@@ -220,28 +178,6 @@ bool actorFrame(Wire w, Frame& out) {
     });
 }
 
-bool netReady() {
-#ifdef _WIN32
-    static const bool ready = [] {
-        WSADATA data;
-        return WSAStartup(MAKEWORD(2, 2), &data) == 0;
-    }();
-    return ready;
-#else
-    return true;
-#endif
-}
-
-bool readable(Socket s, int ms) {
-    fd_set ready;
-    FD_ZERO(&ready);
-    FD_SET(s, &ready);
-    timeval wait{};
-    wait.tv_sec = ms / 1000;
-    wait.tv_usec = (ms % 1000) * 1000;
-    return select((int)s + 1, &ready, nullptr, nullptr, &wait) > 0;
-}
-
 // This machine's port, given `ms` to answer: Windows tries a refused
 // connection on itself again for two seconds
 Socket connectTo(int port, int ms) {
@@ -275,20 +211,6 @@ Socket connectTo(int port, int ms) {
     }
     setBlocking(s, true);
     return s;
-}
-
-bool sendAll(Socket s, const std::string& bytes) {
-    size_t at = 0;
-    while (at < bytes.size()) {
-#ifdef _WIN32
-        const int sent = ::send(s, bytes.data() + at, (int)(bytes.size() - at), 0);
-#else
-        const int sent = (int)::send(s, bytes.data() + at, bytes.size() - at, MSG_NOSIGNAL);
-#endif
-        if (sent <= 0) return false;
-        at += (size_t)sent;
-    }
-    return true;
 }
 
 }  // namespace
@@ -480,7 +402,7 @@ void Feed::run() {
                 if (std::chrono::steady_clock::now() - heard > SILENT) break;
                 continue;
             }
-            const int n = (int)recv(s, chunk.data(), (int)chunk.size(), 0);
+            const int n = recvSome(s, chunk.data(), (int)chunk.size());
             if (n <= 0) break;
             fine = reader.take(chunk.data(), (size_t)n);
             if (!fine) ended = true;

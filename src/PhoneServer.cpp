@@ -16,35 +16,11 @@
 
 #include "../third_party/qrcodegen/qrcodegen.hpp"
 
-#ifdef _WIN32
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
-#include <winsock2.h>
-#include <ws2tcpip.h>
-#ifdef _MSC_VER
-#pragma comment(lib, "ws2_32.lib")
-#endif
-namespace {
-using Socket = SOCKET;
-constexpr Socket NO_SOCKET = INVALID_SOCKET;
-void closeSocket(Socket s) { closesocket(s); }
-}  // namespace
-#else
-#include <arpa/inet.h>
-#include <netinet/in.h>
-#include <sys/select.h>
-#include <sys/socket.h>
-#include <sys/time.h>
-#include <unistd.h>
-namespace {
-using Socket = int;
-constexpr Socket NO_SOCKET = -1;
-void closeSocket(Socket s) { ::close(s); }
-}  // namespace
-#endif
+#include "PlainSocket.h"
 
 namespace SCMiner {
+
+using namespace PlainSocket;
 
 namespace {
 
@@ -65,58 +41,6 @@ constexpr size_t HEAD_MAX = 8192;
 constexpr auto HEAD_WAIT = std::chrono::seconds(5);
 // Devices' connections open at once - a phone has one or two
 constexpr size_t MAX_CLIENTS = 32;
-
-// Windows wants its sockets started, once, before the first is made
-bool netReady() {
-#ifdef _WIN32
-    static const bool ready = [] {
-        WSADATA data;
-        return WSAStartup(MAKEWORD(2, 2), &data) == 0;
-    }();
-    return ready;
-#else
-    return true;
-#endif
-}
-
-void setTimeouts(Socket s, int ms) {
-#ifdef _WIN32
-    const DWORD t = (DWORD)ms;
-    setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&t), sizeof(t));
-    setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, reinterpret_cast<const char*>(&t), sizeof(t));
-#else
-    timeval t{};
-    t.tv_sec = ms / 1000;
-    t.tv_usec = (ms % 1000) * 1000;
-    setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &t, sizeof(t));
-    setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, &t, sizeof(t));
-#endif
-}
-
-bool sendAll(Socket s, const char* data, size_t size) {
-    while (size > 0) {
-        const int chunk = (int)(std::min)(size, (size_t)1 << 20);
-#ifdef _WIN32
-        const int sent = ::send(s, data, chunk, 0);
-#else
-        // (a device gone mid-answer is an error here, not a SIGPIPE that
-        // ends Bedrock)
-        const int sent = (int)::send(s, data, (size_t)chunk, MSG_NOSIGNAL);
-#endif
-        if (sent <= 0) return false;
-        data += sent;
-        size -= (size_t)sent;
-    }
-    return true;
-}
-
-int recvSome(Socket s, char* into, int room) {
-#ifdef _WIN32
-    return ::recv(s, into, room, 0);
-#else
-    return (int)::recv(s, into, (size_t)room, 0);
-#endif
-}
 
 // The answer is sent, and the socket closed so that all of it arrives: the
 // request has been read to its end, so nothing is left unread that would
