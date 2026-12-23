@@ -84,7 +84,8 @@ public:
     std::string itemName(const std::string& itemClass);
     // A purchase's or a sale's words with the item's name where they hold its
     // class ("Bought 1,000 × lbco_rifle_energy_01_mag · 30 each" -> "Bought
-    // 1,000 × Skarnov Rifle Battery (30 cap) · 30 each"); any others as they are
+    // 1,000 × Skarnov Rifle Battery (30 cap) · 30 each"), a contract's with the
+    // game's own title, without the marks written after it; any others as they are
     std::string renamed(const std::string& what);
 
     static constexpr size_t EVENTS_KEPT = 200;
@@ -105,10 +106,10 @@ private:
 
 class Wallet;
 
-// The Wallet's labels that hold an item's class where its name belongs - a
-// purchase read before Bedrock knew where the game's texts are kept the
-// class -, each with the name now, in the file too; how many it changed
-int renameItems(Wallet& wallet, WalletLog& log);
+// The Wallet's labels as WalletLog::renamed has them now, in the file too: a
+// purchase read before Bedrock knew where the game's texts are kept the item's
+// class, a contract the marks after its title (until 3.1.2); how many it changed
+int renameLabels(Wallet& wallet, WalletLog& log);
 
 // A deal at a commodity terminal as an event
 MoneyEvent eventOf(const Trade& trade);

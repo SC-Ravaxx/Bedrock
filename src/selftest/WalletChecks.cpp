@@ -688,6 +688,25 @@ void checkWalletLog(bool& allPassed) {
                               "what and how much (the game's name for it), a refinery order, a claim, a contract with "
                               "its title; a failed claim or contract nothing");
 
+    // ---- a contract's title as the game shows it with Bedrock's marks or a
+    // language pack's behind it: the wallet has the title alone ----
+    {
+        const auto labelOfTitle = [&](const std::string& shown) {
+            WalletLog one;
+            one.line(ended);
+            one.line("<2026-11-20T14:01:08.180Z> [Notice] <SHUDEvent_OnNotification> Added notification \"" + shown +
+                     ": \" [77] to queue. New queue size: 1, MissionId: [00000000-0000-0000-0000-000000000006], "
+                     "ObjectiveId: [] [Team_CoreGameplayFeatures][Missions][Comms]");
+            return one.events().size() == 1 ? one.events()[0].what : std::string();
+        };
+        const std::string bare = "Contract: Remove Hostile Forces";
+        const bool ours = labelOfTitle("Remove Hostile Forces \xC2\xB7 Easy \xC2\xB7 50 STD <EM4>[BP]</EM4>") == bare;
+        const bool packs = labelOfTitle("Remove Hostile Forces <EM4>[175/400 Rep] [BP]</EM4>") == bare;
+        allPassed &= check(ours && packs && labelOfTitle("Remove Hostile Forces") == bare,
+                           "Wallet: a contract is named by its title alone, without the marks Bedrock or a language pack "
+                           "writes after it in the game");
+    }
+
     // ---- a purchase of several: how many, what one cost - the price taken as
     // all of it, and as one piece's should the balance say so ----
     {
@@ -743,20 +762,25 @@ void checkWalletLog(bool& allPassed) {
                   "C 1795000100 470000\nL 1795000100 " + unnamed + "\n"
                   "C 1795000200 440000\nL 1795000200 Bought 1,000 \xC3\x97 some_ammo_01 \xC2\xB7 30 each\n"
                   "C 1795000300 410000\nL 1795000300 " + named + "\n"
-                  "C 1795000400 520000\nL 1795000400 Sold 120 SCU Laranite \xC2\xB7 Shubin Mining SAL-5\n");
+                  "C 1795000400 520000\nL 1795000400 Sold 120 SCU Laranite \xC2\xB7 Shubin Mining SAL-5\n"
+                  "C 1795000500 545000\nL 1795000500 Contract: Remove Hostile Forces \xC2\xB7 Easy \xC2\xB7 50 STD "
+                  "<EM4>[BP]</EM4>\n");
         Wallet stored(root / "wallet_renamed.txt");
         stored.load();
-        const int renamedCount = renameItems(stored, early);
+        const int renamedCount = renameLabels(stored, early);
+        const int renamedAgain = renameLabels(stored, early);
         Wallet again(root / "wallet_renamed.txt");
         again.load();
         const std::vector<Wallet::Change> changes =
             again.sessions().size() == 1 ? again.sessions()[0].changes : std::vector<Wallet::Change>();
-        allPassed &= check(renamedCount == 1 && changes.size() == 4 && changes[0].what == named &&
+        allPassed &= check(renamedCount == 2 && renamedAgain == 0 && changes.size() == 5 && changes[0].what == named &&
                                changes[1].what == "Bought 1,000 \xC3\x97 some_ammo_01 \xC2\xB7 30 each" &&
                                changes[2].what == named &&
-                               changes[3].what == "Sold 120 SCU Laranite \xC2\xB7 Shubin Mining SAL-5",
-                           "Wallet: a label written with an item's class gets the game's name, in the file too - a class "
-                           "the texts do not know, a name and a commodity's deal stay as they are");
+                               changes[3].what == "Sold 120 SCU Laranite \xC2\xB7 Shubin Mining SAL-5" &&
+                               changes[4].what == "Contract: Remove Hostile Forces",
+                           "Wallet: a label written with an item's class gets the game's name, one with a contract's marks "
+                           "the title alone, in the file too and once - a class the texts do not know, a name and a "
+                           "commodity's deal stay as they are");
     }
 
     // ---- which ship a claim was for: its entitlement, the ship delivered

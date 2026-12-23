@@ -783,7 +783,7 @@ private:
     WalletLog walletLog_;
     std::chrono::steady_clock::time_point lastWalletLabel_{};
     long long walletStartedAt_ = 0;           // Unix seconds the wallet was first looked after
-    std::filesystem::path walletRenamedWith_;   // the game's texts the labels were last named with (renameItems)
+    std::filesystem::path walletRenamedWith_;   // the game's texts the labels were last named with (renameLabels)
     // The open session's sales in LIVE's wallet that wait for their check against UEX's prices (SaleCheck.h): found
     // when the session is new here, then each one labelled - a wait has serviceUex fetch the prices
     std::vector<long long> walletSalesWaiting_;

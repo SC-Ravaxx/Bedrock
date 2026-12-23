@@ -173,7 +173,7 @@ void Application::serviceWallet() {
         if (!library_.gameLog().empty()) walletLog_.setTexts(GameTexts::keptText(library_.gameLog().parent_path()));
         if (walletLog_.texts() != walletRenamedWith_ && walletLog_.namesKnown()) {
             walletRenamedWith_ = walletLog_.texts();
-            changed |= renameItems(*wallet_, walletLog_) > 0;
+            changed |= renameLabels(*wallet_, walletLog_) > 0;
         }
         const bool starting = secondsNow - walletStartedAt_ < 180;
         // a ship learned since: the session's claims named again
@@ -305,7 +305,7 @@ bool Application::showWalletOf(const std::filesystem::path& folder) {
     wallet_->load();
     walletFile_ = file;
     walletChannel_ = AppPaths::fileChannel(channel);
-    // (the labels named for the game's texts anew: renameItems)
+    // (the labels named for the game's texts anew: renameLabels)
     walletRenamedWith_.clear();
     return true;
 }

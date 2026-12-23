@@ -4,6 +4,7 @@
 // ShipBook.cpp; what the refinery orders will fetch, RefineryWorth.cpp.
 #include "WalletLog.h"
 
+#include "BlueprintLibrary.h"
 #include "GameLogLine.h"
 #include "Lang.h"
 #include "MiningHardware.h"
@@ -75,6 +76,15 @@ std::string eachText(double each) {
     while (t.back() == '0') t.pop_back();
     if (t.back() == '.') t.pop_back();
     return t;
+}
+
+constexpr std::string_view CONTRACT_HEAD = "Contract: ";
+
+// A contract's label: its title as the game's text spells it, without what
+// Bedrock or a language pack writes after it in the game
+// ("Remove Hostile Forces · Easy · 50 STD <EM4>[BP]</EM4>")
+std::string contractLabel(std::string_view title) {
+    return std::string(CONTRACT_HEAD) + ContractScan::bareTitle(title);
 }
 
 std::string labelOf(const MoneyEvent& e) { return e.where.empty() ? e.what : e.what + std::string(LABEL_DOT) + e.where; }
@@ -155,6 +165,9 @@ std::string WalletLog::itemName(const std::string& itemClass) {
 // "Bought 1,000 × <item> · 30 each", "Sold <item>": the item between the verb
 // (and the count) and the first " · ", or the end
 std::string WalletLog::renamed(const std::string& what) {
+    if (what.compare(0, CONTRACT_HEAD.size(), CONTRACT_HEAD) == 0) {
+        return contractLabel(std::string_view(what).substr(CONTRACT_HEAD.size()));
+    }
     for (const std::string verb : {"Bought ", "Sold "}) {
         if (what.compare(0, verb.size(), verb) != 0) continue;
         size_t from = verb.size();
@@ -169,7 +182,7 @@ std::string WalletLog::renamed(const std::string& what) {
     return what;
 }
 
-int renameItems(Wallet& wallet, WalletLog& log) {
+int renameLabels(Wallet& wallet, WalletLog& log) {
     std::vector<std::pair<long long, std::string>> renamed;
     for (const Wallet::Session& s : wallet.sessions()) {
         for (const Wallet::Change& c : s.changes) {
@@ -266,7 +279,7 @@ bool WalletLog::line(std::string_view text) {
         if (title.empty() || title.compare(0, 9, "Objective") == 0) return false;
         for (auto it = events_.rbegin(); it != events_.rend(); ++it) {
             if (it->ms == endedAt_ && it->what == "Contract completed") {
-                it->what = "Contract: " + title;
+                it->what = contractLabel(title);
                 break;
             }
         }
