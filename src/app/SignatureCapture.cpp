@@ -274,6 +274,21 @@ void Application::dropLock() {
 }
 
 
+// Nearest the label the previous scan used first (steady readings while the view drifts), then nearest the aim point
+// the user configured; with no previous label, nearest the aim
+void Application::orderByPlausibility(std::vector<cv::Rect>& labels, cv::Point aim, std::optional<cv::Point> last) {
+    std::sort(labels.begin(), labels.end(), [&](const cv::Rect& a, const cv::Rect& b) {
+        auto cost = [&](const cv::Rect& r) {
+            const cv::Point c(r.x + r.width / 2, r.y + r.height / 2);
+            const double toAim = cv::norm(c - aim);
+            const double toPrev = last ? cv::norm(c - *last) : toAim;
+            // Weight continuity higher than the configured aim point
+            return toPrev * 0.7 + toAim * 0.3;
+        };
+        return cost(a) < cost(b);
+    });
+}
+
 std::vector<Application::LabelCandidate> Application::captureSignatureCandidates(int maxCandidates) {
     const cv::Rect fixedRect = rectOf(signatureRegion_);
 
@@ -413,24 +428,12 @@ std::vector<Application::LabelCandidate> Application::captureSignatureCandidates
     // to the aim point the user configured.
     const cv::Point aim(signatureRegion_.x + signatureRegion_.width / 2 - search.x - lookIn.x,
                         signatureRegion_.y + signatureRegion_.height / 2 - search.y - lookIn.y);
-    const cv::Point previous(hasLastLabel_
-                                 ? lastLabelRect_.x + lastLabelRect_.width / 2 - search.x - lookIn.x
-                                 : aim.x,
-                             hasLastLabel_
-                                 ? lastLabelRect_.y + lastLabelRect_.height / 2 - search.y - lookIn.y
-                                 : aim.y);
-
-    std::sort(labels.begin(), labels.end(),
-              [&](const cv::Rect& a, const cv::Rect& b) {
-                  auto cost = [&](const cv::Rect& r) {
-                      const cv::Point c(r.x + r.width / 2, r.y + r.height / 2);
-                      const double toAim = cv::norm(c - aim);
-                      const double toPrev = hasLastLabel_ ? cv::norm(c - previous) : toAim;
-                      // Weight continuity higher than the configured aim point
-                      return toPrev * 0.7 + toAim * 0.3;
-                  };
-                  return cost(a) < cost(b);
-              });
+    std::optional<cv::Point> previous;
+    if (hasLastLabel_) {
+        previous = cv::Point(lastLabelRect_.x + lastLabelRect_.width / 2 - search.x - lookIn.x,
+                             lastLabelRect_.y + lastLabelRect_.height / 2 - search.y - lookIn.y);
+    }
+    orderByPlausibility(labels, aim, previous);
 
     std::vector<LabelCandidate> candidates;
     for (const auto& label : labels) {

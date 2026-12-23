@@ -114,15 +114,9 @@ public:
             return out;
         }
         const cv::Point aimAt(aim.x + aim.width / 2 - area.x, aim.y + aim.height / 2 - area.y);
-        const cv::Point prev = last ? cv::Point(last->x + last->width / 2 - area.x, last->y + last->height / 2 - area.y)
-                                    : aimAt;
-        std::sort(labels.begin(), labels.end(), [&](const cv::Rect& a, const cv::Rect& b) {
-            auto cost = [&](const cv::Rect& r) {
-                const cv::Point c(r.x + r.width / 2, r.y + r.height / 2);
-                return cv::norm(c - prev) * 0.7 + cv::norm(c - aimAt) * 0.3;
-            };
-            return cost(a) < cost(b);
-        });
+        std::optional<cv::Point> prev;
+        if (last) prev = cv::Point(last->x + last->width / 2 - area.x, last->y + last->height / 2 - area.y);
+        SCMiner::Application::orderByPlausibility(labels, aimAt, prev);
         auto isSignature = [this](int v) { return analyzer_.isSingleSignature(v); };
         auto isSum = [this](int v) { return analyzer_.isKnownSignature(v); };
         auto lineKnown = [this](int v) { return analyzer_.explainsExactly(v); };
@@ -172,7 +166,7 @@ public:
                     voice = SCMiner::SignatureVoice{false, true, true};
                 }
             }
-            if (shown < 1500 || shown > SCMiner::MAX_VALID_SIGNATURE + 5000) {
+            if (!SCMiner::Application::inSignatureRange(shown)) {
                 out.why = "out of range";
                 return out;
             }

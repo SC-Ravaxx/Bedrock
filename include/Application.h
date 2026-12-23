@@ -99,6 +99,12 @@ public:
     // Auto-tracking of the signature label (for head tracking / Tobii)
     void setAutoTrack(bool enabled);
 
+    // The live scan's own rules, which the label replay (src/dev/LabelReplay.cpp) measures rather than copies: the
+    // order the locator's labels are read in...
+    static void orderByPlausibility(std::vector<cv::Rect>& labels, cv::Point aim, std::optional<cv::Point> last);
+    // ...and whether a value read can be a signature at all
+    static bool inSignatureRange(int value);
+
 private:
     // The close's time limit for what is on its way to the network: Bedrock's service, UEX and the plugin list get as
     // long as the crew's removal (Crews::CLOSE_MS), and a request with no answer by then is left behind rather than

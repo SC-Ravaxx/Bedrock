@@ -78,6 +78,13 @@ void Application::rememberLineLook(const cv::Rect& where) {
     while (lineLooked_.size() > LINE_LOOKED_MOST) lineLooked_.erase(lineLooked_.begin());
 }
 
+// Valid signature range. Nothing above MAX_VALID_SIGNATURE exists in the
+// published data, but keep a margin so the GUI can show and explain an
+// out-of-range reading instead of dropping it silently.
+bool Application::inSignatureRange(int value) {
+    return value >= 1500 && value <= MAX_VALID_SIGNATURE + 5000;
+}
+
 void Application::processScanWithGUI() {
     // Messages are pumped between the candidates below, so a click on SCAN
     // or a hotkey can arrive while a scan runs - it must not start another
@@ -587,10 +594,7 @@ void Application::processScanWithGUI() {
 
     int scannedValue = *recognizedValue;   // already repaired by the reading policy
 
-    // Valid signature range. Nothing above MAX_VALID_SIGNATURE exists in the
-    // published data, but keep a margin so the GUI can show and explain an
-    // out-of-range reading instead of dropping it silently.
-    if (scannedValue < 1500 || scannedValue > MAX_VALID_SIGNATURE + 5000) {
+    if (!inSignatureRange(scannedValue)) {
         std::cout << "." << std::flush;  // out of range
         logLine("out-of-range", scannedValue, confidence, agreement);
         return;
