@@ -31,6 +31,17 @@ bool onView(Heard& heard, long long key, double now) {
     return true;
 }
 
+// A RIFF file's numbers, little-endian, and its chunks' four letters
+static void putU16(std::vector<unsigned char>& out, unsigned v) {
+    out.push_back((unsigned char)(v & 0xFF));
+    out.push_back((unsigned char)((v >> 8) & 0xFF));
+}
+static void putU32(std::vector<unsigned char>& out, unsigned v) {
+    putU16(out, v & 0xFFFF);
+    putU16(out, v >> 16);
+}
+static void putFour(std::vector<unsigned char>& out, const char* four) { out.insert(out.end(), four, four + 4); }
+
 std::vector<unsigned char> makeWav() {
     const double pi = 3.14159265358979323846;
     const int count = (int)std::lround(SAMPLE_RATE * PING_SECONDS);
@@ -39,28 +50,7 @@ std::vector<unsigned char> makeWav() {
     const unsigned dataBytes = (unsigned)count * 2;
     std::vector<unsigned char> out;
     out.reserve(WAV_HEADER_BYTES + dataBytes);
-    const auto text = [&](const char* four) { out.insert(out.end(), four, four + 4); };
-    const auto u16 = [&](unsigned v) {
-        out.push_back((unsigned char)(v & 0xFF));
-        out.push_back((unsigned char)((v >> 8) & 0xFF));
-    };
-    const auto u32 = [&](unsigned v) {
-        u16(v & 0xFFFF);
-        u16(v >> 16);
-    };
-    text("RIFF");
-    u32(WAV_HEADER_BYTES - 8 + dataBytes);
-    text("WAVE");
-    text("fmt ");
-    u32(16);
-    u16(1);                  // PCM
-    u16(1);                  // mono
-    u32(SAMPLE_RATE);
-    u32(SAMPLE_RATE * 2);    // bytes a second
-    u16(2);                  // bytes a sample
-    u16(16);                 // bits a sample
-    text("data");
-    u32(dataBytes);
+    wavHeader(out, 1, SAMPLE_RATE, 16, dataBytes);   // mono, 16 bits a sample
     for (int i = 0; i < count; i++) {
         const double t = (double)i / SAMPLE_RATE;
         double level = PING_LEVEL * std::exp(-t / PING_DECAY_SECONDS);
@@ -68,35 +58,26 @@ std::vector<unsigned char> makeWav() {
         if (i < rise) level *= 0.5 - 0.5 * std::cos(pi * i / rise);
         if (i >= count - fall) level *= 0.5 + 0.5 * std::cos(pi * (i - (count - fall) + 1) / fall);
         const long sample = std::lround(32767.0 * level * std::sin(2.0 * pi * PING_HERTZ * t));
-        u16((unsigned)(sample & 0xFFFF));
+        putU16(out, (unsigned)(sample & 0xFFFF));
     }
     return out;
 }
 
 void wavHeader(std::vector<unsigned char>& out, unsigned channels, unsigned rate, unsigned bits, unsigned dataBytes) {
-    const auto text = [&](const char* four) { out.insert(out.end(), four, four + 4); };
-    const auto u16 = [&](unsigned v) {
-        out.push_back((unsigned char)(v & 0xFF));
-        out.push_back((unsigned char)((v >> 8) & 0xFF));
-    };
-    const auto u32 = [&](unsigned v) {
-        u16(v & 0xFFFF);
-        u16(v >> 16);
-    };
     const unsigned frame = channels * bits / 8;
-    text("RIFF");
-    u32(WAV_HEADER_BYTES - 8 + dataBytes);
-    text("WAVE");
-    text("fmt ");
-    u32(16);
-    u16(1);   // PCM
-    u16(channels);
-    u32(rate);
-    u32(rate * frame);
-    u16(frame);
-    u16(bits);
-    text("data");
-    u32(dataBytes);
+    putFour(out, "RIFF");
+    putU32(out, WAV_HEADER_BYTES - 8 + dataBytes);
+    putFour(out, "WAVE");
+    putFour(out, "fmt ");
+    putU32(out, 16);
+    putU16(out, 1);   // PCM
+    putU16(out, channels);
+    putU32(out, rate);
+    putU32(out, rate * frame);
+    putU16(out, frame);
+    putU16(out, bits);
+    putFour(out, "data");
+    putU32(out, dataBytes);
 }
 
 Sound checkSound(const std::vector<unsigned char>& bytes) {
@@ -233,17 +214,13 @@ std::vector<unsigned char> soundToKeep(const Sound& sound) {
     if (out.size() < (std::size_t)WAV_HEADER_BYTES) return out;
     const std::string name = soundName(sound.name);
     if (name.empty()) return out;
-    const auto text = [&](const char* four) { out.insert(out.end(), four, four + 4); };
-    const auto u32 = [&](unsigned v) {
-        for (int k = 0; k < 4; k++) out.push_back((unsigned char)((v >> (8 * k)) & 0xFF));
-    };
     if (out.size() & 1) out.push_back(0);
     const unsigned padded = (unsigned)(name.size() + (name.size() & 1));
-    text("LIST");
-    u32(4 + 8 + padded);
-    text("INFO");
-    text("INAM");
-    u32((unsigned)name.size());
+    putFour(out, "LIST");
+    putU32(out, 4 + 8 + padded);
+    putFour(out, "INFO");
+    putFour(out, "INAM");
+    putU32(out, (unsigned)name.size());
     out.insert(out.end(), name.begin(), name.end());
     if (name.size() & 1) out.push_back(0);
     const unsigned whole = (unsigned)out.size() - 8;
