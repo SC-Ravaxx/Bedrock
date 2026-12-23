@@ -16,14 +16,10 @@
 #include <Windows.h>
 #include <opencv2/opencv.hpp>
 #include "Application.h"
-#include "GameState.h"
-#include "GamePlaces.h"
 #include "ScanPanel.h"
 #include "panel/ScanPanelDetail.h"
-#include "PanelShapes.h"
 #include "TextLineReader.h"
 #include "LoadoutReader.h"
-#include "RockContents.h"
 #include "MiningHardware.h"
 #include "DevTools.h"
 #include "DevShots.h"
@@ -34,22 +30,9 @@
 #include "Updater.h"
 #include "LauncherStart.h"
 #include "resource.h"
-#include "MiningLocations.h"
-#include "RefineryData.h"
-#include "RefiningData.h"
-#include "CraftingData.h"
-#include "BlueprintLibrary.h"
-#include "GameTexts.h"
-#include "NoteBook.h"
-#include "DataBackup.h"
-#include "GameFiles.h"
 #include "dev/DevCommands.h"
 
 namespace {
-
-// The second reader, for the tools that read a rock panel: the same
-// reader the app gives readScanPanel, loaded once and only when a tool
-// actually asks for it. nullptr when the exe carries no model.
 
 // Returns the folder containing the executable
 std::string getExecutableDir() {

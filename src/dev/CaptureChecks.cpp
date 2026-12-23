@@ -3,48 +3,20 @@
 // out of captures stays out, and how well the view's motion reads off the live
 // picture. The signature scan's own stages are in SignatureTools.cpp.
 
-#include <iostream>
-#include "DevSwitch.h"
-#include <iomanip>
-#include <sstream>
 #include <algorithm>
 #include <chrono>
-#include <thread>
-#include <fstream>
-#include <string>
-#include <vector>
 #include <filesystem>
-#include <map>
-#include <array>
-#include <functional>
-#include <cstring>
+#include <fstream>
+#include <iomanip>
+#include <iostream>
+#include <string>
+#include <thread>
+#include <vector>
 #include <Windows.h>
 #include <opencv2/opencv.hpp>
-#include "Application.h"
-#include "GameState.h"
-#include "GamePlaces.h"
-#include "ScanPanel.h"
-#include "PanelShapes.h"
-#include "TextLineReader.h"
-#include "LoadoutReader.h"
-#include "RockContents.h"
-#include "MiningHardware.h"
-#include "DevTools.h"
-#include "DevShots.h"
-#include "SelfTest.h"
-#include "OCREngine.h"
-#include "MiningLocations.h"
 #include "AppPaths.h"
-#include "Updater.h"
-#include "resource.h"
-#include "RefineryData.h"
-#include "RefiningData.h"
-#include "CraftingData.h"
-#include "BlueprintLibrary.h"
-#include "GameTexts.h"
-#include "NoteBook.h"
-#include "DataBackup.h"
-#include "GameFiles.h"
+#include "GlyphReader.h"
+#include "ScreenCapture.h"
 #include "DevCommands.h"
 
 namespace {
