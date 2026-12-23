@@ -28,6 +28,14 @@ bool tracing() {
     return on;
 }
 
+// The picture in three channels: a BGRA one turned, a BGR one as it is
+cv::Mat bgrOf(const cv::Mat& input) {
+    if (input.channels() != 4) return input;
+    cv::Mat bgr;
+    cv::cvtColor(input, bgr, cv::COLOR_BGRA2BGR);
+    return bgr;
+}
+
 // The middle of values (the upper one of an even count); `v` not empty
 template <class T>
 T middleOf(std::vector<T>& v) {
@@ -916,12 +924,7 @@ KioskTooltip readKioskTooltip(const cv::Mat& input, const cv::Point& pointer, Te
                               const cv::Mat& shapes) {
     KioskTooltip tip;
     if (input.empty() || !reader.ready()) return tip;
-    cv::Mat bgr;
-    if (input.channels() == 4) {
-        cv::cvtColor(input, bgr, cv::COLOR_BGRA2BGR);
-    } else {
-        bgr = input;
-    }
+    const cv::Mat bgr = bgrOf(input);
     const bool own = shapes.size() == bgr.size() && shapes.type() == bgr.type();
     tip.box = findKioskTooltip(own ? shapes : bgr, pointer);
     if (tip.box.empty()) {
@@ -1197,6 +1200,51 @@ void readChipAndCounter(const cv::Mat& picture, bool owned, TextLineReader& read
     parseKioskPage(read.text, list.page, list.pages);
 }
 
+// Where the bar stood the last time first: the kiosk moves on the screen
+// only as the player's head does, or grows as he steps nearer - half a bar
+// to either side, a quarter above and below. Then the whole picture.
+std::vector<cv::Rect> areasNear(const cv::Rect& lastBar, const cv::Size& size) {
+    std::vector<cv::Rect> areas;
+    if (lastBar.area() > 0) {
+        const int b = lastBar.width;
+        const cv::Rect around = cv::Rect(lastBar.x - b / 2, lastBar.y - b / 4, 2 * b, lastBar.height + b / 2) &
+                                cv::Rect(0, 0, size.width, size.height);
+        if (around.area() > 0) areas.push_back(around);
+    }
+    areas.push_back(cv::Rect());
+    return areas;
+}
+
+// A part of the picture as the bars are looked for in it: at half size on a
+// large picture; the sizes asked of a bar are the whole picture's, whatever
+// part is looked at
+struct BarLook {
+    cv::Mat half;
+    double s = 1.0;    // half's scale
+    double rows = 0;   // the picture's height at that scale
+    int minLong = 0, minHigh = 0, tallest = 0;
+};
+BarLook barLook(const cv::Mat& bgr, const cv::Rect& area) {
+    BarLook look;
+    look.half = bgr(area);
+    if (bgr.rows > 900) {
+        cv::resize(bgr(area), look.half, cv::Size(), 0.5, 0.5, cv::INTER_AREA);
+        look.s = 0.5;
+    }
+    look.rows = bgr.rows * look.s;
+    // a bar at least half as long and high as the kiosk's on the snapshots
+    // (0.43 and 0.022 of the picture's height): a kiosk further away has
+    // letters too small to read, and other screens' thin teal bands - a scan
+    // panel's heading, the PTU's watermark - stay out
+    look.minLong = static_cast<int>(look.rows * BAR_LONG_LEAST);
+    look.minHigh = (std::max)(5, static_cast<int>(std::lround(look.rows * BAR_HIGH_LEAST)));
+    // ...standing out of its ground in a band up to 0.045 of the picture
+    // high, a bar 0.8 of it long (the kiosk's is 0.43 at the snapshots'
+    // distance)
+    look.tallest = static_cast<int>(look.rows * 0.045) | 1;
+    return look;
+}
+
 }  // namespace
 
 std::vector<cv::Rect> findKioskBars(const cv::Mat& bgr, const cv::Rect& within) {
@@ -1204,27 +1252,11 @@ std::vector<cv::Rect> findKioskBars(const cv::Mat& bgr, const cv::Rect& within) 
     const cv::Rect whole(0, 0, bgr.cols, bgr.rows);
     const cv::Rect area = within.area() > 0 ? (within & whole) : whole;
     if (bgr.empty() || bgr.channels() != 3 || area.area() <= 0) return bars;
-    // looked for at half size on a large picture; the sizes asked of a bar
-    // are the whole picture's, whatever part is looked at
-    cv::Mat half = bgr(area);
-    double s = 1.0;
-    if (bgr.rows > 900) {
-        cv::resize(bgr(area), half, cv::Size(), 0.5, 0.5, cv::INTER_AREA);
-        s = 0.5;
-    }
-    const double rows = bgr.rows * s;
-    // a bar at least half as long and high as the kiosk's on the snapshots
-    // (0.43 and 0.022 of the picture's height): a kiosk further away has
-    // letters too small to read, and other screens' thin teal bands - a scan
-    // panel's heading, the PTU's watermark - stay out
-    const int minLong = static_cast<int>(rows * BAR_LONG_LEAST);
-    const int minHigh = (std::max)(5, static_cast<int>(std::lround(rows * BAR_HIGH_LEAST)));
-    // ...teal standing out of its ground as a bar does in any light - a band
-    // up to 0.045 of the picture high, a bar 0.8 of it long (the kiosk's is
-    // 0.43 at the snapshots' distance). Not teal over a level: on the 17:22
-    // snapshots made 1.4 times as light the ground round the bar is teal
-    // enough too (green 34 over red), and the bar is lost in it.
-    const int tallest = static_cast<int>(rows * 0.045) | 1;
+    const auto [half, s, rows, minLong, minHigh, tallest] = barLook(bgr, area);
+    // ...teal standing out of its ground as a bar does in any light. Not teal
+    // over a level: on the 17:22 snapshots made 1.4 times as light the ground
+    // round the bar is teal enough too (green 34 over red), and the bar is
+    // lost in it.
     const cv::Mat overGround = tealOverGround(half, tallest);
     for (const Solid& solid :
          solidShapes(half, cv::Rect(0, 0, half.cols, half.rows), 0, 3, minLong, minHigh, true, overGround)) {
@@ -1250,27 +1282,11 @@ std::vector<cv::Rect> findKioskBars(const cv::Mat& bgr, const cv::Rect& within) 
 KioskList readKioskList(const cv::Mat& input, TextLineReader& reader, const cv::Rect& lastBar) {
     KioskList list;
     if (input.empty() || !reader.ready()) return list;
-    cv::Mat bgr;
-    if (input.channels() == 4) {
-        cv::cvtColor(input, bgr, cv::COLOR_BGRA2BGR);
-    } else {
-        bgr = input;
-    }
+    const cv::Mat bgr = bgrOf(input);
     const cv::Size size = bgr.size();
-    // Where the bar stood the last time first: the kiosk moves on the screen
-    // only as the player's head does, or grows as he steps nearer - half a bar
-    // to either side, a quarter above and below. Then the whole picture.
-    std::vector<cv::Rect> areas;
-    if (lastBar.area() > 0) {
-        const int b = lastBar.width;
-        const cv::Rect around = cv::Rect(lastBar.x - b / 2, lastBar.y - b / 4, 2 * b, lastBar.height + b / 2) &
-                                cv::Rect(0, 0, size.width, size.height);
-        if (around.area() > 0) areas.push_back(around);
-    }
-    areas.push_back(cv::Rect());
     std::vector<cv::Rect> tried;
     bool owned = false;   // the list's filter row says Owned
-    for (const cv::Rect& area : areas) {
+    for (const cv::Rect& area : areasNear(lastBar, size)) {
         // the first section's bar is the highest; the filter row above it says
         // it is the kiosk's. Near where it stood, the bar most like it first:
         // the search field above it can stand out of its ground as a bar does.
@@ -1737,20 +1753,11 @@ std::vector<cv::RotatedRect> findKioskBarsAnyColour(const cv::Mat& bgr, const cv
         std::sort(bars.begin(), bars.end(), [](const cv::RotatedRect& a, const cv::RotatedRect& b) { return a.center.y < b.center.y; });
         return bars;
     }
-    cv::Mat half = bgr(area);
-    double s = 1.0;
-    if (bgr.rows > 900) {
-        cv::resize(bgr(area), half, cv::Size(), 0.5, 0.5, cv::INTER_AREA);
-        s = 0.5;
-    }
-    const double rows = bgr.rows * s;
+    // at half size, with the sizes findKioskBars asks of a bar
+    const auto [half, s, rows, minLong, minHigh, tallest] = barLook(bgr, area);
     const int grid = (std::max)(3, static_cast<int>(std::lround(rows * GRID_SMOOTH)) | 1);
     cv::Mat smooth;
     cv::blur(half, smooth, cv::Size(grid, 3));
-    // the sizes findKioskBars asks of a bar
-    const int minLong = static_cast<int>(rows * BAR_LONG_LEAST);
-    const int minHigh = (std::max)(5, static_cast<int>(std::lround(rows * BAR_HIGH_LEAST)));
-    const int tallest = static_cast<int>(rows * 0.045) | 1;
     const cv::Mat over = colourOverGround(smooth, tallest);
     for (const TiltedSolid& t : tiltedSolids(smooth, over, minLong, minHigh)) {
         const double aspect = t.rect.size.width / static_cast<double>(t.rect.size.height);
@@ -1771,24 +1778,10 @@ std::vector<cv::RotatedRect> findKioskBarsAnyColour(const cv::Mat& bgr, const cv
 KioskList readKioskListAnyColour(const cv::Mat& input, TextLineReader& reader, const cv::Rect& lastBar) {
     KioskList list;
     if (input.empty() || !reader.ready() || DEV_ENV("SCMINER_FABRICATOR_STATION_ONLY")) return list;
-    cv::Mat bgr;
-    if (input.channels() == 4) {
-        cv::cvtColor(input, bgr, cv::COLOR_BGRA2BGR);
-    } else {
-        bgr = input;
-    }
+    const cv::Mat bgr = bgrOf(input);
     const cv::Size size = bgr.size();
-    // near where the bar stood first, as readKioskList
-    std::vector<cv::Rect> areas;
-    if (lastBar.area() > 0) {
-        const int b = lastBar.width;
-        const cv::Rect around = cv::Rect(lastBar.x - b / 2, lastBar.y - b / 4, 2 * b, lastBar.height + b / 2) &
-                                cv::Rect(0, 0, size.width, size.height);
-        if (around.area() > 0) areas.push_back(around);
-    }
-    areas.push_back(cv::Rect());
     std::vector<cv::Point2f> tried;
-    for (const cv::Rect& area : areas) {
+    for (const cv::Rect& area : areasNear(lastBar, size)) {
         std::vector<cv::RotatedRect> bars = findKioskBarsAnyColour(bgr, area);
         if (area.area() > 0) {
             const cv::Point2f last(lastBar.x + lastBar.width / 2.0f, lastBar.y + lastBar.height / 2.0f);
@@ -1897,12 +1890,7 @@ bool sameBox(const cv::Rect& a, const cv::Rect& b) {
 std::vector<cv::Rect> kioskTooltipBoxes(const cv::Mat& input, const cv::Rect& within, int barWidth) {
     std::vector<cv::Rect> boxes;
     if (input.empty() || barWidth <= 0) return boxes;
-    cv::Mat bgr;
-    if (input.channels() == 4) {
-        cv::cvtColor(input, bgr, cv::COLOR_BGRA2BGR);
-    } else {
-        bgr = input;
-    }
+    const cv::Mat bgr = bgrOf(input);
     const cv::Rect area = within & cv::Rect(0, 0, bgr.cols, bgr.rows);
     const int minW = (std::max)(40, static_cast<int>(std::lround(barWidth * TIP_SHARE_MIN)));
     const int minH = (std::max)(10, static_cast<int>(std::lround(barWidth * 0.04)));
@@ -1964,12 +1952,7 @@ void readTooltipBesideList(const cv::Mat& input, const cv::Point& pointer, Kiosk
     // a name off the tooltip at the pointer: that one
     if (tip.found && tip.blueprint >= 0) return;
     if (!reading.list.found || reading.list.bar.width <= 0 || input.empty() || !reader.ready()) return;
-    cv::Mat bgr;
-    if (input.channels() == 4) {
-        cv::cvtColor(input, bgr, cv::COLOR_BGRA2BGR);
-    } else {
-        bgr = input;
-    }
+    const cv::Mat bgr = bgrOf(input);
     const cv::Mat& shapes = reading.list.shapes;
     const bool own = shapes.size() == bgr.size() && shapes.type() == bgr.type();
     const std::vector<cv::Rect> boxes = kioskTooltipsBesideList(own ? shapes : bgr, reading.list.bar);
