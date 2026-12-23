@@ -428,9 +428,9 @@ void Application::pollLibrary() {
 // names - class and grade before the components', tracking signal and size
 // before the missiles'. Either ticked, the game's texts are written at once
 // and again whenever the library changes; both unticked, Bedrock's file is
-// taken away and the game shows its own texts from its next start. Either
-// way the choice is gametexts= and gamenames= in region_config.txt, written
-// at once.
+// taken away and the game shows its own texts from its next start, or those of
+// the language pack that was there. Either way the choice is gametexts= and
+// gamenames= in region_config.txt, written at once.
 void Application::setGameTextsWanted(bool wanted) {
     gameTextsWanted_ = wanted;
     gameTextsChosen();

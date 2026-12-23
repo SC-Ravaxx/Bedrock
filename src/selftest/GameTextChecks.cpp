@@ -1,15 +1,16 @@
 // The self-test of the game's texts: the marks filled in, the file put together, whose
 // file it is, user.cfg, and a file out of an archive like Data.p4k.
 #include "SelfTestSupport.h"
+#include "TextTools.h"
 
 namespace selftest_detail {
 
 namespace {
 
-// Someone else's global.ini - a language pack - while Bedrock's file is ticked on and off, in the channel folder
-// checkGameTexts made (its Data.p4k, user.cfg set to english, no global.ini): put aside in its own folder as
-// global.ini.before-bedrock and back; the newest pack saved; never one over another; nothing written where the
-// pack cannot be renamed; a game in another language left alone
+// Someone else's global.ini while Bedrock's file is ticked on and off, in the channel folder checkGameTexts made (its
+// Data.p4k, user.cfg set to english, no global.ini) - one with nothing of the game's English in it, so none to write
+// into: copied in its own folder to global.ini.before-bedrock and back; the newest one copied; never one over
+// another; nothing written where it cannot be copied; a game in another language left alone
 void checkGameTextPacks(bool& allPassed, const std::filesystem::path& channel) {
     using SCMiner::GameTexts;
     const std::filesystem::path folder = channel / "Data" / "localization" / "english";
@@ -31,14 +32,16 @@ void checkGameTextPacks(bool& allPassed, const std::filesystem::path& channel) {
 
     writeFile(place, pack);
     const GameTexts::Outcome ticked = GameTexts::write(channel, none);
-    const bool packSaved = readFile(saved) == pack && GameTexts::isOurs(readFile(place));
+    const std::string stands = readFile(place);
+    const bool packSaved = readFile(saved) == pack && GameTexts::isOurs(stands) &&
+                           stands.find("pack_key") == std::string::npos;
     writeFile(place, newer);   // the pack's updater, while Bedrock's file is on
     GameTexts::write(channel, none);
     const bool newestSaved = readFile(saved) == newer && GameTexts::isOurs(readFile(place));
     const GameTexts::Outcome unticked = GameTexts::remove(channel);
     allPassed &= check(ticked.written && packSaved && newestSaved && readFile(place) == newer && !there(saved),
-                       "a language pack is renamed to global.ini.before-bedrock byte for byte when Bedrock writes its "
-                       "file, the newest pack saved after its update, and put back when unticked (" + ticked.note +
+                       "a language file that is not English is copied to global.ini.before-bedrock byte for byte and "
+                       "not written into, the newest one after its update, and put back when unticked (" + ticked.note +
                            " / " + unticked.note + ")");
 
     // each case below on files of its own: a probe that breaks one rule flips its check alone
@@ -50,15 +53,15 @@ void checkGameTextPacks(bool& allPassed, const std::filesystem::path& channel) {
                        "unticked with another pack in place and a saved one, both stay (" + both.note + ")");
     std::filesystem::remove(saved, ec);
 
-    // a rename that cannot be done: a folder where the saved copy would go
+    // a copy that cannot be made: a folder where it would go
     writeFile(place, newer);
     std::filesystem::create_directories(saved / "in the way", ec);
     const GameTexts::Outcome refused = GameTexts::write(channel, none);
     const std::vector<std::string> steps = {"data", "Localization", "english", "global.ini"};
     allPassed &= check(!refused.written && readFile(place) == newer &&
                            GameTexts::spellings(channel, steps).size() == 1 &&
-                           refused.note.rfind("Cannot save the language pack", 0) == 0,
-                       "a pack that cannot be renamed stays as it is, and nothing is written (" + refused.note + ")");
+                           !there(saved.string() + ".new") && refused.note.rfind("Pack unchanged - ", 0) == 0,
+                       "a pack that cannot be copied stays as it is, and nothing is written (" + refused.note + ")");
     std::filesystem::remove_all(saved, ec);
 
     writeFile(place, newer);
@@ -132,6 +135,223 @@ void checkGameTextTerms(bool& allPassed) {
     allPassed &= check(has(line("BLUEPRINTS", dot + "<EM4>None owned</EM4>") +
                            "\\nGiven while the contract runs\\n<EM4>\xE2\x80\xA2 Metamaterial Test #152</EM4>\r\n"),
                        "a blueprint handed out before the contract is completed says so");
+}
+
+// Bedrock's texts put into an English pack (GameTexts::merge), text in and text out: one owner a text. What is
+// Bedrock's is held against its own file of the same game text (compose), so the marks' wording is free to change.
+// title: a contract's title Bedrock marks; withP: a description it marks, whose key carries ',P'
+void checkTextMerge(bool& allPassed, const std::string& title, const std::string& withP) {
+    using SCMiner::GameTexts;
+    const auto missing = [](int) { return false; };
+    const std::string bom = "\xEF\xBB\xBF", head = "=Item Type: Cooler\\nSize: 1\\nGrade: C\\nClass: Military\r\n";
+    const std::string bracer = "item_NameCOOL_AEGS_S01_Bracer", tundra = "item_NameCOOL_JSPN_S01_Tundra",
+                      polar = "item_NameCOOL_JSPN_S01_Polar";
+    const std::string lacking = SCMiner::GAME_TEXT_MARKS[SCMiner::GAME_TEXT_MARK_COUNT - 1].key;
+    const std::string game = bom + title + "=Suit Up\r\n" + withP + "=Text\r\n" + lacking + "=Another contract\r\n" +
+                             bracer + "=Bracer \r\nitem_DescCOOL_AEGS_S01_Bracer" + head + tundra +
+                             "=Tundra\r\nitem_DescCOOL_JSPN_S01_Tundra" + head + polar +
+                             "=Polar\r\nitem_DescCOOL_JSPN_S01_Polar" + head + "hud_word=Resistance:\r\n";
+    // LF, an order of its own, a comment, an empty line, no line end at the end, and its own marks on the contracts
+    const std::string shortP = withP.substr(0, withP.size() - 2);
+    const std::string pack = bom + "; A pack's comment = kept\n" + tundra + "=M1C Tundra\n" + bracer +
+                             "=Bracer\n\n" + title + "=Suit Up <EM4>[10 Rep] [BP]</EM4>\n" + shortP +
+                             "=Text\\n\\n<EM4>Potential Blueprints</EM4>\\n- A\nhud_word=Res:\npacks_own_key=Added";
+    std::string merged, own;
+    int named = 0;
+    const int marked = GameTexts::merge(pack, game, missing, merged, true, true, &named);
+    GameTexts::compose(game, missing, own, true, true);
+    own.erase(std::remove(own.begin(), own.end(), '\r'), own.end());
+
+    const auto linesOf = [&bom](std::string text) {
+        if (text.compare(0, bom.size(), bom) == 0) text.erase(0, bom.size());
+        return SCMiner::TextTools::split(text, '\n');
+    };
+    const auto lineOf = [&linesOf](const std::string& text, const std::string& key) {
+        for (const std::string& line : linesOf(text)) {
+            if (line.compare(0, key.size() + 1, key + "=") == 0) return line;
+        }
+        return "no " + key;
+    };
+    // the lines of a file that are none of Bedrock's
+    const auto rest = [&](const std::string& text) {
+        std::string out;
+        for (const std::string& line : linesOf(text)) {
+            bool bedrocks = false;
+            for (const std::string& key : {title, withP, shortP, lacking, bracer, tundra, polar}) {
+                bedrocks = bedrocks || line.compare(0, key.size() + 1, key + "=") == 0;
+            }
+            if (!bedrocks) out += line + "\n";
+        }
+        return out;
+    };
+    const std::string last = lineOf(own, GameTexts::MARKER_KEY);
+    allPassed &= check(merged.compare(0, bom.size(), bom) == 0 && merged.find('\r') == std::string::npos &&
+                           rest(merged) == rest(pack) + last + "\n" && GameTexts::isOurs(merged),
+                       "an English pack with Bedrock's texts in it keeps every other line byte for byte - a comment, a "
+                       "word on the HUD, its line ends, its order - and Bedrock's line comes last");
+    allPassed &= check(lineOf(merged, title) == lineOf(own, title) && lineOf(merged, withP) == lineOf(own, withP) &&
+                           lineOf(own, title).find("=Suit Up <EM4>[BP") != std::string::npos &&
+                           lineOf(merged, shortP) == "no " + shortP && merged.find("[10 Rep]") == std::string::npos &&
+                           merged.find("Potential Blueprints") == std::string::npos,
+                       "a contract Bedrock marks is the game's own text with Bedrock's mark, never a mark on the "
+                       "pack's");
+    allPassed &= check(lineOf(merged, tundra) == tundra + "=M1C Tundra" &&
+                           lineOf(merged, bracer) == bracer + "=Mil/1/C Bracer ",
+                       "an item's name is the pack's where the pack changed it, else the game's behind Bedrock's "
+                       "prefix");
+    allPassed &= check(marked == 3 && named == 2 && lineOf(merged, lacking) == lineOf(own, lacking) &&
+                           lineOf(merged, polar) == polar + "=Mil/1/C Polar" &&
+                           merged.find(lacking + "=") > merged.find("packs_own_key="),
+                       "a contract or a name of Bedrock's that the pack lacks comes behind the pack's last line (" +
+                           std::to_string(marked) + " marked, " + std::to_string(named) + " named)");
+
+    // by the shares measured: an English pack keeps 96 of 100 values and more, a translation 33 at most
+    const auto withSame = [&bom](int same) {
+        std::string text = bom;
+        for (int i = 0; i < 100; i++) {
+            text += "k" + std::to_string(i) + (i < same ? "=The game's words\r\n" : "=Andere Worte\r\n");
+        }
+        return text;
+    };
+    const std::string english = withSame(100);
+    allPassed &= check(GameTexts::isEnglish(withSame(96), english) && !GameTexts::isEnglish(withSame(33), english) &&
+                           !GameTexts::isEnglish("other_key=The game's words\r\n", english) &&
+                           !GameTexts::isEnglish(std::string(), english),
+                       "a pack is English by the values it shares with the game's text, a translation is not");
+    allPassed &= check(GameTexts::isVerseKits("Frontend_PU_Version,P=Alpha 5.0\\nVerseKit 5.13.1\r\n") &&
+                           GameTexts::isVerseKits("d=Text\\nData from the game files \xC2\xB7 added by VerseKit\r\n") &&
+                           GameTexts::isVerseKits("i=VERSEKIT: BLUEPRINT & CRAFTING\r\n") &&
+                           !GameTexts::isVerseKits(pack),
+                       "a file VerseKit writes into is known by its lines, a pack with [BP] of its own is not one");
+}
+
+// An English pack in the game's folder while Bedrock's boxes are ticked and unticked, in the channel folder of
+// checkGameTexts: `game` is the text in its Data.p4k, `title` the one contract Bedrock knows there
+void checkMarkedPack(bool& allPassed, const std::filesystem::path& channel, const std::string& game,
+                     const std::string& title) {
+    using SCMiner::GameTexts;
+    const std::filesystem::path folder = channel / "Data" / "localization" / "english";
+    const std::filesystem::path place = folder / "global.ini", fresh = folder / "global.ini.bedrock";
+    const std::filesystem::path saved = folder / (std::string("global.ini") + GameTexts::SAVED_PACK);
+    const std::vector<bool> none(SCMiner::CRAFT_BLUEPRINT_COUNT), all(SCMiner::CRAFT_BLUEPRINT_COUNT, true);
+    std::error_code ec;
+    std::filesystem::create_directories(folder, ec);
+    std::filesystem::remove(place, ec);
+    writeFile(channel / "USER.cfg", "g_language = english\r\n");
+    const auto filesThere = [&folder] {
+        std::error_code e;
+        return std::distance(std::filesystem::directory_iterator(folder, e), std::filesystem::directory_iterator());
+    };
+    // the game's text as a pack has it: LF, a contract with the pack's own mark, line 7 in words of its own
+    const auto changed = [](std::string text, const std::string& from, const std::string& to) {
+        const size_t at = text.find(from);
+        return at == std::string::npos ? "not in the text: " + from : text.replace(at, from.size(), to);
+    };
+    std::string pack = game;
+    pack.erase(std::remove(pack.begin(), pack.end(), '\r'), pack.end());
+    pack = changed(changed(pack, "\nk7=a line of text to squeeze\n", "\nk7=The pack's words\n"), "=A contract\n",
+                   "=A contract <EM4>[120 Rep] [BP]</EM4>\n");
+    const std::string newer = changed(pack, "\nk7=The pack's words\n", "\nk7=The pack, updated\n");
+    const auto shows = [&](const char* words, const char* tag) {
+        const std::string now = readFile(place);
+        return GameTexts::isOurs(now) && now.find("\nk7=" + std::string(words) + "\n") != std::string::npos &&
+               now.find("\n" + title + "=A contract " + tag) != std::string::npos &&
+               now.find("[120 Rep]") == std::string::npos;
+    };
+
+    writeFile(place, pack);
+    const GameTexts::Outcome ticked = GameTexts::write(channel, none);
+    const bool first = ticked.written && shows("The pack's words", "<EM4>[BP") && readFile(saved) == pack;
+    const GameTexts::Outcome blueprint = GameTexts::write(channel, all);   // the last one missing has come in
+    const bool again = blueprint.written && shows("The pack's words", "[BP") && readFile(saved) == pack;
+    allPassed &= check(first && again && filesThere() == 2,
+                       "an English pack stays in the game with Bedrock's marks in it, copied byte for byte to "
+                       "global.ini.before-bedrock, and is written from that copy again after a new blueprint (" +
+                           ticked.note + ")");
+    writeFile(place, newer);   // the pack's updater, over Bedrock's file
+    const bool updated = GameTexts::write(channel, all).written && shows("The pack, updated", "[BP") &&
+                         readFile(saved) == newer;
+    const GameTexts::Outcome unticked = GameTexts::remove(channel);
+    allPassed &= check(updated && readFile(place) == newer && filesThere() == 1,
+                       "a newer pack laid over Bedrock's file is the one written into, and comes back byte for byte "
+                       "when unticked (" + unticked.note + ")");
+
+    // a translation in the english folder: a third of its values the game's still
+    std::string german = game;
+    for (int i = 170; i < 500; i++) {
+        const std::string key = "\r\nk" + std::to_string(i) + "=";
+        german = changed(german, key + "a line of text to squeeze", key + "eine Zeile Text");
+    }
+    writeFile(place, german);
+    const GameTexts::Outcome aside = GameTexts::write(channel, none);
+    const std::string stands = readFile(place);
+    const bool gamesOwn = aside.written && readFile(saved) == german &&
+                          stands.find("eine Zeile Text") == std::string::npos &&
+                          stands.find("=A contract <EM4>[BP") != std::string::npos;
+    GameTexts::remove(channel);
+    allPassed &= check(gamesOwn && readFile(place) == german && filesThere() == 1,
+                       "a translation in the english folder is not written into: the game's own text with the marks "
+                       "stands in for it until unticked (" + aside.note + ")");
+
+    // VerseKit's lines, in a pack and in Bedrock's own file
+    const std::string menu = "Frontend_PU_Version,P=Alpha 5.0\\nVerseKit 5.13.1\n";
+    std::string bedrocks;
+    GameTexts::compose(game, [](int) { return false; }, bedrocks);
+    bool alone = true;
+    std::string said;
+    for (const std::string& theirs : {pack + menu, "\xEF\xBB\xBF" + menu + bedrocks.substr(3)}) {
+        writeFile(place, theirs);
+        const GameTexts::Outcome left = GameTexts::write(channel, none);
+        alone = alone && !left.written && readFile(place) == theirs && filesThere() == 1;
+        said = left.note;
+    }
+    allPassed &= check(alone && said == "Not written - Another app edits the file",
+                       "a file VerseKit writes into is left as it is (" + said + ")");
+    // ...and one of its files put aside before it was left alone: Bedrock's file in the game, the copy beside it
+    writeFile(place, bedrocks);
+    writeFile(saved, pack + menu);
+    const bool besideIt = GameTexts::write(channel, all).written && !GameTexts::isVerseKits(readFile(place)) &&
+                          GameTexts::write(channel, all).written && readFile(saved) == pack + menu;
+    GameTexts::remove(channel);
+    allPassed &= check(besideIt && readFile(place) == pack + menu && filesThere() == 1,
+                       "a copy with VerseKit's lines is not written into, Bedrock's file is kept up beside it, and the "
+                       "copy comes back when unticked");
+
+    // a folder where Bedrock's file is written before it goes into its place
+    writeFile(place, pack);
+    std::filesystem::create_directories(fresh / "in the way", ec);
+    const GameTexts::Outcome unwritten = GameTexts::write(channel, none);
+    allPassed &= check(!unwritten.written && readFile(place) == pack && !std::filesystem::exists(saved, ec) &&
+                           unwritten.note.rfind("Pack unchanged - ", 0) == 0,
+                       "where Bedrock's file cannot be written the pack stays in the game, with no copy beside it (" +
+                           unwritten.note.substr(0, 40) + "...)");
+    std::filesystem::remove_all(fresh, ec);
+#ifdef _WIN32
+    // Windows alone refuses to replace a file another program has open...
+    {
+        std::ifstream open(place, std::ios::binary);
+        const GameTexts::Outcome held = GameTexts::write(channel, none);
+        allPassed &= check(!held.written && readFile(place) == pack && filesThere() == 1,
+                           "a pack another program has open is not written over (" + held.note + ")");
+    }
+    // ...and to open one it has for itself: Bedrock's file with the pack in it, then the pack's copy
+    GameTexts::write(channel, none);
+    const std::string merged = readFile(place);
+    bool kept = GameTexts::isOurs(merged);
+    for (const auto& one : {place, saved}) {
+        const HANDLE itsOwn = CreateFileW(one.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+        const GameTexts::Outcome unread = GameTexts::write(channel, all);
+        const GameTexts::Outcome unremoved = GameTexts::remove(channel);
+        CloseHandle(itsOwn);
+        kept = kept && itsOwn != INVALID_HANDLE_VALUE && !unread.written && readFile(place) == merged &&
+               readFile(saved) == pack;
+        said = unread.note + " / " + unremoved.note;
+    }
+    allPassed &= check(kept, "where Bedrock's file or the pack's copy cannot be read, both stay as they are (" + said +
+                                 ")");
+    std::filesystem::remove(saved, ec);
+#endif
+    std::filesystem::remove(place, ec);
 }
 
 }  // namespace
@@ -538,6 +758,8 @@ void checkGameTexts(bool& allPassed) {
                                "not for anyone else's file; the channels beside LIVE are those with a Data.p4k");
         }
         checkGameTextTerms(allPassed);
+        checkTextMerge(allPassed, title, withP);
+        checkMarkedPack(allPassed, channel, ini, title);
     }
 }
 

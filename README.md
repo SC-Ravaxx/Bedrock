@@ -415,9 +415,18 @@ reputation that rank starts at, the `REGION` of Pyro it runs in, the `BUY-IN`
 in aUEC, and that it `CANNOT BE SHARED` or comes
 `ONCE ONLY`. It is rewritten whenever the library changes, and again after a
 game patch; the game reads it at its next start. `user.cfg` gets
-`g_language = english` if it names no language. A language file that is not
-Bedrock's (a translation, a community pack) is left alone. Unticking the box
-deletes Bedrock's file and nothing else. See `include/GameTexts.h`.
+`g_language = english` if it names no language.
+
+An English language pack already there stays in use. Contracts that Bedrock
+marks get the game's own text with Bedrock's marks in place of the pack's;
+everything else in the pack stays as it is, byte for byte. The original is
+saved beside it as `global.ini.before-bedrock`, and Bedrock always writes from
+that copy. A new version of the pack goes over the file as usual; Bedrock
+writes into it at its next start or with the next blueprint. A translation in
+the `english` folder is saved the same way, but not written into: the game
+shows English while a box is ticked. A game set to another language is left
+alone, and so is a file VerseKit writes into. Unticking the box takes Bedrock's
+file away and puts the original back. See `include/GameTexts.h`.
 
 The box beside it, "Show class and grade in component names", puts the same
 file to a second use: each ship component's class, size and grade go before
@@ -428,7 +437,8 @@ torpedo's tracking signal and size before its own (`[IR10]`, `[EM2]`,
 the game's own item descriptions, so they follow every patch; the names
 themselves stay the game's, except that a missile's name drops the size
 numeral the prefix already shows (`[CS1] Spark Missile` for `Spark I
-Missile`). The file goes once both boxes are unticked.
+Missile`). In a language pack, a name the pack has changed stays the pack's.
+The file goes once both boxes are unticked.
 
 ## Updating the game data
 

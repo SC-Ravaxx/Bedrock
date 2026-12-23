@@ -425,8 +425,8 @@ void MinerGUI::paintNews(HDC hdc) {
                          Gdiplus::RectF(pane.X + scaleF(16), newsButton_.Y, pane.Width - scaleF(32), bh), &leftMid,
                          &faintBrush);
         } else if (newsPage_ == 0) {
-            // 2.5: Bedrock in the game's own contract texts. A language pack of
-            // one's own is saved beside Bedrock's file and comes back after it.
+            // 2.5: Bedrock in the game's own contract texts. An English language
+            // pack of one's own stays in use, with Bedrock's texts in it.
             {
                 const Gdiplus::PointF at(M - scaleF(2), y);
                 g.DrawString(L"Bedrock", -1, &titleFont, at, &textBrush);
@@ -445,8 +445,9 @@ void MinerGUI::paintNews(HDC hdc) {
                  L"writes that file - the game\u2019s own English text from your game files, with "
                  L"only these lists added - and updates it whenever you receive a new blueprint."),
                  bodyFont, dimBrush, 16);
-            para(tr(L"Language packs: the game reads only one language file. Ticking the box saves a pack\u2019s "
-                 L"global.ini beside it as global.ini.before-bedrock, and unticking it puts the pack back."),
+            para(tr(L"Language packs: an English pack stays in use. Contracts with Bedrock\u2019s marks show "
+                 L"Bedrock\u2019s text instead of the pack\u2019s; everything else the pack changes stays. The original "
+                 L"is saved beside it as global.ini.before-bedrock and comes back when you untick the box."),
                  bodyFont, dimBrush, 16);
             para(tr(L"A translation into another game language is left as it is \u2013 the lists are English only."),
                  bodyFont, dimBrush, 16);
@@ -743,8 +744,9 @@ const ExplainedPage EXPLAINED[MinerGUI::EXPLAINED_PAGES] = {
       TR_NOOP(L"Bedrock keeps the file up to date with your blueprints and after each patch."),
       TR_NOOP(L"Bedrock reads the game best with its own language file or with none \u2013 other packs change words "
               L"it reads on the HUD and in contract titles."),
-      TR_NOOP(L"A language pack already there is saved beside it as global.ini.before-bedrock and comes back when "
-              L"you untick both boxes.")},
+      TR_NOOP(L"An English language pack stays in use. Contracts with Bedrock\u2019s marks show Bedrock\u2019s text "
+              L"instead of the pack\u2019s; everything else the pack changes stays. The original is saved beside it as "
+              L"global.ini.before-bedrock and comes back when you untick both boxes.")},
      TR_NOOP(L"Translations into another game language stay as they are; the marks are English only."),
      nullptr,
      2},

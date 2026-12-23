@@ -2594,7 +2594,7 @@ Tick “Show them in the game’s contracts” at the top of the Blueprints wind
 How it works: Star Citizen reads its texts from a language file at startup. Bedrock writes that file - the game’s own English text from your game files, with only these lists added - and updates it whenever you receive a new blueprint.	So funktioniert es: Star Citizen liest seine Texte beim Start aus einer Sprachdatei. Bedrock schreibt diese Datei - den englischen Originaltext des Spiels aus den Spieldateien, nur um diese Listen ergänzt - und aktualisiert sie, sobald ein neuer Blueprint hinzukommt.
 
 # src/gui/NewsWindow.cpp  MinerGUI::paintNews
-Language packs: the game reads only one language file. Ticking the box saves a pack’s global.ini beside it as global.ini.before-bedrock, and unticking it puts the pack back.	Sprachpakete: Das Spiel liest nur eine Sprachdatei. Das Ankreuzen sichert die global.ini eines Pakets daneben als global.ini.before-bedrock, das Abwählen setzt das Paket wieder ein.
+Language packs: an English pack stays in use. Contracts with Bedrock’s marks show Bedrock’s text instead of the pack’s; everything else the pack changes stays. The original is saved beside it as global.ini.before-bedrock and comes back when you untick the box.	
 
 # src/gui/NewsWindow.cpp  MinerGUI::paintNews
 A translation into another game language is left as it is – the lists are English only.	Eine Übersetzung in eine andere Spielsprache bleibt, wie sie ist – die Listen gibt es nur auf Englisch.
