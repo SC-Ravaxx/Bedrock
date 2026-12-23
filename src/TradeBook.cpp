@@ -2,6 +2,7 @@
 
 #include "CommodityData.h"
 #include "Reputation.h"
+#include "TextTools.h"
 #include "WholeFile.h"
 
 #include <algorithm>
@@ -145,7 +146,7 @@ std::string TradeBook::placeOf(const GameState& state) {
     // "Pyro Gateway (Stanton)"
     const std::string& place = state.place();
     static const std::string GATEWAY = " Gateway";
-    if (place.size() > GATEWAY.size() && place.compare(place.size() - GATEWAY.size(), GATEWAY.size(), GATEWAY) == 0 &&
+    if (place.size() > GATEWAY.size() && TextTools::endsWith(place, GATEWAY) &&
         !state.system().empty()) {
         return place + " (" + state.system() + ")";
     }

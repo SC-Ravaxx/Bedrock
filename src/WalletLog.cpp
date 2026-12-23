@@ -48,10 +48,6 @@ using namespace wallet_detail;
 
 namespace {
 
-bool endsWith(const std::string& s, const std::string& tail) {
-    return s.size() >= tail.size() && s.compare(s.size() - tail.size(), tail.size(), tail) == 0;
-}
-
 std::string scuText(double scu) {
     char s[32];
     if (std::fabs(scu - std::round(scu)) < 0.005) std::snprintf(s, sizeof s, "%.0f", scu);
@@ -141,7 +137,7 @@ std::vector<MoneyEvent> WalletLog::named() {
 
 std::string WalletLog::itemName(const std::string& itemClass) {
     const std::string cls = TextTools::lowerAscii(itemClass);
-    const auto ours = [&](const char* id) { return cls == id || endsWith(cls, std::string("_") + id); };
+    const auto ours = [&](const char* id) { return cls == id || TextTools::endsWith(cls, std::string("_") + id); };
     for (const MiningLaser& l : MINING_LASERS) {
         if (ours(l.id)) return l.name;
     }

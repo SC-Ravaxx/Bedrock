@@ -12,9 +12,8 @@ namespace SCMiner {
 namespace {
 
 const char* systemOfRefinery(const std::string& station) {
-    const std::string s = TextTools::lowerAscii(station);
     for (const Refinery& r : REFINERIES) {
-        if (TextTools::lowerAscii(r.name) == s) return r.system;
+        if (TextTools::sameAscii(r.name, station)) return r.system;
     }
     return "";
 }

@@ -61,6 +61,13 @@ int editDistance(std::string_view a, std::string_view b);
 // in it: "TRUCTIONPIECES" is 0 from "CONSTRUCTIONPIECES". An empty piece is
 // in every text (0); in an empty text every letter of the piece is missing.
 int editsWithin(std::string_view piece, std::string_view text);
+// Whether `text` begins (ends) with `head` (`tail`): always for an empty
+// one, never for one longer than the text
+bool startsWith(std::string_view text, std::string_view head);
+bool endsWith(std::string_view text, std::string_view tail);
+// `text` kept on one line of a file: each carriage return and line feed a
+// space
+std::string oneLine(std::string text);
 
 }  // namespace TextTools
 }  // namespace SCMiner

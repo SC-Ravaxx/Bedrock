@@ -10,6 +10,7 @@
 #include "SignatureAnalyzer.h"
 #include "FabricatorKiosk.h"
 #include "Wallet.h"
+#include "TextTools.h"
 
 #include <ctime>
 
@@ -1335,6 +1336,20 @@ void checkCargoPack(bool& allPassed) {
                                SCMiner::localDate(last + 1) == SCMiner::localDate(last + 24 * 3600 - 1),
                            "Wallet: a moment's local date as one number - the same through New Year's Eve, larger "
                            "from midnight on, the same through New Year's Day");
+    }
+    {
+        // TextTools' starts and ends with: an empty head or tail is in every text, a longer one in none; a name
+        // kept on one line of a file
+        namespace Text = SCMiner::TextTools;
+        allPassed &= check(Text::startsWith("Contract: Ship Mined Ore", "Contract: ") && Text::startsWith("Sold", "") &&
+                               Text::startsWith("", "") && !Text::startsWith("Sold", "Sold ") &&
+                               !Text::startsWith("", "S") && Text::endsWith("Pyro Gateway", " Gateway") &&
+                               Text::endsWith(" Gateway", " Gateway") && Text::endsWith("", "") &&
+                               !Text::endsWith("Gateway", " Gateway") && !Text::endsWith("Quantainium (Raw)", "(Ore)") &&
+                               Text::oneLine("Wide\r\nForest\nStation\r") == "Wide  Forest Station " &&
+                               Text::oneLine("ARC-L1\t\xC2\xB7") == "ARC-L1\t\xC2\xB7",
+                           "Text tools: a text starts or ends with another - an empty one always, a longer one never; "
+                           "a name kept on one line - each CR and LF a space, every other byte as it is");
     }
 }
 

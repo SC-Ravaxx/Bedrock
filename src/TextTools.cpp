@@ -150,5 +150,20 @@ int editsWithin(std::string_view piece, std::string_view text) {
     return *std::min_element(row.begin(), row.end());
 }
 
+bool startsWith(std::string_view text, std::string_view head) {
+    return text.size() >= head.size() && text.compare(0, head.size(), head) == 0;
+}
+
+bool endsWith(std::string_view text, std::string_view tail) {
+    return text.size() >= tail.size() && text.compare(text.size() - tail.size(), tail.size(), tail) == 0;
+}
+
+std::string oneLine(std::string text) {
+    for (char& c : text) {
+        if (c == '\n' || c == '\r') c = ' ';
+    }
+    return text;
+}
+
 }  // namespace TextTools
 }  // namespace SCMiner

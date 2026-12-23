@@ -5,6 +5,7 @@
 
 #include "LoadoutReader.h"
 #include "MiningData.h"
+#include "TextTools.h"
 #include "WalletLog.h"
 #include "WalletPeriods.h"
 
@@ -22,12 +23,6 @@ namespace {
 // SCU below this is none: what is left of a buy after sales of a fraction
 constexpr double SCU_NONE = 1e-6;
 
-bool startsWith(const std::string& s, const std::string& head) { return s.compare(0, head.size(), head) == 0; }
-
-bool endsWith(const std::string& s, const std::string& tail) {
-    return s.size() >= tail.size() && s.compare(s.size() - tail.size(), tail.size(), tail) == 0;
-}
-
 // What a label says after its first " · " (a claim's ship); "" none
 std::string afterDot(const std::string& what) {
     const size_t dot = what.find(LABEL_DOT);
@@ -37,10 +32,10 @@ std::string afterDot(const std::string& what) {
 // "Sold 35 SCU Quantainium": a sale or a buy, its SCU, its commodity
 bool dealOf(const std::string& part, WalletDeal& out) {
     std::string rest;
-    if (startsWith(part, "Sold ")) {
+    if (TextTools::startsWith(part, "Sold ")) {
         out.sold = true;
         rest = part.substr(5);
-    } else if (startsWith(part, "Bought ")) {
+    } else if (TextTools::startsWith(part, "Bought ")) {
         out.sold = false;
         rest = part.substr(7);
     } else {
@@ -106,7 +101,7 @@ std::vector<Piece> piecesOf(const Wallet::Change& c, const WalletGoods& goods) {
     }
     const std::string kind = walletKindOf(c.what);
     if (kind == WalletKind::CONTRACTS) {
-        const std::string title = startsWith(c.what, "Contract: ") ? c.what.substr(10) : c.what;
+        const std::string title = TextTools::startsWith(c.what, "Contract: ") ? c.what.substr(10) : c.what;
         const bool order = gatheringOrder(c.what);
         out.push_back({order ? WalletActivity::Mining : WalletActivity::Contracts, order ? Part::Order : Part::Contract,
                        title, "", 0.0, c.delta});
@@ -190,7 +185,7 @@ std::vector<WalletDeal> walletDeals(const std::string& what) {
 bool minedOre(const std::string& commodity) {
     std::string ore = commodity;
     for (const char* form : {" (Raw)", " (Ore)"}) {
-        if (endsWith(ore, form)) ore.erase(ore.size() - std::string(form).size());
+        if (TextTools::endsWith(ore, form)) ore.erase(ore.size() - std::string(form).size());
     }
     if (ore == "Aluminum") ore = "Aluminium";   // (the terminals' spelling, the signatures')
     for (const MineralSignature& m : MINERAL_SIGNATURES) {
@@ -200,7 +195,7 @@ bool minedOre(const std::string& commodity) {
 }
 
 bool gatheringOrder(const std::string& what) {
-    return startsWith(what, "Contract: ") && what.find("Purchase Order: Ship Mined Ore") != std::string::npos;
+    return TextTools::startsWith(what, "Contract: ") && what.find("Purchase Order: Ship Mined Ore") != std::string::npos;
 }
 
 WalletGoods walletGoods(const std::vector<Wallet::Session>& sessions, long long now) {

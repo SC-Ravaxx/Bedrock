@@ -25,14 +25,6 @@ namespace {
 // whatMade names a change by an event from half a minute before it on
 constexpr long long SALE_NEAR_MS = 30000;
 
-// A name from UEX as one line of the wallet file
-std::string oneLine(std::string text) {
-    for (char& c : text) {
-        if (c == '\n' || c == '\r') c = ' ';
-    }
-    return text;
-}
-
 // UEX's prices this young are the ones a sale is held against; with older ones or none it waits for new ones
 bool pricesYoung(long long pricesAge) { return pricesAge >= 0 && pricesAge < UEX_PRICES_MINUTES * 60; }
 
@@ -114,7 +106,7 @@ bool checkSalesWaiting(Wallet& wallet, std::vector<long long>& waiting, const st
 }
 
 std::string saleLine(const SaleCheck& check) {
-    return std::to_string(check.under) + " " + oneLine(check.system) + std::string(LABEL_DOT) + oneLine(check.terminal);
+    return std::to_string(check.under) + " " + TextTools::oneLine(check.system) + std::string(LABEL_DOT) + TextTools::oneLine(check.terminal);
 }
 
 bool readSaleLine(const std::string& rest, SaleCheck& out) {

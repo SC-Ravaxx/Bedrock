@@ -5,6 +5,7 @@
 
 #include "MiniJson.h"
 #include "MiningHardware.h"
+#include "TextTools.h"
 #include "UexPrices.h"
 #include "WalletPeriods.h"
 #include "WhereToBuy.h"
@@ -26,11 +27,6 @@ const char* kindWord(GoalKind kind) {
     return kind == GoalKind::Ship ? "ship" : kind == GoalKind::Gear ? "gear" : "amount";
 }
 
-std::string lower(std::string s) {
-    for (char& c : s) c = (char)std::tolower((unsigned char)c);
-    return s;
-}
-
 // A whole number written in digits alone; -1 where it is not one or is past GOAL_MOST
 long long digitsOf(const std::string& s) {
     if (s.empty()) return -1;
@@ -41,12 +37,6 @@ long long digitsOf(const std::string& s) {
         if (v > GOAL_MOST) return -1;
     }
     return v;
-}
-
-// A name kept on one line of the file
-std::string oneLine(std::string s) {
-    std::replace_if(s.begin(), s.end(), [](char c) { return c == '\n' || c == '\r'; }, ' ');
-    return s;
 }
 
 }  // namespace
@@ -88,7 +78,7 @@ bool writeWalletGoal(const std::filesystem::path& file, const WalletGoal& goal) 
     std::ostringstream out;
     out << "# Bedrock: the savings goal on the Wallet page\n";
     out << "kind " << kindWord(goal.kind) << "\n";
-    if (goal.kind != GoalKind::Amount) out << "name " << oneLine(goal.name) << "\n";
+    if (goal.kind != GoalKind::Amount) out << "name " << TextTools::oneLine(goal.name) << "\n";
     out << "price " << goal.price << "\n";
     if (goal.kind == GoalKind::Ship && goal.uexId > 0) out << "uex " << goal.uexId << "\n";
     return WholeFile::replace(file, out.str());
@@ -118,7 +108,7 @@ long long parseGoalAmount(const std::string& typed) {
         if (c != ' ') s += (char)std::tolower((unsigned char)c);
     }
     const auto cut = [&s](const std::string& tail) {
-        if (s.size() <= tail.size() || s.compare(s.size() - tail.size(), tail.size(), tail) != 0) return false;
+        if (s.size() <= tail.size() || !TextTools::endsWith(s, tail)) return false;
         s.resize(s.size() - tail.size());
         return true;
     };
@@ -201,11 +191,11 @@ std::vector<GoalItem> gearGoalItems(const UexShops& shops) {
 
 std::vector<GoalItem> goalItemsShown(const std::vector<GoalItem>& items, const std::string& typed) {
     std::vector<std::string> words;
-    std::istringstream in(lower(typed));
+    std::istringstream in(TextTools::lowerAscii(typed));
     for (std::string word; in >> word;) words.push_back(word);
     std::vector<GoalItem> out;
     for (const GoalItem& item : items) {
-        const std::string name = lower(item.name);
+        const std::string name = TextTools::lowerAscii(item.name);
         if (std::all_of(words.begin(), words.end(),
                         [&name](const std::string& w) { return name.find(w) != std::string::npos; })) {
             out.push_back(item);
