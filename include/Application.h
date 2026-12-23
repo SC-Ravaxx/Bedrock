@@ -645,7 +645,6 @@ private:
     // the job, which waits for its look on the way out, goes first
     std::unique_ptr<TextLineReader> fabricatorLines_;
     AppJob<KioskReading> fabricatorJob_;                // a look under way
-    std::wstring fabricatorFootPushed_;                 // the foot's words the window has
 public:
     // The service's address in this build ("" for none) - a workshop build
     // can be pointed elsewhere with SCMINER_REFINERY_URL

@@ -35,12 +35,8 @@ void Application::lookForFabricator() {
             if (!line.empty()) std::cout << "\n[fabricator] " << line << std::endl;
         }
     }
-    // what the foot says of it, pushed where it changed - by the clock too
-    const std::wstring words = fabricator_.footWords(now);
-    if (words != fabricatorFootPushed_) {
-        fabricatorFootPushed_ = words;
-        gui_->setFabricatorFoot(words);
-    }
+    // what the foot says of it, by the clock too (the window passes over one it has)
+    gui_->setFabricatorFoot(fabricator_.foot(now));
     if (!fabricator_.lookNow(now, fabricatorJob_.busy())) return;
     fabricator_.looked(now);
     if (!FabricatorWatch::mayLook(gameOnScreen(), seated(), inScan_, now - lastRockPanel_ < std::chrono::seconds(30))) return;

@@ -10,10 +10,24 @@
 #include <chrono>
 #include <set>
 #include <string>
+#include <vector>
 
 namespace SCMiner {
 
 class TextLineReader;
+
+// What the main window's foot shows of the kiosk: its line, and the
+// blueprints read last on this visit, which it grows up by
+struct FabricatorFoot {
+    struct Read {
+        int blueprint = -1;   // row of CRAFT_BLUEPRINTS
+        bool fresh = false;   // the library had it as not owned
+        bool operator==(const Read&) const = default;
+    };
+    std::wstring words;       // fabricatorFootWords; "" for nothing to show
+    std::vector<Read> last;   // the latest first, each once
+    bool operator==(const FabricatorFoot&) const = default;
+};
 
 class FabricatorWatch {
 public:
@@ -30,6 +44,8 @@ public:
     // ...and the visit's count stays on the foot this long after. A list seen
     // again before that is the same visit, its count going on.
     static constexpr int RESULT_MS = 10000;
+    // The blueprints the foot lists: his whole library would fill the window
+    static constexpr size_t FOOT_READS = 10;
 
     // Whether to take a look now: none while one is being read (`busy`), and
     // the last one LOOK_MS ago - READ_GAP_MS while the list is up with the
@@ -68,6 +84,8 @@ public:
     int freshCount() const { return static_cast<int>(fresh_.size()); }   // ...the new ones among them
     // The foot's words now (fabricatorFootWords); "" for none
     std::wstring footWords(Clock::time_point now) const;
+    // ...and with them the FOOT_READS blueprints read last
+    FabricatorFoot foot(Clock::time_point now) const;
     // The console's line for a look that read for the tooltip
     // (fabricatorConsoleWords), once: "" where the look before said the same
     // of the same tooltip found the same way, the places aside
@@ -79,7 +97,8 @@ private:
     bool everSeen_ = false;
     cv::Rect bar_;                         // ...its bar there
     KioskFilter owned_ = KioskFilter::Unknown;   // the visit's filter, as last known
-    std::set<int> read_, fresh_;
+    std::vector<int> read_;                // the visit's blueprints read sure, the latest last, each once
+    std::set<int> fresh_;
     std::string said_;                     // the gist of the console's last line
 };
 

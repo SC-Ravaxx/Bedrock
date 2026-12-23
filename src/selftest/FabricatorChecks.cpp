@@ -170,6 +170,28 @@ void checkFabricatorWatch(bool& allPassed) {
                                            "turn on, for 10 s after leaving the visit's count, then nothing");
     }
     {
+        // Arclight new, the S-38, Arclight again; then twelve more
+        using Reads = std::vector<SCMiner::FabricatorFoot::Read>;
+        FabricatorWatch f;
+        auto read = [&](int ms, int blueprint, bool fresh) {
+            f.marked(f.take(madeUp(true, KioskFilter::On, blueprint, KioskCertainty::Sure), at(ms)), fresh);
+        };
+        read(0, arclight, true);
+        read(300, s38, false);
+        read(600, arclight, false);
+        bool list = f.foot(at(600)).last == Reads{{arclight, true}, {s38, false}};
+        Reads latest;
+        for (int b = 0; b < 12; b++) {
+            read(900 + 300 * b, b, b == 11);
+            latest.insert(latest.begin(), {b, b == 11});
+        }
+        latest.resize(FabricatorWatch::FOOT_READS);
+        list &= f.readCount() == 14 && f.foot(at(4200)).last == latest;
+        list &= f.foot(at(4200 + up + after)).last == latest && f.foot(at(4201 + up + after)) == SCMiner::FabricatorFoot{};
+        allPassed &= check(list, "...and over them the ten blueprints read last, the latest first and each once, the new "
+                                 "ones marked, as long as the words stand");
+    }
+    {
         cv::Point p;
         const cv::Rect screen(0, 0, 5120, 1440);
         const cv::Size picture(5120, 1440);

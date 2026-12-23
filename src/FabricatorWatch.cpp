@@ -75,7 +75,10 @@ int FabricatorWatch::take(const KioskReading& reading, Clock::time_point now) {
     bar_ = reading.list.bar;
     if (reading.list.owned != KioskFilter::Unknown) owned_ = reading.list.owned;
     const int blueprint = toMark(reading);
-    if (blueprint >= 0) read_.insert(blueprint);
+    if (blueprint >= 0) {
+        std::erase(read_, blueprint);
+        read_.push_back(blueprint);
+    }
     return blueprint;
 }
 
@@ -89,6 +92,16 @@ std::wstring FabricatorWatch::footWords(Clock::time_point now) const {
     if (since <= ms(UP_MS)) return fabricatorFootWords(true, owned_, readCount(), freshCount());
     if (since <= ms(UP_MS + RESULT_MS)) return fabricatorFootWords(false, owned_, readCount(), freshCount());
     return std::wstring();
+}
+
+FabricatorFoot FabricatorWatch::foot(Clock::time_point now) const {
+    FabricatorFoot foot;
+    foot.words = footWords(now);
+    if (foot.words.empty()) return foot;
+    for (auto b = read_.rbegin(); b != read_.rend() && foot.last.size() < FOOT_READS; ++b) {
+        foot.last.push_back({*b, fresh_.count(*b) > 0});
+    }
+    return foot;
 }
 
 std::wstring fabricatorFootWords(bool atKiosk, KioskFilter owned, int seen, int marked) {

@@ -41,15 +41,46 @@
 
 namespace SCMiner::dev_detail {
 
+namespace {
+
+// The foot after a visit to the kiosk: these blueprints read one after the
+// other, the last `fresh` of them new to the library
+FabricatorFoot footAfter(const std::vector<std::string>& names, size_t fresh) {
+    FabricatorWatch watch;
+    const auto now = FabricatorWatch::Clock::now();
+    for (size_t i = 0; i < names.size(); i++) {
+        KioskReading reading;
+        reading.list.found = reading.tooltip.found = true;
+        reading.list.owned = KioskFilter::On;
+        reading.tooltip.certainty = KioskCertainty::Sure;
+        for (int b = 0; b < CRAFT_BLUEPRINT_COUNT; b++) {
+            if (names[i] == CRAFT_BLUEPRINTS[b].name) reading.tooltip.blueprint = b;
+        }
+        watch.marked(watch.take(reading, now), i + fresh >= names.size());
+    }
+    return watch.foot(now);
+}
+
+}  // namespace
+
 void ShotRun::shootNews() {
     // What two of the tour's pictures are cut from (resources/tour_*.png):
     // the main window's foot at a fabricator kiosk, six new blueprints
     // marked; Settings > General with the two languages Bedrock has, one
-    // chosen for the next start
-    gui.setFabricatorFoot(fabricatorFootWords(true, KioskFilter::On, 6, 6));
-    pump();
-    shoot(gui.windowHandle(), "tour_src_fabricator.png");
-    gui.setFabricatorFoot(std::wstring());
+    // chosen for the next start. And the foot when more were read than it lists
+    const std::vector<std::string> ammo = {
+        "Arclight Pistol Battery (30 cap)", "Arrowhead Sniper Rifle Battery (16 cap)", "Atzkav Sniper Rifle Battery (8 cap)",
+        "Demeco LMG Battery (100 cap)",     "Gallant Rifle Battery (45 cap)",          "Lumin V SMG Battery (45 cap)"};
+    std::vector<std::string> many = {"P4-AR Rifle", "S-38 Pistol", "Arclight Pistol", "Parallax Energy Assault Rifle",
+                                     "Lumin V SMG", "P4-AR Magazine (40 cap)"};
+    many.insert(many.end(), ammo.begin(), ammo.end());
+    for (const auto& [foot, name] : {std::pair(footAfter(many, 2), "main_kiosk_many.png"),
+                                     std::pair(footAfter(ammo, ammo.size()), "tour_src_fabricator.png")}) {
+        gui.setFabricatorFoot(foot);
+        pump();
+        shoot(gui.windowHandle(), name);
+    }
+    gui.setFabricatorFoot({});
     gui.openSettingsForShot();
     gui.settingsPageForShot(MinerGUI::PAGE_GENERAL);
     gui.setLanguages({"de", "zh-CN"}, std::string(), {L"", L"Stiyl-Magnus"});

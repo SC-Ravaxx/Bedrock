@@ -1773,6 +1773,9 @@ LRESULT MinerGUI::handleMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
                 if (updateAction_) updateAction_();
                 return 0;
             }
+            // The kiosk's list lies over the page's end: nothing under it is
+            // meant (a phone's picture has no foot, and no list)
+            if (!phoneTapping_ && kioskReads_.Contains(px, py)) return 0;
             // The line the matches ruled out by the place fold into: opens
             // them under it, or folds them away again
             if (matchesFoldHit_.Width > 0 && matchesFoldHit_.Contains(px, py)) {

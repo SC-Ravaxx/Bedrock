@@ -31,6 +31,7 @@
 #include "RefineryOrders.h"
 #include "TradeBook.h"
 #include "Datarunner.h"
+#include "FabricatorWatch.h"
 #include "UexPrices.h"
 #include "UexMarket.h"
 #include "WhereToBuy.h"
@@ -1077,10 +1078,10 @@ public:
     // (BlueprintLibrary::stamps): where it came from and when, and that a
     // click unticks it. Public for the self-test.
     static std::wstring ownedSinceWords(const std::wstring& stamp);
-    // The fabrication kiosk being read (FabricatorWatch::footWords): the
-    // foot's line while the player stands at it and a few seconds after;
-    // "" for none
-    void setFabricatorFoot(const std::wstring& words);
+    // The fabrication kiosk being read (FabricatorWatch::foot): the foot's
+    // line and the blueprints read last while the player stands at it and a
+    // few seconds after; no words for none
+    void setFabricatorFoot(const FabricatorFoot& foot);
     // The Blueprints search (craftRows): whether recipe `blueprint` has every
     // word of `typed` in its name, its kind of item, an ore that goes into it
     // or a contract that hands it out. Public for the self-test.
@@ -2116,6 +2117,7 @@ private:
     void drawCompactUpdateChip(Gdiplus::Graphics& g, int clientW, float leftOf);
     int  drawLocationCard(Gdiplus::Graphics& g, int clientW, int yPos, int clientH);
     void drawFooter(Gdiplus::Graphics& g, int clientW, int clientH);
+    float drawKioskReads(Gdiplus::Graphics& g, int clientW, float bottom);
     void drawCompact(Gdiplus::Graphics& g, int clientW, int clientH);
     void drawOwnerButton(const DRAWITEMSTRUCT* dis);
     // ...into a picture of it; a phone's picture gives its words, where they
@@ -2755,7 +2757,8 @@ private:
     // pressed; the pieces of the pictures at the size they are drawn
     DatarunnerState datarunner_;
     DatarunnerCallback onDatarunner_;
-    std::wstring fabricatorFoot_;            // the fabrication kiosk's line on the foot; "" none
+    FabricatorFoot fabricatorFoot_;          // the fabrication kiosk on the foot; no words for none
+    Gdiplus::RectF kioskReads_;              // ...its list over the page's end, which takes the clicks there
     bool datarunnerOpen_ = false;
     int drIndex_ = 0;                        // a picture of the visit on the card
     float drScroll_ = 0;

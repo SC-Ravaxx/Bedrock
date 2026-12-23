@@ -936,10 +936,45 @@ void MinerGUI::setUpdateStatus(int state, const std::string& version, const std:
     if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
 }
 
-void MinerGUI::setFabricatorFoot(const std::wstring& words) {
-    if (words == fabricatorFoot_) return;
-    fabricatorFoot_ = words;
+void MinerGUI::setFabricatorFoot(const FabricatorFoot& foot) {
+    if (foot == fabricatorFoot_) return;
+    fabricatorFoot_ = foot;
     if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
+}
+
+// The blueprints read last at the fabrication kiosk, over the foot's line: a
+// row each, the latest on top and the brightest, the new ones named so. The
+// foot grows up over the page's end for them, from `bottom` to the height
+// returned.
+float MinerGUI::drawKioskReads(Gdiplus::Graphics& g, int cw, float bottom) {
+    const std::vector<FabricatorFoot::Read>& last = fabricatorFoot_.last;
+    const float M = (float)scale(MARGIN), rowH = scaleF(18), pad = scaleF(6), markW = scaleF(48);
+    const float top = bottom - rowH * (float)last.size() - 2 * pad;
+    kioskReads_ = Gdiplus::RectF(0, top, (float)cw, bottom - top);
+    Gdiplus::SolidBrush pageBrush(COL_BG), textBrush(COL_TEXT), dimBrush(COL_TEXT_DIM), accentBrush(COL_ACCENT);
+    g.FillRectangle(&pageBrush, kioskReads_);
+    // (the page fades out towards the list rather than being cut through a line of it)
+    const Gdiplus::RectF fade(0, top - scaleF(36), (float)cw, scaleF(36));
+    Gdiplus::LinearGradientBrush fadeBrush(Gdiplus::RectF(fade.X, fade.Y - 1, fade.Width, fade.Height + 2), tint(COL_BG, 0),
+                                           COL_BG, Gdiplus::LinearGradientModeVertical);
+    g.FillRectangle(&fadeBrush, fade);
+
+    Gdiplus::Font nameFont(&textFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font markFont(&markFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::StringFormat cut, right;
+    cut.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
+    cut.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
+    right.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
+    right.SetAlignment(Gdiplus::StringAlignmentFar);
+    float y = top + pad;
+    for (const FabricatorFoot::Read& read : last) {
+        const Gdiplus::RectF row(M, y, (float)cw - 2 * M, rowH);
+        g.DrawString(toW(CRAFT_BLUEPRINTS[read.blueprint].name).c_str(), -1, &nameFont,
+                     Gdiplus::RectF(row.X, row.Y, row.Width - markW, rowH), &cut, &read == &last.front() ? &textBrush : &dimBrush);
+        if (read.fresh) g.DrawString(tr(L"New"), -1, &markFont, row, &right, &accentBrush);
+        y += rowH;
+    }
+    return top;
 }
 
 void MinerGUI::drawFooter(Gdiplus::Graphics& g, int cw, int ch) {
@@ -956,7 +991,8 @@ void MinerGUI::drawFooter(Gdiplus::Graphics& g, int cw, int ch) {
 
     const float M = (float)scale(MARGIN);
     const float y = (float)ch - scaleF(24);
-    hairline(g, M, y - scaleF(8), (float)cw - M);
+    float top = y - scaleF(8);
+    kioskReads_ = Gdiplus::RectF();
 
     // What the left of the foot will say is settled first, because the
     // tip jar on the right gives way to it rather than being run into.
@@ -1019,12 +1055,14 @@ void MinerGUI::drawFooter(Gdiplus::Graphics& g, int cw, int ch) {
         leftText = datarunnerFootWords(true, waiting, beingRead.rows, beingRead.length);
         if (beingRead.rows > 0) leftBrush = &accentBrush;
         else leftClickable = false;
-    } else if (!fabricatorFoot_.empty() && !backupOpen_) {
+    } else if (!fabricatorFoot_.words.empty() && !backupOpen_) {
         // the fabrication kiosk being read, and a few seconds after: up, like
         // a terminal, only while the player stands at it - a line, nothing
-        // to press
-        leftText = fabricatorFoot_;
+        // to press, and over it what was read last (a rock in view keeps the
+        // page's end to itself)
+        leftText = fabricatorFoot_.words;
         leftClickable = false;
+        if (!fabricatorFoot_.last.empty() && !rockInView_) top = drawKioskReads(g, cw, top);
     } else if (screenshots > 0) {
         leftBrush = &accentBrush;
         leftText = datarunnerFootWords(false, screenshots, onlyOne.rows, onlyOne.length);
@@ -1057,6 +1095,7 @@ void MinerGUI::drawFooter(Gdiplus::Graphics& g, int cw, int ch) {
     } else if (backupOpen_) {
         leftBrush = &textBrush;
     }
+    hairline(g, M, top, (float)cw - M);
     Gdiplus::RectF leftW;
     g.MeasureString(leftText.c_str(), -1, &strongFont, Gdiplus::PointF(0, 0), &leftW);
     const float leftRight = M + leftW.Width + scaleF(18);
