@@ -72,6 +72,7 @@ struct LabelColumn {
     const char* name;   // for a look's note
     PanelLabels words;
     cv::Mat shape;
+    std::array<double, 3> ends{};   // a file's: where each word's colon ends, in units from the labels' left edge
 };
 // The ones a look searches (setPanelLabels). First the language file's, where
 // it has others than the game's, else the game's own; and where those do not

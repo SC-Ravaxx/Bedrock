@@ -196,8 +196,9 @@ cv::Mat labelLetter(char letter) {
 // 0.90 to 0.93 in the pilot seats, 0.65 to 0.70 over bright ground and 0.67 to
 // 0.71 in the MOLE's turret - the game's at 0.92, 0.70 and 0.71 on its own
 // labels, and on the others' at 0.59 to 0.88, 0.40 to 0.67 and 0.46 to 0.67.
-cv::Mat columnOfWords(const PanelLabels& words) {
+LabelColumn columnOfWords(const char* name, const PanelLabels& words) {
     constexpr int LABELS_FROM = 1;   // the first letter's cut begins a unit from the shape's edge
+    LabelColumn column{name, words, cv::Mat()};
     std::vector<LabelPiece> pieces;
     int width = COLUMN_W;
     for (int row = 0; row < (int)words.size(); row++) {
@@ -206,9 +207,11 @@ cv::Mat columnOfWords(const PanelLabels& words) {
             pieces.push_back({labelLetter(letter), row, x});
             x += pieces.back().ink.cols;
         }
+        column.ends[(size_t)row] = x - COLUMN_INSET;
         width = (std::max)(width, x + (int)COLUMN_INSET);
     }
-    return columnOfPieces(pieces, width);
+    column.shape = columnOfPieces(pieces, width);
+    return column;
 }
 
 // StarStrings' MASS:, RES:, INST:, known without a file, as a player's
@@ -235,7 +238,7 @@ struct LabelsKnown {
 LabelsKnown labelsKnownWith(const PanelLabels& ofFile) {
     const LabelColumn game = {"game's", gamePanelLabels(), gameColumnShape()};
     if (game.shape.empty()) return {ofFile, game, game};
-    if (ofFile != PanelLabels{}) return {ofFile, {"file's", ofFile, columnOfWords(ofFile)}, game};
+    if (ofFile != PanelLabels{}) return {ofFile, columnOfWords("file's", ofFile), game};
     return {ofFile, game, {"short labels", {"MASS", "RES", "INST"}, columnOfShortLabels()}};
 }
 

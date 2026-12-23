@@ -367,6 +367,16 @@ bool fiveEdgeAgreed(const std::string& text, const FiveSpot& here, const std::st
            std::fabs(here.scale - there.scale) <= 0.08 * screen;
 }
 
+// A row's values are cut from 102 units right of the labels' left edge, and a
+// language file's label may end behind that: INESTABILIDAD: at 118, and the
+// line reader read "D:+35% 133.30". Its end in the cut - `columns` from the
+// left - is painted over with the ground right behind it.
+void paintOverLabel(cv::Mat& cut, int columns, double s) {
+    const int ground = (std::max)(1, (int)std::lround(4 * s));
+    if (columns <= 0 || columns + ground > cut.cols) return;
+    cut.colRange(0, columns).setTo(cv::mean(cut.colRange(columns, columns + ground)));
+}
+
 bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines, FiveLook* look) {
     g_lastLook = FiveLook();
     if (look) *look = FiveLook();
@@ -838,6 +848,7 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
                 if (box.width < 8 || box.height < 6) return;
                 into.labelRow = bgr(box).clone();
             };
+            const auto labelIn = [&](size_t row) { return X(firstLabels().ends[row]) - (std::max)(0, X(102)); };
             byLabel(seen.mass, 0, 102, 244);
             if (edgeByLine && seen.mass.labelMean < 0) {
                 seen.mass.labelText = edge.text;
@@ -846,6 +857,9 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
             }
             byLabel(seen.res, ROW_PITCH, 102, 244);
             byLabel(seen.inst, 2 * ROW_PITCH, 102, 244);
+            paintOverLabel(seen.mass.labelRow, labelIn(0), s);
+            paintOverLabel(seen.res.labelRow, labelIn(1), s);
+            paintOverLabel(seen.inst.labelRow, labelIn(2), s);
             // ...where the modifiers end and that row tops in its cut, for
             // its modifier's sign (fiveMinusBefore)
             if (!seen.inst.labelRow.empty())
@@ -866,6 +880,7 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
                                      cv::Rect(0, 0, bgr.cols, bgr.rows);
                 if (box.width < 8 || box.height < 6) continue;
                 seen.tight[(size_t)k].row = bgr(box).clone();
+                paintOverLabel(seen.tight[(size_t)k].row, labelIn((size_t)k), s);
             }
             // ...and a third time, on two cuts each stretched to twice its
             // width: the row's right part from 160 units and the figure's

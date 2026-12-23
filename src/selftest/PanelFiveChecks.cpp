@@ -248,6 +248,27 @@ void checkFivePackLabels(bool& allPassed) {
                        "not read there is none (got " + unread.note.substr(0, 200) + ")");
 }
 
+// A label that runs into the cut its row's values are read from is painted over there (paintOverLabel): the
+// Prospector's 665 kg, 35 %, 119.17 of 1 December 2026 with the Spanish labels, INESTABILIDAD: as far as 118 units
+void checkFiveLongLabel(bool& allPassed) {
+    const cv::Mat cut = testPicture("scanpanel/panel5_pilot_spanish.png", L"SELFTEST_FIVE_PILOT_SPANISH");
+    const SCMiner::PanelLabels before = SCMiner::panelLabels();
+    const PanelSwitches keep;
+    SCMiner::setPanelToneMapped(true);
+    SCMiner::TextLineReader* const lines = panelLinesFive();
+    SCMiner::ScanPanel panel;
+    SCMiner::FiveLook look;
+    SCMiner::setPanelLabels({"MASA", "RESISTENCIA", "INESTABILIDAD"});
+    const bool seen = !cut.empty() && lines && lines->ready() &&
+                      SCMiner::readPanelFive(onBlackScreen(cut, 3083, 654), panel, lines, &look);
+    SCMiner::setPanelLabels(before);
+    const std::string row = seen ? lines->read(look.inst.labelRow).text : std::string();
+    std::string figure;
+    allPassed &= check(SCMiner::fiveTallyFigure(SCMiner::FiveReads::INST, row, figure) && figure == "119.17",
+                       "5.0 panel: a label as long as INESTABILIDAD: is not read with its row's values: -34% 119.17 (got "
+                       "'" + row + "', " + panel.note.substr(0, 60) + ")");
+}
+
 void checkFivePanel(bool& allPassed) {
     // 5.0 prints the laser's modifier in front of the figure, and the
     // figure already carries it: 88 % at +25 % is a rock of 70.4 %
@@ -459,6 +480,7 @@ void checkFivePanel(bool& allPassed) {
             checkPanelLabelsOfFile(allPassed);
             checkFiveLabelColumn(allPassed);
             checkFivePackLabels(allPassed);
+            checkFiveLongLabel(allPassed);
             // The app's own picture of a Torite rock on the PTU (17
             // November 2026 12:15:04, MOLE pilot seat, HDR desktop, tone
             // mapped): 4975, 24%, 168.58, 15.04 SCU. The resistance reads
