@@ -82,7 +82,7 @@ void MinerGUI::toggleOverlayMode() {
 
     layoutControls();
     // Focus may sit on a control that was just hidden - reclaim it so the
-    // window-level hotkeys (O/L/S/Q) keep working after the switch
+    // window's own keys (mainKeyOf: O back again) keep working after the switch
     if (!headless_) SetFocus(hwnd_);
     InvalidateRect(hwnd_, nullptr, TRUE);
     // written now, not only at the close: the console's X ends the app

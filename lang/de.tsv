@@ -2198,6 +2198,12 @@ under an hour ago	vor weniger als 1 h
 # src/gui/InfoCards.cpp  MinerGUI::drawKeysCard; src/gui/WindowFrame.cpp  MinerGUI::createControls
 Keys	Tasten
 
+# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
+WINDOWS	FENSTER
+
+# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
+O	
+
 # src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner; src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard; and 2 more
 Ore Finder	Erzsucher
 
@@ -2207,11 +2213,14 @@ Missions	Missionen
 # src/gui/InfoCards.cpp  MinerGUI::drawKeysCard; src/gui/NotesWindow.cpp  MinerGUI::drawNotes; src/gui/WindowFrame.cpp  MinerGUI::createControls; and 1 more
 Notes	Notizen
 
-# src/gui/Overlay.cpp  MinerGUI::toggleOverlayMode; src/gui/PhoneView.cpp  MinerGUI::drawPhoneButtons; and 3 more
+# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard; src/gui/Overlay.cpp  MinerGUI::toggleOverlayMode; src/gui/PhoneView.cpp  MinerGUI::drawPhoneButtons; and 3 more
 Overlay	Overlay
 
 # src/PhoneServer.cpp  pageInLanguage
 Window	Fenster
+
+# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
+– Compact view over the game	– Kompakte Ansicht über dem Spiel
 
 # src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
 Ctrl +	

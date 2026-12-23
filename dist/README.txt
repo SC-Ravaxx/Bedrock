@@ -485,7 +485,7 @@ Resolution: search box and search area are worked out from the height of the
 game window (1080p, 1440p, 4K); the reader itself does not depend on the size
 of the digits. The Windows scaling (100 %, 125 %, 150 %) makes no difference.
 
-Keys: Esc = close the current window. F1 lists them all.
+Keys: O = Overlay, Esc = close the current window. F1 lists them all.
 Ctrl+Alt+S (works in game too) = snapshot for a bug report, see below.
 Delete (Windows, works in game too) = Bedrock's open windows in front of
 the game; again, back to the game.

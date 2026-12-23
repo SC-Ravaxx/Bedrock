@@ -15,8 +15,9 @@ constexpr int KEYS_FOOT = 30;
 constexpr int KEYS_FADE = 40;
 
 // The keys, on a card instead of along the bottom edge. Grouped by what a
-// hand is doing at the time, not alphabetically: the size, what works in the
-// game too, closing, and what is worth knowing once a window is open.
+// hand is doing at the time, not alphabetically: the overlay, the size, what
+// works in the game too, closing, and what is worth knowing once a window is
+// open.
 void MinerGUI::drawKeysCard(Gdiplus::Graphics& g, int cw, int ch) {
     Gdiplus::Font markFont(&markFamily(), scaleF(Type::TITLE), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     Gdiplus::Font groupFont(&textFamily(), scaleF(Type::LABEL), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
@@ -34,17 +35,17 @@ void MinerGUI::drawKeysCard(Gdiplus::Graphics& g, int cw, int ch) {
     // what is behind is frosted by the caller before this is drawn
 
     const float M = (float)scale(MARGIN);
-    // As tall as its own contents: the name, three groups, six rows, the
+    // As tall as its own contents: the name, four groups, seven rows, the
     // rule and its label, four notes and the line at the foot. The counts
     // must follow what is drawn below, or the last line sits on the edge.
     // Where the window is shorter, the list between the name and the foot
     // scrolls (keysTop_).
 #if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
-    const int keyRows = 7;   // Ctrl+Alt+R below
+    const int keyRows = 8;   // Ctrl+Alt+R below
 #else
-    const int keyRows = 6;
+    const int keyRows = 7;
 #endif
-    const int list = 3 * 26 + keyRows * 27 + 42 + 4 * 18;
+    const int list = 4 * 26 + keyRows * 27 + 42 + 4 * 18;
     const float wanted = scaleF(KEYS_HEAD + list + KEYS_FOOT);
     Gdiplus::RectF card(M - scaleF(6), (float)scale(52), (float)cw - 2 * M + scaleF(12),
                         (std::min)(wanted, (float)ch - (float)scale(104)));
@@ -107,6 +108,10 @@ void MinerGUI::drawKeysCard(Gdiplus::Graphics& g, int cw, int ch) {
         label(name);
         y += scaleF(18);
     };
+
+    group(tr(L"WINDOWS"));
+    const std::wstring overlay = std::wstring(tr(L"Overlay")) + L" " + tr(L"\u2013 Compact view over the game");
+    row(tr(L"O"), overlay.c_str());
 
     group(tr(L"SIZE"));
     row(tr(L"Ctrl +"), tr(L"Larger \u2013 Text only in the overlay"));

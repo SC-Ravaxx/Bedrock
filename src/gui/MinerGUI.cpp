@@ -594,8 +594,8 @@ bool MinerGUI::processMessages() {
         // The window has two fields that are painted rather than built out of
         // an edit control: the ore search, and the crafted-% box in the
         // loadout card. While either has the cursor, every key belongs to it.
-        // Two things below would otherwise eat it: the window's keys (Delete
-        // would bring Bedrock's windows in front in the middle of a word), and
+        // Two things below would otherwise eat it: the window's keys (an O
+        // would switch to the overlay in the middle of a word), and
         // IsDialogMessage, which takes a bare key on a plain window for a
         // mnemonic, answers "handled", and so TranslateMessage never runs and
         // no WM_CHAR ever reaches the window at all. Giving a field the focus
@@ -649,6 +649,9 @@ bool MinerGUI::processMessages() {
             switch (mainKeyOf(msg.wParam, (GetKeyState(VK_CONTROL) & 0x8000) != 0)) {
                 case MainKey::KeysCard:
                     showKeys(!keysOpen_);
+                    continue;
+                case MainKey::Overlay:
+                    toggleOverlayMode();
                     continue;
 #ifdef _WIN32
                 // The windows key, here a key of the main window's: the desktop's is held only while the game
@@ -731,6 +734,8 @@ MinerGUI::MainKey MinerGUI::mainKeyOf(WPARAM key, bool ctrlDown) {
     switch (key) {
         case VK_F1:
             return MainKey::KeysCard;
+        case 'O':
+            return ctrlDown ? MainKey::None : MainKey::Overlay;
 #ifdef _WIN32
         case WINDOWS_KEY:
             return MainKey::WindowsInFront;

@@ -712,6 +712,9 @@ LRESULT MinerGUI::handleRefineryMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPA
                     }
                     toggleRefinery();
                     return 0;
+                case 'O':
+                    toggleOverlayMode();
+                    return 0;
                 case VK_F1:
                     showKeys(!keysOpen_);
                     if (hwnd_) SetForegroundWindow(hwnd_);

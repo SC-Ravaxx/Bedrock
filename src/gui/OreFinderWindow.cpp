@@ -409,8 +409,12 @@ LRESULT MinerGUI::handlePlannerMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPAR
         }
         case WM_KEYDOWN:
             // Nothing in this window is typed into: Esc closes what is open
-            // on it, then the window, and F1 is the main window's keys card
+            // on it, then the window, O is the overlay's key as in the main
+            // window, and F1 the main window's keys card
             switch (wParam) {
+                case 'O':
+                    toggleOverlayMode();
+                    return 0;
                 case VK_ESCAPE:
                     if (uexCard_.step) {
                         uexCard_.step = 0;

@@ -523,10 +523,12 @@ public:
     // controls', never a tool window's - its keys are its own, Delete in the Blueprints search deletes there.
     // Public for the self-test.
     static bool shortcutsTake(HWND target, HWND mainWindow);
-    // What a key those keys take does: F1 the keys card, Delete Bedrock's windows in front (Windows), Ctrl with
-    // + - 0 the size, a card's scroll keys and Esc. No letter: the letter keys went on 22 Dec 2026, unused.
-    // Public for the self-test.
-    enum class MainKey { None, KeysCard, WindowsInFront, Larger, Smaller, DefaultSize, CardScroll, Escape };
+    // What a key those keys take does: F1 the keys card, O the overlay and back, Delete Bedrock's windows in front
+    // (Windows), Ctrl with + - 0 the size, a card's scroll keys and Esc. No other letter: those went on 22 Dec
+    // 2026, unused. Public for the self-test.
+    enum class MainKey {
+        None, KeysCard, Overlay, WindowsInFront, Larger, Smaller, DefaultSize, CardScroll, Escape
+    };
     static MainKey mainKeyOf(WPARAM key, bool ctrlDown);
     // A row of Edit ship's module list: what the module does, in the words
     // and order of the Gear page's i (moduleEffects), the parts joined by

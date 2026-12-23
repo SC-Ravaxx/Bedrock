@@ -1175,22 +1175,24 @@ void checkToolWindowKeys(bool& allPassed) {
 }
 
 void checkMainWindowKeys(bool& allPassed) {
-    // The letter keys went on 22 Dec 2026, unused: a letter pressed on the main window, with Ctrl or without, opens
-    // no window and leaves live mode, the overlay and the window as they were - processMessages acts on mainKeyOf's
-    // answer alone
+    // The letter keys went on 22 Dec 2026, unused, all but O (back a day later): another letter pressed on the main
+    // window, with Ctrl or without, opens no window and leaves live mode and the window as they were -
+    // processMessages acts on mainKeyOf's answer alone
     using SCMiner::MinerGUI;
     using Key = MinerGUI::MainKey;
     std::string acting;
-    for (const char letter : std::string("LOSBGNFRQ")) {
+    for (const char letter : std::string("LSBGNFRQ")) {
         for (const bool ctrl : {false, true}) {
             if (MinerGUI::mainKeyOf((WPARAM)letter, ctrl) != Key::None) acting += std::string(" ") + letter;
         }
     }
-    allPassed &= check(acting.empty(), "L, O, S, B, G, N, F, R and Q pressed on the main window do nothing, with "
+    allPassed &= check(acting.empty(), "L, S, B, G, N, F, R and Q pressed on the main window do nothing, with "
                                        "Ctrl or without" + acting);
-    // ...and the keys that stay: F1 the keys card, Esc a card shut, Ctrl 0 the size (0 alone nothing), Delete
-    // Bedrock's windows in front of the game (Windows: only there does the overlay let clicks through)
-    bool stay = MinerGUI::mainKeyOf(VK_F1, false) == Key::KeysCard &&
+    // ...and the keys that stay: O the overlay (Ctrl+O nothing), F1 the keys card, Esc a card shut, Ctrl 0 the size
+    // (0 alone nothing), Delete Bedrock's windows in front of the game (Windows: only there does the overlay let
+    // clicks through)
+    bool stay = MinerGUI::mainKeyOf('O', false) == Key::Overlay && MinerGUI::mainKeyOf('O', true) == Key::None &&
+                MinerGUI::mainKeyOf(VK_F1, false) == Key::KeysCard &&
                 MinerGUI::mainKeyOf(VK_ESCAPE, false) == Key::Escape &&
                 MinerGUI::mainKeyOf('0', true) == Key::DefaultSize && MinerGUI::mainKeyOf('0', false) == Key::None &&
                 MinerGUI::mainKeyOf(VK_OEM_PLUS, true) == Key::Larger &&
@@ -1198,8 +1200,9 @@ void checkMainWindowKeys(bool& allPassed) {
 #ifdef _WIN32
     stay = stay && MinerGUI::mainKeyOf(VK_DELETE, false) == Key::WindowsInFront;
 #endif
-    allPassed &= check(stay, "F1 still opens the keys card, Esc shuts a card, Ctrl 0, Ctrl + and Ctrl - set the "
-                             "size, and on Windows Delete brings Bedrock's windows in front of the game");
+    allPassed &= check(stay, "O switches to the overlay and back, F1 opens the keys card, Esc shuts a card, Ctrl 0, "
+                             "Ctrl + and Ctrl - set the size, and on Windows Delete brings Bedrock's windows in front "
+                             "of the game");
 }
 
 void checkSystemWideKeys(bool& allPassed) {

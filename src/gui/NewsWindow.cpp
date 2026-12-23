@@ -697,7 +697,7 @@ constexpr const wchar_t* MARKER_WHERE =
 const ExplainedPage EXPLAINED[MinerGUI::EXPLAINED_PAGES] = {
     {nullptr,
      nullptr,
-     {TR_NOOP(L"The Overlay button turns the main window into the overlay \u2013 small, and over the game. Full "
+     {TR_NOOP(L"O, or the Overlay button, turns the main window into the overlay \u2013 small, and over the game. Full "
               L"on the overlay turns it back."),
       TR_NOOP(L"It shows the signature\u2019s matches. While the game\u2019s scan panel is open it shows the rock: its "
               L"figures, the ores in it with their quality and SCU, whether your laser breaks it \u2013 in the MOLE "
