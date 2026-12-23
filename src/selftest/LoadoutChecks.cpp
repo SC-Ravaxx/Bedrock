@@ -190,6 +190,20 @@ void checkExtractionLoadout(bool& allPassed) {
                            row.modules == std::vector<const SCMiner::MiningModule*>{rieger3, focus3},
                        "...and a module's name is its own row, clear of what stands level with it right of the list "
                        "(got " + said(row) + ")");
+    // ...and the list in fracture mode, where its names are what was lost on
+    // 23 December. No picture of that was taken: 4.10.3's table and laser line
+    // of a Prospector with the same fit, and this list over them.
+    const cv::Mat fracture = testPicture("scanpanel/loadout_prospector_4103.png", L"SELFTEST_LOADOUT_4103");
+    SCMiner::SeenLoadout both;
+    if (!fracture.empty()) {
+        cv::Mat screen = onBlackScreen(fracture, 1788, 587);
+        screen(cv::Rect(0, 0, screen.cols, 1062)).setTo(cv::Scalar::all(0));
+        cut(cv::Rect(0, 0, 400, 488)).copyTo(screen(cv::Rect(1768, 574, 400, 488)));
+        SCMiner::readSeenLoadout(screen, *reader, both);
+    }
+    allPassed &= check(both.tableShape == 'S' && both.complete() && both.laser == helix &&
+                           both.modules == std::vector<const SCMiner::MiningModule*>{rieger3, focus3},
+                       "...and that list reads under a fracture table too (got " + said(both) + ")");
 }
 
 }  // namespace
