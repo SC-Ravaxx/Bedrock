@@ -1,4 +1,6 @@
 #pragma once
+// Where the player is and what they fly, read off Game.log (GameState) - see
+// the class comment for the lines read.
 #include "GamePlaces.h"
 #include <cstdint>
 #include <filesystem>

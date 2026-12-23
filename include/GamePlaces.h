@@ -1,4 +1,6 @@
 #pragma once
+// Places by the names the log gives them, the ore tables' location under
+// each, and the place a rock scan is sent with.
 #include <string>
 #include <string_view>
 #include <vector>

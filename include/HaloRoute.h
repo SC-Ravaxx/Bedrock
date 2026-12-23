@@ -1,4 +1,5 @@
 #pragma once
+// The Aaron Halo's bands and where a quantum route crosses them.
 
 #include <string>
 #include <vector>
