@@ -97,7 +97,7 @@ void Application::serviceRockShare() {
     const bool going = rockShareJob_.start([url = base + "/v1/rocks/observations", headers = installHeader(),
                                             body = RockScans::body(rockShareSending_, BEDROCK_VERSION, game,
                                                                    library_.channel(), rockSession_)]() {
-        return postToService(url, headers, body);
+        return postJson(url, headers, body).status;
     });
     if (!going) {
         // no thread to be had: they go on the next round
@@ -107,11 +107,11 @@ void Application::serviceRockShare() {
 }
 
 namespace app_detail {
-int postToService(const std::string& url, std::vector<std::string> headers, const std::string& body) {
+HttpAnswer postJson(const std::string& url, std::vector<std::string> headers, const std::string& body) {
     headers.push_back("Content-Type: application/json");
     HttpAnswer answer;
     httpsPost(url, headers, body, answer, 64 * 1024);
-    return answer.status;
+    return answer;
 }
 }  // namespace app_detail
 

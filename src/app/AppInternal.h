@@ -19,6 +19,7 @@
 #include "AppPaths.h"
 #include "CraftingData.h"
 #include "DebugZip.h"
+#include "Https.h"
 #include "MiniJson.h"
 #include "RefineryData.h"
 #include "RefiningData.h"
@@ -316,9 +317,9 @@ inline POINT screenPointOf(LPARAM lParam) {
 std::uintmax_t freeBytesAt(const std::string& dir);
 
 // ServiceSharing.cpp
-// A report posted to Bedrock's service as JSON, off the UI thread: its HTTP
-// status, 0 where it did not get there
-int postToService(const std::string& url, std::vector<std::string> headers, const std::string& body);
+// A POST to Bedrock's services, its body JSON, off the UI thread: the answer -
+// its HTTP status, 0 where it did not get there, and its body (64 KB at most)
+HttpAnswer postJson(const std::string& url, std::vector<std::string> headers, const std::string& body);
 
 // UexService.cpp
 // Bedrock's UEX app token, read from beside the program

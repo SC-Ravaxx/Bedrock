@@ -192,7 +192,7 @@ void Application::serviceRefineryShare() {
         shareQueue_.pop_front();
         const bool going = shareJob_.start([url = base + "/v1/refinery/observations", body = shareSending_,
                                             headers = installHeader()]() {
-            return postToService(url, headers, body);
+            return postJson(url, headers, body).status;
         });
         if (!going) {
             // no thread to be had: it goes on the next round

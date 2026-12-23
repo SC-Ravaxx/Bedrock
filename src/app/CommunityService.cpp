@@ -14,14 +14,12 @@ namespace SCMiner {
 
 namespace {
 
-// One POST to a crew's route, its body JSON: the status (0 where no answer
-// came) and the answer whatever the status
-std::pair<int, std::string> crewPost(const std::string& url, std::vector<std::string> headers,
-                                     const std::string& body) {
-    headers.push_back("Content-Type: application/json");
-    HttpAnswer answer;
-    httpsPost(url, headers, body, answer, 64 * 1024);
-    return {answer.status, answer.body};
+// One GET from the community service: 200 with the answer in `body` where it
+// came, 0 where it did not
+int communityGet(const std::string& url, const std::vector<std::string>& headers, std::string& body,
+                 std::int64_t most) {
+    std::string why;
+    return httpsGet(url, headers, body, why, most) ? 200 : 0;
 }
 
 }  // namespace
@@ -34,9 +32,8 @@ void Application::askCrews() {
     // (no thread to be had: the next ask)
     crewListJob_.start([url = base + "/v1/crews", headers = communityHeaders()]() {
         CrewReply reply;
-        std::string why;
         // (a list of 100 crews is some 60 KB)
-        if (httpsGet(url, headers, reply.body, why, 512 * 1024)) reply.status = 200;
+        reply.status = communityGet(url, headers, reply.body, 512 * 1024);
         return reply;
     });
 }
@@ -101,8 +98,8 @@ void Application::startCrewRequest(const CrewRequest& request) {
         headers.push_back(Crews::tokenHeader(crewToken_));
     }
     const bool going = crewJob_.start([url = base + path, headers, body = post ? request.body : std::string("{}")]() {
-        auto [status, answer] = crewPost(url, headers, body);
-        return CrewReply{status, std::move(answer)};
+        HttpAnswer answer = postJson(url, headers, body);
+        return CrewReply{answer.status, std::move(answer.body)};
     });
     if (going) {
         crewJobNow_ = request;
@@ -197,7 +194,7 @@ void Application::removeCrewAtClose() {
         // a thread of its own, let go: an answer that does not come does
         // not keep Bedrock open
         std::thread([url = base + path, headers, done]() {
-            crewPost(url, headers, "{}");
+            postJson(url, headers, "{}");
             done->set_value();
         }).detach();
     } catch (const std::system_error&) {
@@ -239,8 +236,8 @@ void Application::sendLinkCode(const std::string& typedCode) {
         return;
     }
     const bool going = linkJob_.start([url = base + DiscordLink::LINK_PATH, headers = communityHeaders(), body]() {
-        auto [status, answer] = crewPost(url, headers, body);
-        return CrewReply{status, std::move(answer)};
+        HttpAnswer answer = postJson(url, headers, body);
+        return CrewReply{answer.status, std::move(answer.body)};
     });
     if (!going) gui_->linkAnswered(DiscordLink::Sent{});   // no thread to be had: it did not go
 }
@@ -278,8 +275,7 @@ void Application::serviceLink() {
     const std::string base = communityServiceUrl();
     const bool going = linkAskJob_.start([url = base + DiscordLink::statePath(handle), headers = communityHeaders()]() {
         CrewReply reply;
-        std::string why;
-        if (httpsGet(url, headers, reply.body, why, 64 * 1024)) reply.status = 200;
+        reply.status = communityGet(url, headers, reply.body, 64 * 1024);
         return reply;
     });
     if (going) linkAsking_ = handle;
