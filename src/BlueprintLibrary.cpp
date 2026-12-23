@@ -46,13 +46,8 @@ std::string stampOf(std::string_view line) {
     return std::string(line.substr(1, 10)) + " " + std::string(line.substr(12, 5));
 }
 
-// The line end of the library's files written anew whole, as the text-mode
-// streams that wrote them before had it: CRLF under Windows
-#ifdef _WIN32
-constexpr const char* LINE_END = "\r\n";
-#else
-constexpr const char* LINE_END = "\n";
-#endif
+// The line end of the library's files written anew whole
+using WholeFile::LINE_END;
 
 // `file` read whole and written anew without the lines in `drop`; false, and
 // the file as it was, where it cannot be read or written

@@ -44,5 +44,14 @@ bool writeSealed(const std::filesystem::path& file, const std::string& secret);
 // ...read back and opened; "" where there is none, or it does not open
 std::string readSealed(const std::filesystem::path& file);
 
+// The line end of the files Bedrock wrote with text-mode streams before it
+// built them whole (trades.txt, the blueprint library's, the refinery
+// orders'): CRLF under Windows, as textMode() gives, LF under Linux
+#ifdef _WIN32
+inline constexpr const char* LINE_END = "\r\n";
+#else
+inline constexpr const char* LINE_END = "\n";
+#endif
+
 }  // namespace WholeFile
 }  // namespace SCMiner

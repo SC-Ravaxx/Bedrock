@@ -19,13 +19,8 @@ namespace SCMiner {
 
 namespace {
 
-// The line end of the orders' file, as the text-mode stream that wrote it before
-// had it: CRLF under Windows
-#ifdef _WIN32
-constexpr const char* LINE_END = "\r\n";
-#else
-constexpr const char* LINE_END = "\n";
-#endif
+// The line end of the orders' file
+using WholeFile::LINE_END;
 
 std::vector<RefineryOrder::Part> partsOf(const RefineryPanel& panel, bool refinedOnly) {
     std::vector<RefineryOrder::Part> parts;

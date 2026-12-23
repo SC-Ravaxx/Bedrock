@@ -17,13 +17,8 @@ namespace SCMiner {
 
 namespace {
 
-// The line end of trades.txt, as the text-mode stream that wrote it before
-// had it: CRLF under Windows
-#ifdef _WIN32
-constexpr const char* LINE_END = "\r\n";
-#else
-constexpr const char* LINE_END = "\n";
-#endif
+// The line end of trades.txt
+using WholeFile::LINE_END;
 
 // name[value] in a log line: the value, "" where the line has no such field
 std::string_view fieldOf(std::string_view line, std::string_view name) {
