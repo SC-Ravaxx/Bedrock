@@ -140,7 +140,7 @@ void MinerGUI::drawWhatsNewCard(Gdiplus::Graphics& g, int cw, int ch) {
     // however softly put, turns that into a collection. The jar sits behind the
     // ? button and along the foot of the main window. Plain words, like a patch
     // note.
-    version(L"3.2.0", L"date to come");
+    version(L"3.2.0", tr(L"24 December"));
     note(tr(L"Thanks to everyone who gave feedback and to everyone who joined the"));
     note(tr(L"Bedrock Discord to make talking easier! The conversations inspired"));
     note(tr(L"Bedrock and led to many small reworks and improvements."));
@@ -264,6 +264,10 @@ void MinerGUI::drawWhatsNewCard(Gdiplus::Graphics& g, int cw, int ch) {
     note(tr(L"system: BEST IN STANTON, or 4 % UNDER CRU-L1 where a terminal pays"));
     note(tr(L"more. Only in LIVE\u2019s wallet."));
     gap(6);
+    item(tr(L"Blueprints read at a Fabricator"));
+    note(tr(L"While Bedrock reads a Fabricator, the foot of the main window lists the"));
+    note(tr(L"last ten blueprints it read. New ones are marked New."));
+    gap(6);
     item(tr(L"Bedrock explained"));
     note(tr(L"Five pages on the overlay, its icons, the ore under the signal marker and"));
     note(tr(L"the game\u2019s language file. They open once by themselves; later you find"));
@@ -285,8 +289,8 @@ void MinerGUI::drawWhatsNewCard(Gdiplus::Graphics& g, int cw, int ch) {
     note(tr(L"screen it is on: 100 % on a 1080 px screen."));
     gap(6);
     item(tr(L"Only contracts the game offers"));
-    note(tr(L"Missions and Blueprints no longer list contracts the game has switched"));
-    note(tr(L"off: 446 of the 2,557 in its files."));
+    note(tr(L"Missions and Blueprints no longer list the 446 contracts the game has"));
+    note(tr(L"switched off."));
     gap(6);
     item(tr(L"Cooldowns"));
     note(tr(L"60 contracts had a wrong one, and 51 that come only once didn\u2019t say so."));
@@ -330,6 +334,29 @@ void MinerGUI::drawWhatsNewCard(Gdiplus::Graphics& g, int cw, int ch) {
     note(tr(L"silicon, ouratite and hephaestanite. Both know them now, by StarStrings\u2019"));
     note(tr(L"and ExoAE\u2019s names too. And in a translated game, a heavy refinery"));
     note(tr(L"workload no longer counts as moderate."));
+    gap(6);
+    item(tr(L"Contracts"));
+    note(tr(L"386 of Covalex\u2019s hauls within Stanton were missing. 403 contracts now"));
+    note(tr(L"name their system, hauling titles show their rank and size, and the ship"));
+    note(tr(L"heists in Pyro are listed under Bit Zeros."));
+    gap(6);
+    item(tr(L"Recipes"));
+    note(tr(L"247 armor pieces showed a Damage Mitigation bonus of up to +15 % on"));
+    note(tr(L"a material that gives none, and the Parallax rifles counted Carinite\u2019s"));
+    note(tr(L"Impact Force twice. Monolith Helmet Shadowflux and the Dominance-2"));
+    note(tr(L"Scattergun were missing. Power plants count their Power Pips in"));
+    note(tr(L"whole pips."));
+    gap(6);
+    item(tr(L"Fabricator in the Greycat MFC"));
+    note(tr(L"Bedrock didn\u2019t find the list on its screen, so it marked nothing. It reads"));
+    note(tr(L"it now."));
+    gap(6);
+    item(tr(L"Purchases with auto-loading"));
+    note(tr(L"With auto-loading, a terminal charges a fee on top of the price, and the"));
+    note(tr(L"Wallet couldn\u2019t tell what the money was for. It lists the purchase now."));
+    note(tr(L"More goods have their name, like ship ammunition and countermeasures,"));
+    note(tr(L"and a purchase in Levski right after you log in there says Levski instead"));
+    note(tr(L"of Nyx."));
     gap(6);
     item(tr(L"Contracts in the Wallet"));
     note(tr(L"They\u2019re listed by their title alone, without the marks Bedrock or a"));

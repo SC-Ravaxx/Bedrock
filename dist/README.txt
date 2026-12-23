@@ -57,7 +57,10 @@ Getting started
 6. OVERLAY puts the compact view over the game - it opens where you last
    put it, and dragging its bottom-right corner makes it bigger or smaller.
    In the overlay, Ctrl+plus and Ctrl+minus make only its text bigger or
-   smaller, and Ctrl+0 sets it back. The icons beside it open the Refinery,
+   smaller, and Ctrl+0 sets it back. With a rock it shows how far away the
+   rock is, in yellow where your laser no longer has its full power. If a
+   rock takes less than your laser's minimum, Bedrock says how far to back
+   away and which laser power to set there. The icons beside it open the Refinery,
    Ore Finder, Blueprints, Missions, Wallet and Notes without leaving the
    game: hold F, as in the game, and click one. A second click closes the
    window, and the game keeps the keyboard. The six dots under the icons
@@ -86,7 +89,9 @@ Getting started
    a scene from the game and the matches of the main window, and "Seen with"
    shows them the way each kind of colour blindness sees them. Everything
    applies at once. Your own colours are kept in colours.txt, and picking a
-   set keeps them to come back to.
+   set keeps them to come back to. Under General, "Bedrock explained" opens
+   five pages on the overlay, its icons, the ore under the signal marker and
+   the game's language file.
 9. PHONE OR TABLET, in the settings: with one screen, put the overlay or
    the whole window on a phone or tablet instead, in its browser - there is
    no app to install. It has to be on the same network. Pick View or
@@ -192,7 +197,7 @@ only; the other ores are scaled to match it.
 
 Blueprints
 ----------
-Every one of the 1,606 crafting recipes in the current build. Just start
+Every one of the 1,721 crafting recipes in the current build. Just start
 typing and it searches item, component and material in one go ("helmet",
 "shield", "aslarite"). On the left the list can be switched: BY MATERIAL
 shows the 37 materials with the number of their recipes, BY COMPONENT shows
@@ -200,6 +205,11 @@ the parts by SHIP (shield, power plant, cooler, quantum, radar, weapons ...),
 ARMOR & CLOTHING (helmet, core, arms, legs ...) and HANDHELD. Both can be
 combined, Esc clears search and filters again, the wheel scrolls. The window
 opens on the ore the scan is showing at that moment.
+
+At a fabricator kiosk, with the Owned filter on, point at a blueprint:
+Bedrock reads its name and marks it owned in your library - at stations,
+aboard ships and in the Greycat MFC. Meanwhile the foot of the main window
+lists the last ten it read, new ones marked New.
 
 Above the list are three more filters, offering only the values the current
 selection really contains: GRADE (A to D), SIZE (the component size) and

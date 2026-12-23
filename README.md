@@ -6,7 +6,7 @@ made of, whether your laser can break it, where an ore is found and where it
 sells best, your refinery work orders, and your blueprints.
 
 It is free, needs no account and no installer, and runs on Windows and on
-Linux (AppImage, also SteamOS). Current version: 3.1.1, for Star Citizen 5.0.
+Linux (AppImage, also SteamOS). Current version: 3.2.0, for Star Citizen 5.0.
 
 **Download:** the [Releases](https://github.com/SC-Ravaxx/Bedrock/releases) page - on Windows,
 unzip it anywhere and start `Bedrock.exe`; on Linux, make the AppImage
@@ -36,7 +36,10 @@ executable and start it. The app tells you when a newer version is out.
   Wayland desktop itself when its whole screen is shared.
 - **Rock view and overlay:** each ore in the rock with its quality and SCU,
   whether your laser can break it, which MOLE head to use and which gadget
-  would help. The overlay shows the same over the game. The icons beside it
+  would help. The overlay shows the same over the game, and how far away the
+  rock is, in yellow where your laser no longer has its full power. If a rock
+  takes less than your laser's minimum, Bedrock says how far to back away and
+  which laser power to set there. The icons beside the overlay
   open the Refinery, Ore Finder, Blueprints, Missions, Wallet and Notes
   without leaving the game: hold F, as in the game, and click one; a second
   click closes the window. Clicks go through the overlay itself to the game.
@@ -61,8 +64,9 @@ executable and start it. The app tells you when a newer version is out.
   what it brings, where it goes and its terms: cooldown, rank, buy-in.
 - **Fabricator:** at a fabricator kiosk, with the Owned filter on, point at
   a blueprint: Bedrock reads its name and marks it owned in your library -
-  at stations and aboard ships.
-- **Missions:** every contract in the game, with or without blueprints. Look
+  at stations, aboard ships and in the Greycat MFC. Meanwhile the foot of the
+  main window lists the last ten it read, new ones marked New.
+- **Missions:** every contract the game offers, with or without blueprints. Look
   up any contract you see on the board: who offers it, the rank it needs,
   the standing it brings, where it runs, its briefing and its cooldowns. The
   Missions window opens under Blueprints in the sidebar; the Grind Planner
@@ -314,7 +318,7 @@ without it.
 
 ### Windows
 
-Use the versions `BUILDINFO.txt` names - for 3.1.1: Visual Studio 2022
+Use the versions `BUILDINFO.txt` names - for 3.2.0: Visual Studio 2022
 Build Tools with MSVC 19.44.35222 (toolset v143), Windows SDK 10.0.26100.0,
 CMake 3.31, and vcpkg; `vcpkg.json` pins every library to one vcpkg
 baseline, which vcpkg installs on its own when cmake runs.
