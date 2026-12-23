@@ -175,9 +175,10 @@ cv::Mat labelLetter(char letter) {
         char letter;
         int row, from, to;
     };
-    static constexpr Cut CUTS[] = {{'M', 0, 1, 13},  {'S', 0, 33, 43}, {':', 0, 43, 50}, {'R', 1, 1, 11},  {'E', 1, 11, 21},
-                                   {'N', 1, 64, 74}, {'C', 1, 74, 83}, {'T', 2, 26, 34}, {'A', 2, 34, 44}, {'B', 2, 44, 54},
-                                   {'I', 2, 54, 59}, {'L', 2, 59, 67}, {'Y', 2, 80, 89}};
+    static constexpr Cut CUTS[] = {{'M', 0, 1, 13},  {'S', 0, 33, 43}, {':', 0, 43, 50}, {'R', 1, 1, 11},
+                                   {'E', 1, 11, 21}, {'N', 1, 64, 74}, {'C', 1, 74, 83}, {'T', 2, 26, 34},
+                                   {'A', 2, 34, 44}, {'B', 2, 44, 54}, {'I', 2, 54, 59}, {'L', 2, 59, 67},
+                                   {'Y', 2, 80, 89}};
     for (const Cut& c : CUTS) {
         if (c.letter == letter) return gameCut(c.row, c.from, c.to, FIVE_LETTER_HEIGHT);
     }
@@ -476,7 +477,8 @@ Column besideColumn(const cv::Mat& bgr, const cv::Mat& ink, const cv::Rect& band
     if (words < LABEL_WORDS_LEAST) return first;
     g_otherLabels.seen = true;
     char text[96];
-    std::snprintf(text, sizeof(text), "; by %s (%s %.2f) words %d", labels.name, firstLabels().name, first.score, words);
+    std::snprintf(text, sizeof(text), "; by %s (%s %.2f) words %d", labels.name, firstLabels().name, first.score,
+                  words);
     note = text;
     return other;
 }

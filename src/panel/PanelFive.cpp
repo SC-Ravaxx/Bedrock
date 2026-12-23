@@ -348,6 +348,16 @@ void expectFiveRows(const FiveLook& seen, TextLineReader& lines) {
     lines.expectRows(groups);
 }
 
+// A row's values are cut from 102 units right of the labels' left edge, and a
+// language file's label may end behind that: INESTABILIDAD: at 118, and the
+// line reader read "D:+35% 133.30". Its end in the cut - `columns` from the
+// left - is painted over with the ground right behind it.
+void paintOverLabel(cv::Mat& cut, int columns, double s) {
+    const int ground = (std::max)(1, (int)std::lround(4 * s));
+    if (columns <= 0 || columns + ground > cut.cols) return;
+    cut.colRange(0, columns).setTo(cv::mean(cut.colRange(columns, columns + ground)));
+}
+
 }  // namespace
 
 bool fiveInkAtColourPlace(const FiveSpot& ink, const FiveSpot& colour, double screen) {
@@ -365,16 +375,6 @@ bool fiveEdgeAgreed(const std::string& text, const FiveSpot& here, const std::st
     if (!std::regex_match(text, whole) || bare(text) != bare(before)) return false;
     return std::abs(here.labels.x - there.labels.x) <= 40 * screen && std::abs(here.labels.y - there.labels.y) <= 40 * screen &&
            std::fabs(here.scale - there.scale) <= 0.08 * screen;
-}
-
-// A row's values are cut from 102 units right of the labels' left edge, and a
-// language file's label may end behind that: INESTABILIDAD: at 118, and the
-// line reader read "D:+35% 133.30". Its end in the cut - `columns` from the
-// left - is painted over with the ground right behind it.
-void paintOverLabel(cv::Mat& cut, int columns, double s) {
-    const int ground = (std::max)(1, (int)std::lround(4 * s));
-    if (columns <= 0 || columns + ground > cut.cols) return;
-    cut.colRange(0, columns).setTo(cv::mean(cut.colRange(columns, columns + ground)));
 }
 
 bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines, FiveLook* look) {
@@ -949,7 +949,8 @@ cv::Rect fiveGlanceWindow(const FiveSpot& spot, const cv::Size& frame) {
     const double s = spot.scale;
     const cv::Rect window((int)std::lround(spot.labels.x - (COLUMN_INSET + ROOM) * s),
                           (int)std::lround(spot.labels.y - (COLUMN_INSET + ROOM) * s),
-                          (int)std::lround((firstLabels().shape.cols + 2 * ROOM) * s), (int)std::lround((COLUMN_H + 2 * ROOM) * s));
+                          (int)std::lround((firstLabels().shape.cols + 2 * ROOM) * s),
+                          (int)std::lround((COLUMN_H + 2 * ROOM) * s));
     return window & cv::Rect(0, 0, frame.width, frame.height);
 }
 

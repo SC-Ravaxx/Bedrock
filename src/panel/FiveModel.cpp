@@ -248,10 +248,11 @@ int labelWordsAt(const cv::Mat& bgr, const cv::Point& labels, double s, TextLine
     // all three side by side (TextLineReader::expectRows; speed round 1)
     std::vector<cv::Mat> strips(3);
     for (int r = 0; r < 3; r++) {
-        const cv::Rect strip =
-            cv::Rect(cv::Point((int)std::lround(labels.x - 6 * s), (int)std::lround(labels.y + (r * LABEL_ROWS_APART - 7) * s)),
-                     cv::Point((int)std::lround(labels.x + 100 * s), (int)std::lround(labels.y + (r * LABEL_ROWS_APART + CAP + 7) * s))) &
-            cv::Rect(0, 0, bgr.cols, bgr.rows);
+        const cv::Point from((int)std::lround(labels.x - 6 * s),
+                             (int)std::lround(labels.y + (r * LABEL_ROWS_APART - 7) * s));
+        const cv::Point to((int)std::lround(labels.x + 100 * s),
+                           (int)std::lround(labels.y + (r * LABEL_ROWS_APART + CAP + 7) * s));
+        const cv::Rect strip = cv::Rect(from, to) & cv::Rect(0, 0, bgr.cols, bgr.rows);
         if (strip.width >= 8 && strip.height >= 6) strips[(size_t)r] = bgr(strip).clone();
     }
     lines.expectRows({strips});
