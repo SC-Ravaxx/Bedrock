@@ -3,7 +3,9 @@
 // sessions - a session is one start of the game, to its close; Bedrock
 // started again meanwhile goes on with the same - and each change in them.
 // wallet.txt in the data folder: a line for each thing that happened, only
-// ever added to.
+// ever added to - "S" a session started, "C" a change in it, "E" the session
+// still seen then, "L" what made a change, "P" a sale's check against UEX
+// (SaleCheck.h), "T" a span of play on one activity (WalletActivity.h).
 #include "SaleCheck.h"
 
 #include <filesystem>
@@ -62,16 +64,16 @@ public:
     // What made the change at `at`, once it is known; false where no change
     // was at that moment, or it says so already
     bool label(long long at, const std::string& what);
-    // ...and where it was a sale, its check against UEX then (SaleCheck.cpp);
+    // ...and where it was a sale, its check against UEX then (SaleCheck.h);
     // false where no change was at that moment or it was not checked
     bool keepSale(long long at, const SaleCheck& check);
-    // A label for a change of any session, its line among that session's lines in the file (WalletKinds.cpp)
+    // A label for a change of any session, its line among that session's lines in the file
     bool labelInSession(long long at, const std::string& what);
     void flush();
     const std::vector<Session>& sessions() const { return sessions_; }
     // The player busy with `activity` at `now`, in `ship` (mining's, else
     // ""): the last session's span of it goes on, or one begins where the last
-    // ended - written as a T line once it ends, and by flush (WalletActivity.cpp)
+    // ended - written as a T line once it ends, and by flush
     void doing(long long now, WalletActivity activity, const std::string& ship);
 
     // Without the game's start, a session goes on where it was seen less
@@ -79,14 +81,14 @@ public:
     static constexpr long long SAME_SESSION_GAP = 15 * 60;
 
 private:
-    void write(const std::string& line);
-    void loadSale(const std::string& line);   // a "P" line (SaleCheck.cpp)
     std::filesystem::path file_;
-    std::vector<Session> sessions_;
-    long long writtenTo_ = 0;   // the session's end as the file has it
-    void loadSpan(const std::string& line);   // a "T" line (WalletActivity.cpp)
-    void writeSpan();                         // ...the last span, where the file does not have it so far
+    long long writtenTo_ = 0;     // the session's end as the file has it
     long long spanWritten_ = 0;   // the last span's end as the file has it; 0 none
+    std::vector<Session> sessions_;
+    void write(const std::string& line);
+    void loadSale(const std::string& line);   // a "P" line
+    void loadSpan(const std::string& line);   // a "T" line
+    void writeSpan();                         // ...the last span, where the file does not have it so far
 };
 
 // A wallet.txt from before the channels were kept apart, split once: a

@@ -1,11 +1,13 @@
-// The aUEC balance kept in sessions (Wallet.h): wallet.txt read and written,
-// a balance seen taken as a session's start or a change, and a balance held
-// three seconds (Settle); a wallet.txt from before the channels were apart
-// split by channel. Not here: reading the game (TelemetryFeed.cpp).
+// The aUEC balance kept in sessions (Wallet.h): wallet.txt read and written -
+// its sessions, changes and labels, a sale's check, the spans of play by
+// activity -, a balance seen taken as a session's start or a change, and a
+// balance held three seconds (Settle); a wallet.txt from before the channels
+// were apart split by channel. Not here: reading the game (TelemetryFeed.cpp).
 #include "Wallet.h"
 #include "AppPaths.h"
 #include "GameFiles.h"
 #include "Lang.h"
+#include "WalletActivity.h"
 #include "WholeFile.h"
 
 #include <algorithm>
@@ -136,6 +138,101 @@ void Wallet::write(const std::string& line) {
     if (file_.has_parent_path()) std::filesystem::create_directories(file_.parent_path(), ec);
     std::ofstream out(file_, std::ios::binary | std::ios::app);
     out << line << "\n";
+}
+
+bool Wallet::keepSale(long long at, const SaleCheck& check) {
+    if (!check.known()) return false;
+    for (auto s = sessions_.rbegin(); s != sessions_.rend(); ++s) {
+        for (Change& c : s->changes) {
+            if (c.at != at) continue;
+            c.sale = check;
+            write("P " + std::to_string(at) + " " + saleLine(check));
+            return true;
+        }
+    }
+    return false;
+}
+
+void Wallet::loadSale(const std::string& line) {
+    std::istringstream words(line);
+    char kind = 0;
+    long long at = 0;
+    std::string rest;
+    SaleCheck check;
+    if (!(words >> kind >> at) || !std::getline(words >> std::ws, rest) || !readSaleLine(rest, check)) return;
+    for (auto s = sessions_.rbegin(); s != sessions_.rend(); ++s) {
+        for (Change& c : s->changes) {
+            if (c.at != at) continue;
+            c.sale = check;
+            return;
+        }
+    }
+}
+
+// An earlier session's label goes before the next session's S line - every line from a session's S line to the
+// next belongs to it, and the wallet's split into channels moves them so - the file written anew (WholeFile::replace)
+bool Wallet::labelInSession(long long at, const std::string& what) {
+    if (what.empty() || what.find('\n') != std::string::npos || sessions_.empty()) return false;
+    for (const Change& c : sessions_.back().changes) {
+        if (c.at == at) return label(at, what);   // the open session's lines end the file
+    }
+    Change* change = nullptr;
+    for (Session& s : sessions_) {
+        for (Change& c : s.changes) {
+            if (c.at == at) change = &c;
+        }
+    }
+    if (change == nullptr || change->what == what) return false;
+    change->what = what;
+    const std::string line = "L " + std::to_string(at) + " " + what;
+    std::string text;
+    WholeFile::read(file_, text);
+    const size_t made = text.find("\nC " + std::to_string(at) + " ");
+    const size_t next = made == std::string::npos ? std::string::npos : text.find("\nS ", made + 1);
+    if (next == std::string::npos) {
+        write(line);   // (no session after it in the file: its lines end the file)
+        return true;
+    }
+    text.insert(next + 1, line + "\n");
+    return WholeFile::replace(file_, text);
+}
+
+void Wallet::loadSpan(const std::string& line) {
+    Span span;
+    if (sessions_.empty() || !spanOfLine(line, span)) return;
+    addSpan(sessions_.back().spans, span);
+    spanWritten_ = sessions_.back().spans.back().to;
+}
+
+void Wallet::doing(long long now, WalletActivity activity, const std::string& ship) {
+    if (sessions_.empty()) return;
+    Session& s = sessions_.back();
+    const std::string kept = activity == WalletActivity::Mining ? ship : std::string();
+    if (!s.spans.empty()) {
+        Span& last = s.spans.back();
+        if (last.activity == activity && last.ship == kept) {
+            last.to = (std::max)(last.to, now);
+            return;
+        }
+        writeSpan();   // (it ended: the file has it whole)
+    }
+    // every second of the session in one span: from its start, or where the
+    // last one ended
+    Span span;
+    span.from = s.spans.empty() ? s.from : s.spans.back().to;
+    span.to = (std::max)(span.from, now);
+    span.activity = activity;
+    span.ship = kept;
+    s.spans.push_back(span);
+    spanWritten_ = 0;
+}
+
+void Wallet::writeSpan() {
+    if (sessions_.empty() || sessions_.back().spans.empty()) return;
+    const Span& last = sessions_.back().spans.back();
+    if (last.to <= last.from || last.to == spanWritten_) return;
+    write(spanLine(last));
+    spanWritten_ = last.to;
 }
 
 namespace {

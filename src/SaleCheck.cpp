@@ -153,33 +153,4 @@ bool walletWantsUexPrices(const std::string& channel, bool saleWaiting, long lon
     return saleCheckFor(channel) && saleWaiting && uexOn && !pricesYoung(pricesAge);
 }
 
-bool Wallet::keepSale(long long at, const SaleCheck& check) {
-    if (!check.known()) return false;
-    for (auto s = sessions_.rbegin(); s != sessions_.rend(); ++s) {
-        for (Change& c : s->changes) {
-            if (c.at != at) continue;
-            c.sale = check;
-            write("P " + std::to_string(at) + " " + saleLine(check));
-            return true;
-        }
-    }
-    return false;
-}
-
-void Wallet::loadSale(const std::string& line) {
-    std::istringstream words(line);
-    char kind = 0;
-    long long at = 0;
-    std::string rest;
-    SaleCheck check;
-    if (!(words >> kind >> at) || !std::getline(words >> std::ws, rest) || !readSaleLine(rest, check)) return;
-    for (auto s = sessions_.rbegin(); s != sessions_.rend(); ++s) {
-        for (Change& c : s->changes) {
-            if (c.at != at) continue;
-            c.sale = check;
-            return;
-        }
-    }
-}
-
 }  // namespace SCMiner

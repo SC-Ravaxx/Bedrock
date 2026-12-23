@@ -167,44 +167,6 @@ void addSpan(std::vector<Wallet::Span>& spans, const Wallet::Span& span) {
     spans.push_back(span);
 }
 
-void Wallet::loadSpan(const std::string& line) {
-    Span span;
-    if (sessions_.empty() || !spanOfLine(line, span)) return;
-    addSpan(sessions_.back().spans, span);
-    spanWritten_ = sessions_.back().spans.back().to;
-}
-
-void Wallet::doing(long long now, WalletActivity activity, const std::string& ship) {
-    if (sessions_.empty()) return;
-    Session& s = sessions_.back();
-    const std::string kept = activity == WalletActivity::Mining ? ship : std::string();
-    if (!s.spans.empty()) {
-        Span& last = s.spans.back();
-        if (last.activity == activity && last.ship == kept) {
-            last.to = (std::max)(last.to, now);
-            return;
-        }
-        writeSpan();   // (it ended: the file has it whole)
-    }
-    // every second of the session in one span: from its start, or where the
-    // last one ended
-    Span span;
-    span.from = s.spans.empty() ? s.from : s.spans.back().to;
-    span.to = (std::max)(span.from, now);
-    span.activity = activity;
-    span.ship = kept;
-    s.spans.push_back(span);
-    spanWritten_ = 0;
-}
-
-void Wallet::writeSpan() {
-    if (sessions_.empty() || sessions_.back().spans.empty()) return;
-    const Span& last = sessions_.back().spans.back();
-    if (last.to <= last.from || last.to == spanWritten_) return;
-    write(spanLine(last));
-    spanWritten_ = last.to;
-}
-
 bool shipMines(const std::string& ship) { return !ship.empty() && panelsWanted(ship, true); }
 
 WalletActivity activityNow(bool pilot, int turret, const std::string& ship, bool contractRunning, bool goodsOnBoard) {
