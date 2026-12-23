@@ -802,6 +802,36 @@ void checkCoreHelpers(bool& allPassed) {
                            "Local time: a moment as the player's clock shows it, in the format asked for, up to 63 "
                            "bytes - a longer text is none");
     }
+    // ---- plain sockets: an answer of more than a megabyte ----
+    [&] {
+        using SCMiner::PhoneServer;
+        // noise, so that the picture's PNG stays about as big as its pixels
+        PhoneServer::Picture picture;
+        picture.width = 1024;
+        picture.height = 1024;
+        picture.bgra.resize((size_t)picture.width * picture.height * 4);
+        std::uint32_t noise = 12345;
+        for (size_t i = 0; i < picture.bgra.size(); i++) {
+            noise = noise * 1664525u + 1013904223u;
+            picture.bgra[i] = i % 4 == 3 ? 255 : (std::uint8_t)(noise >> 24);
+        }
+        const std::vector<std::uint8_t> png = PhoneServer::png(picture);
+        const std::string token = PhoneServer::newToken();
+        bool whole = false;
+        PhoneServer server;
+        if (png.size() > (2u << 20) && server.start(token, 0, true)) {
+            const int port = server.port();
+            PhoneServer::fetchLocal(port, "/" + token + "/state?view=overlay&w=1170");
+            server.publish(PhoneServer::View::Overlay, picture);
+            const std::string frame = PhoneServer::fetchLocal(port, "/" + token + "/frame?view=overlay&n=1");
+            const size_t body = frame.find("\r\n\r\n");
+            whole = frame.rfind("HTTP/1.1 200 OK", 0) == 0 && body != std::string::npos &&
+                    frame.compare(body + 4, std::string::npos, std::string(png.begin(), png.end())) == 0;
+            server.stop();
+        }
+        allPassed &= check(whole, "Plain sockets: an answer of more than two megabytes - the phone page's picture - "
+                                  "arrives whole, sent a megabyte at a time");
+    }();
 }
 
 }  // namespace selftest_detail
