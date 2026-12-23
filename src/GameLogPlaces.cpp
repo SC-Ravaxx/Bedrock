@@ -24,10 +24,7 @@ std::filesystem::path fromUtf8(const std::string& text) {
 #endif
 }
 
-std::string toUtf8(const std::filesystem::path& path) {
-    const std::u8string text = path.u8string();
-    return std::string(text.begin(), text.end());
-}
+std::string toUtf8(const std::filesystem::path& path) { return GameFiles::textOf(path); }
 
 std::filesystem::path besideExe(const std::filesystem::path& exe) {
     return exe.parent_path().parent_path() / "Game.log";
@@ -148,7 +145,7 @@ static std::filesystem::path asWineOpens(const std::string& unixPath) {
     if (unixPath.empty()) return {};
     const std::filesystem::path given = fromUtf8(unixPath);
     std::filesystem::path file = given.root_path();
-    for (const std::filesystem::path& name : given.relative_path()) file = GameFiles::child(file, toUtf8(name));
+    for (const std::filesystem::path& name : given.relative_path()) file = GameFiles::child(file, GameFiles::textOf(name));
     std::error_code ec;
     const std::filesystem::path real = std::filesystem::canonical(file, ec);
     return ec ? std::filesystem::path() : real;
@@ -178,7 +175,7 @@ std::vector<std::filesystem::path> procGameLogs(const std::filesystem::path& pro
     std::error_code ec;
     std::filesystem::directory_iterator it(proc, ec), end;
     for (; !ec && it != end; it.increment(ec)) {
-        const std::string pid = toUtf8(it->path().filename());
+        const std::string pid = GameFiles::textOf(it->path().filename());
         if (pid.empty() || pid.find_first_not_of("0123456789") != std::string::npos) continue;
         std::ifstream in(it->path() / "comm");
         std::string comm;

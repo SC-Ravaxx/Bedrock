@@ -4,7 +4,7 @@
 // TargetPingSound.cpp.
 #include "TargetPing.h"
 
-#include "GameLogPlaces.h"   // toUtf8
+#include "GameFiles.h"
 
 #include <algorithm>
 #include <cmath>
@@ -275,7 +275,7 @@ static std::vector<unsigned char> soundBytes(const std::filesystem::path& file) 
 Sound takeSound(const std::filesystem::path& file, const std::filesystem::path& keep) {
     Sound sound = checkSound(soundBytes(file));
     if (sound.fault != SoundFault::None) return sound;
-    sound.name = soundName(GameLogPlaces::toUtf8(file.filename()));
+    sound.name = soundName(GameFiles::textOf(file.filename()));
     const std::vector<unsigned char> bytes = soundToKeep(sound);
     std::filesystem::path part = keep;
     part += ".part";

@@ -15,7 +15,7 @@ namespace SCMiner::GameLogPlaces {
 // A path written in UTF-8, as a path. Windows reads a narrow path in the ANSI
 // code page, where a folder with an umlaut in its name comes out as another.
 std::filesystem::path fromUtf8(const std::string& text);
-// ...and back, for region_config.txt
+// ...and back, for region_config.txt (GameFiles::textOf)
 std::string toUtf8(const std::filesystem::path& path);
 
 // <channel>\Bin64\StarCitizen.exe -> <channel>\Game.log
