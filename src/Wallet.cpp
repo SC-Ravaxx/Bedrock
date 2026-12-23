@@ -61,12 +61,7 @@ void Wallet::load() {
             long long at = 0;
             std::string what;
             if (!(words >> at) || !std::getline(words >> std::ws, what) || what.empty()) continue;
-            for (auto s = sessions_.rbegin(); s != sessions_.rend(); ++s) {
-                const auto c = std::find_if(s->changes.begin(), s->changes.end(), [&](const Change& x) { return x.at == at; });
-                if (c == s->changes.end()) continue;
-                c->what = what;
-                break;
-            }
+            if (Change* c = changeAt(at)) c->what = what;
         } else if (kind == 'P') {
             loadSale(line);
         }
@@ -104,18 +99,24 @@ bool Wallet::seen(long long balance, long long now, long long game) {
     return true;
 }
 
-bool Wallet::label(long long at, const std::string& what) {
-    if (what.empty() || what.find('\n') != std::string::npos) return false;
+const Wallet::Change* Wallet::changeAt(long long at) const {
     for (auto s = sessions_.rbegin(); s != sessions_.rend(); ++s) {
-        for (Change& c : s->changes) {
-            if (c.at != at) continue;
-            if (c.what == what) return false;
-            c.what = what;
-            write("L " + std::to_string(at) + " " + what);
-            return true;
+        for (const Change& c : s->changes) {
+            if (c.at == at) return &c;
         }
     }
-    return false;
+    return nullptr;
+}
+
+Wallet::Change* Wallet::changeAt(long long at) { return const_cast<Change*>(std::as_const(*this).changeAt(at)); }
+
+bool Wallet::label(long long at, const std::string& what) {
+    if (what.empty() || what.find('\n') != std::string::npos) return false;
+    Change* c = changeAt(at);
+    if (c == nullptr || c->what == what) return false;
+    c->what = what;
+    write("L " + std::to_string(at) + " " + what);
+    return true;
 }
 
 void Wallet::still(long long now) {
@@ -142,15 +143,11 @@ void Wallet::write(const std::string& line) {
 
 bool Wallet::keepSale(long long at, const SaleCheck& check) {
     if (!check.known()) return false;
-    for (auto s = sessions_.rbegin(); s != sessions_.rend(); ++s) {
-        for (Change& c : s->changes) {
-            if (c.at != at) continue;
-            c.sale = check;
-            write("P " + std::to_string(at) + " " + saleLine(check));
-            return true;
-        }
-    }
-    return false;
+    Change* c = changeAt(at);
+    if (c == nullptr) return false;
+    c->sale = check;
+    write("P " + std::to_string(at) + " " + saleLine(check));
+    return true;
 }
 
 void Wallet::loadSale(const std::string& line) {
@@ -160,13 +157,7 @@ void Wallet::loadSale(const std::string& line) {
     std::string rest;
     SaleCheck check;
     if (!(words >> kind >> at) || !std::getline(words >> std::ws, rest) || !readSaleLine(rest, check)) return;
-    for (auto s = sessions_.rbegin(); s != sessions_.rend(); ++s) {
-        for (Change& c : s->changes) {
-            if (c.at != at) continue;
-            c.sale = check;
-            return;
-        }
-    }
+    if (Change* c = changeAt(at)) c->sale = check;
 }
 
 // An earlier session's label goes before the next session's S line - every line from a session's S line to the
@@ -176,12 +167,7 @@ bool Wallet::labelInSession(long long at, const std::string& what) {
     for (const Change& c : sessions_.back().changes) {
         if (c.at == at) return label(at, what);   // the open session's lines end the file
     }
-    Change* change = nullptr;
-    for (Session& s : sessions_) {
-        for (Change& c : s.changes) {
-            if (c.at == at) change = &c;
-        }
-    }
+    Change* change = changeAt(at);
     if (change == nullptr || change->what == what) return false;
     change->what = what;
     const std::string line = "L " + std::to_string(at) + " " + what;

@@ -70,6 +70,10 @@ public:
     bool keepSale(long long at, const SaleCheck& check);
     // A label for a change of any session, its line among that session's lines in the file
     bool labelInSession(long long at, const std::string& what);
+    // The change made at `at`: the newest session's first - the one the
+    // file's L and P lines, which name a change by its second, are read back
+    // onto; null for none
+    const Change* changeAt(long long at) const;
     void flush();
     const std::vector<Session>& sessions() const { return sessions_; }
     // The player busy with `activity` at `now`, in `ship` (mining's, else
@@ -90,6 +94,7 @@ private:
     void loadSale(const std::string& line);   // a "P" line
     void loadSpan(const std::string& line);   // a "T" line
     void writeSpan();                         // ...the last span, where the file does not have it so far
+    Change* changeAt(long long at);           // (changeAt, to change it)
 };
 
 // A wallet.txt from before the channels were kept apart, split once: a

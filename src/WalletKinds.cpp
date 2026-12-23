@@ -4,6 +4,8 @@
 
 #include "Wallet.h"
 
+#include <utility>
+
 namespace SCMiner {
 
 namespace {
@@ -25,12 +27,8 @@ bool kindByHand(const std::string& what) { return what.empty() || isHandKind(wha
 
 bool setKindByHand(Wallet& wallet, long long at, const std::string& kind) {
     if (!isHandKind(kind)) return false;
-    for (const Wallet::Session& s : wallet.sessions()) {
-        for (const Wallet::Change& c : s.changes) {
-            if (c.at == at) return kindByHand(c.what) && wallet.labelInSession(at, kind);
-        }
-    }
-    return false;
+    const Wallet::Change* c = std::as_const(wallet).changeAt(at);
+    return c != nullptr && kindByHand(c->what) && wallet.labelInSession(at, kind);
 }
 
 bool labelWanted(const std::string& what, long long at, long long now, bool starting, bool shipsNew) {
