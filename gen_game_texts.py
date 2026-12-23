@@ -466,7 +466,7 @@ def variant_labels(groups):
     ranks = [{lowest_rank(r) for r in g} - {None} for g in groups]
     if disjoint(ranks):
         order = [lowest_rank(r) for g in groups for r in g]
-        return "Depends on rank", [ranks_phrase([rank_text(r) for r in sorted(s, key=order.index)]) for s in ranks]
+        return "Depends on rank", [ranks_phrase([rank_alone(r) for r in sorted(s, key=order.index)]) for s in ranks]
     seen = seen_labels(groups)
     if seen:
         return "Depends on variant", seen
