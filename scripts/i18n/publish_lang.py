@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Signs language files for the server's lang/ folder, which Bedrock reads (include/LangFeed.h).
 
-    python scripts/i18n/publish_lang.py <repo> <out folder> <code...> [--key <private key file>]
+    python scripts/i18n/publish_lang.py <repo> <out folder> [code...] [--key <private key file>]
 
-For each code, <repo>/lang/<code>.tsv must carry its "# Date: YYYY-MM-DD HH:MM" line (UTC) and pass
+Without codes, every <repo>/lang/<code>.tsv. For each, <repo>/lang/<code>.tsv must carry its "# Date: YYYY-MM-DD HH:MM" line (UTC) and pass
 check.py with 0 faults against the repo's code. Signs with the "Bedrock plugin key" in 1Password's SSH
 agent (1Password asks once a file); --key signs with a private key file instead (tests). Writes
 <code>.tsv, <code>.tsv.sig and index.json into <out folder>, and nothing when one of the codes fails.
-The index names the codes given: give every language the server is to offer. Uploads nothing.
+The index names the codes taken: codes given leave the others out. <out folder> keeps the last
+publish's index.json, and a file that changed since then without a later date is refused: Bedrock
+would never fetch it. Uploads nothing.
 """
 import argparse
 import datetime
@@ -72,6 +74,25 @@ def read_language(repo, code):
     return data, date
 
 
+def codes_of(repo):
+    """The code of every <repo>/lang/<code>.tsv."""
+    return [name[:-4] for name in os.listdir(os.path.join(repo, "lang")) if name.endswith(".tsv")]
+
+
+def check_dates_grew(out, languages):
+    """Exits where a file changed since the last publish in `out` and its date did not grow."""
+    path = os.path.join(out, "index.json")
+    if not os.path.exists(path):
+        return
+    with open(path, encoding="utf-8") as f:
+        published = {entry["code"]: entry for entry in json.load(f)["languages"]}
+    for code, (data, date) in languages.items():
+        last = published.get(code)
+        if last and hashlib.sha256(data).hexdigest() != last["sha256"] and date <= last["date"]:
+            sys.exit(f"{code}: changed since the publish of {last['date']} and its # Date: line did not grow; "
+                     "Bedrock would never fetch it")
+
+
 def signed_text(code, date, data):
     return f"Bedrock language 1\ncode {code}\ndate {date}\nsha512 {hashlib.sha512(data).hexdigest()}\n".encode()
 
@@ -97,14 +118,17 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("repo")
     parser.add_argument("out")
-    parser.add_argument("codes", nargs="+")
+    parser.add_argument("codes", nargs="*")
     parser.add_argument("--key", help="a private key file to sign with (tests)")
     args = parser.parse_args()
     repo = os.path.abspath(args.repo)
-    codes = sorted(set(args.codes))
+    codes = sorted(set(args.codes or codes_of(repo)))
+    if not codes:
+        sys.exit("no lang/<code>.tsv in the repo")
     if len(codes) > ENTRY_LIMIT:
         sys.exit("more languages than Bedrock reads")
     languages = {code: read_language(repo, code) for code in codes}
+    check_dates_grew(args.out, languages)   # before 1Password is asked
 
     if args.key:
         key = os.path.abspath(args.key)
