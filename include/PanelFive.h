@@ -221,6 +221,9 @@ bool fiveEdgeAgreed(const std::string& text, const FiveSpot& here, const std::st
 // held against its row's pixels, and counts for the figure they show where the line dropped a thin 1
 // (FiveLineRead::byPixels)
 FiveReads fiveReadsOf(const FiveLook& look, bool byPixels);
+// ...and the ore's name above MASS where the tally asks for it (FiveTally::asksOre): the look's row of it read by line,
+// or the steadier's read of that row where it read it on the look (the scan's stand-in)
+void fiveReadOre(FiveReads& reads, const FiveLook& look, TextLineReader* lines);
 // The thin 1's answer for a line read of the mass or the instability (FiveReads::MASS, INST) as the tally takes it:
 // the figure the read counts for where the row's pixels show one 1 more, "?" where they leave it open, "=" where they
 // show no 1 more; empty where they cannot answer, and `why` then says why: hyun (not the Gatac Hyun's lettering - the

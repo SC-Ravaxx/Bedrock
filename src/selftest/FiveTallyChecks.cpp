@@ -7,6 +7,8 @@
 #include "FiveLooks.h"
 #include "FiveTally.h"
 #include "MiningAdvice.h"
+#include "MiningHardware.h"
+#include "MiningLocations.h"
 #include "PanelFive.h"
 #include "ScanPanel.h"
 
@@ -102,6 +104,100 @@ void checkFiveTally(bool& allPassed) {
                                          "after a restart (got " + shown(placeholder, p) + ")");
         allPassed &= check(!unlearnedGiven, "5.0 tally: a rock in the placeholder's shape is withheld while no "
                                             "placeholder taught the factor (got " + shown(unlearnedGiven, u) + ")");
+    }();
+    [&] {
+        // A rock of Raw Ice prints the placeholder's figures as its own: CUP's of 24 December 2026, 5350 kg / 0 % /
+        // 0.00 at 37.45 SCU - 142.857 kg a SCU, the factor the placeholders of his rocks print at. The ore's name above
+        // MASS, one read a look, tells it from the placeholder
+        const auto panel = [](const char* mass, const char* volume, const char* ore) {
+            FiveReads look = fiveLook(mass, "0%", "0.00", true);
+            look.rows[FiveReads::VOLUME].line = {volume, SURE};
+            look.rows[FiveReads::VOLUME].label = {volume, SURE};
+            if (*ore) look.ore = {ore, SURE};
+            return look;
+        };
+        const FiveReads ice = panel("5350", "37.45 SCU", "RAW ICE");
+        const auto isIce = [](bool given, const RockStats& r) {
+            return given && r.mass == 5350 && r.resistance == 0 && about(r.instability, 0) && about(r.scu, 37.45);
+        };
+        FiveTally named, taught, torite, unnamed;
+        RockStats a, b, t, u;
+        const bool first = named.add(ice, a);
+        const bool second = named.add(ice, b);
+        allPassed &= check(!first && isIce(second, b),
+                           "5.0 tally: a rock of Raw Ice in the placeholder's shape is given on the second look that "
+                           "reads its ore's name RAW ICE - CUP's 5350 kg / 0 % / 0.00 at 37.45 SCU (got " +
+                               shown(first, a) + ", then " + shown(second, b) + ")");
+        // ...and so where placeholders before it taught the factor its mass is (3876 kg at 27.13 SCU and 2000 kg at
+        // 14.00 SCU: 142.86 kg a SCU), as Torite and Lindinium did in his session
+        for (const FiveReads& look : {panel("3876", "27.13 SCU", "TORITE (ORE)"), panel("2000", "14.00 SCU", "")}) {
+            taught.add(look, t);
+            taught.clear();   // (the app: the next rock)
+        }
+        bool taughtGiven = false;
+        for (int look = 0; look < 2; look++) taughtGiven = taught.add(ice, t);
+        const double factor = taught.state().kgPerScu;
+        allPassed &= check(factor > 142.8 && factor < 142.9 && isIce(taughtGiven, t),
+                           "5.0 tally: a rock of Raw Ice is given by its name where the panel's placeholders taught "
+                           "the factor its mass is, 142.86 kg a SCU (got " + std::to_string(factor) + " kg a SCU, " +
+                               shown(taughtGiven, t) + ")");
+        // the placeholder of a rock of another ore and one whose name is not read stay withheld
+        bool toriteGiven = false, unnamedGiven = false;
+        for (int look = 0; look < 3; look++) {
+            toriteGiven = torite.add(panel("5350", "37.45 SCU", "TORITE (ORE)"), t) || toriteGiven;
+            unnamedGiven = unnamed.add(panel("5350", "37.45 SCU", ""), u) || unnamedGiven;
+        }
+        allPassed &= check(!toriteGiven && !unnamedGiven,
+                           "5.0 tally: the placeholder's figures stay withheld where the ore's name reads TORITE (ORE) "
+                           "or is not read (got " + shown(toriteGiven, t) + ", " + shown(unnamedGiven, u) + ")");
+        // 0 % and 0.00 are those of every rock of ice: after four looks of the 5350 kg rock the next rock's first look
+        // (as rec m_075558, 2136 kg at 14.95 SCU after 5095 kg) and a look that reads them alone give no rock - the
+        // tally's is still the last one's
+        FiveTally cluster;
+        RockStats c, n, z;
+        for (int look = 0; look < 4; look++) cluster.add(ice, c);
+        const bool next = cluster.add(panel("2136", "14.95 SCU", ""), n);
+        const bool zeros = cluster.add(fiveLook("", "0%", "0.00", true), z);
+        allPassed &= check(isIce(true, c) && !next && !zeros,
+                           "5.0 tally: a look of 0 % and 0.00 gives a rock of ice only where it reads its mass - "
+                           "2136 kg after four looks of the 5350 kg rock, then no mass (got " + shown(next, n) + ", " +
+                               shown(zeros, z) + ")");
+    }();
+    [&] {
+        // What the tally asks the ore's name for: a look in the placeholder's shape, not a rock's figures, and no more
+        // once the name is settled
+        FiveTally tally;
+        RockStats r;
+        FiveReads ice = fiveLook("5350", "0%", "0.00", true);
+        const bool asksShape = tally.asksOre(ice);
+        const bool asksRock = tally.asksOre(fiveLook(ROCK_MASS, ROCK_RES, ROCK_INST, true));
+        ice.ore = {"RAW ICE", SURE};
+        for (int look = 0; look < 2; look++) tally.add(ice, r);
+        const bool asksNamed = tally.asksOre(ice);
+        allPassed &= check(asksShape && !asksRock && !asksNamed && tally.state().ore == "Ice",
+                           std::string("5.0 tally: the ore's name is asked for on a look of 0 % and 0.00, not on ") +
+                               "2322 kg / 88 % / 107.82, and not once two looks named it Ice (got " +
+                               (asksShape ? "asked" : "not asked") + ", " + (asksRock ? "asked" : "not asked") +
+                               ", " + (asksNamed ? "asked" : "not asked") + ", '" + tally.state().ore + "')");
+    }();
+    [&] {
+        // The game's data that rule stands on: an Ice rock holds ice alone beside the inert rest, ice weighs 1 a unit
+        // of volume as the inert rest does, and it prints 0 % and 0.00 - no instability, a resistance under 0
+        int parts = 0, others = 0;
+        for (const SCMiner::RockPart& part : SCMiner::ROCK_PARTS) {
+            if (std::string(part.rock) != "Ice") continue;
+            parts++;
+            if (std::string(part.ore) != "Ice") others++;
+        }
+        const SCMiner::MineableElement* ice = nullptr;
+        for (const SCMiner::MineableElement& e : SCMiner::MINEABLE_ELEMENTS) {
+            if (std::string(e.id) == "ice_raw") ice = &e;
+        }
+        allPassed &= check(parts > 0 && others == 0 && SCMiner::oreDensity("Ice") == 1.0 && ice &&
+                               ice->instability == 0 && ice->resistance <= 0,
+                           "5.0 tally: the game's Ice rocks print the placeholder's figures - " +
+                               std::to_string(parts) + " parts, " + std::to_string(others) +
+                               " of another ore, ice at density 1, ice_raw at no instability and a resistance under 0");
     }();
     [&] {
         FiveReads look = fiveLook(ROCK_MASS, ROCK_RES, ROCK_INST, true);

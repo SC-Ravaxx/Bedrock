@@ -5,6 +5,7 @@
 
 #include "DevSwitch.h"
 #include "MiningAdvice.h"
+#include "ScanPanel.h"   // (snapOreName)
 
 #include <algorithm>
 #include <cmath>
@@ -13,6 +14,9 @@
 namespace SCMiner {
 
 namespace {
+
+// the ore's name of Raw Ice as the app writes it (snapOreName)
+const char* const ICE = "Ice";
 
 // A text as a row's figure: its value (the instability and the volume in hundredths) and the laser's modifier in
 // front of it, where it fits the row's form
@@ -99,8 +103,12 @@ Figure figureOf(int row, const std::string& text, bool byGlyphs) {
 }
 
 // The bar is asked of the certainty as the log prints it, to four places: the log then replays what was decided
+bool atBar(float certainty, double bar) {
+    return std::lround((double)certainty * 10000.0) >= std::lround(bar * 10000.0);
+}
+
 bool sure(float certainty) {
-    return std::lround((double)certainty * 10000.0) >= std::lround(FIVE_TALLY_SURE * 10000.0);
+    return atBar(certainty, FIVE_TALLY_SURE);
 }
 
 // '0.00 SCU' is the empty panel's volume - the game prints it before a rock's figures (a145519: its three reads held
@@ -154,6 +162,7 @@ FiveTally::Look FiveTally::readsOf(const FiveReads& look) {
         const Figure f = figureOf(k, row.text, true);
         if (f.fits && std::find(values.begin(), values.end(), f.value) != values.end()) values.push_back(f.value);
     }
+    if (!look.ore.text.empty() && atBar(look.ore.certainty, FIVE_TALLY_ORE_SURE)) out.ore = snapOreName(look.ore.text);
     return out;
 }
 
@@ -187,6 +196,7 @@ void FiveTally::restart() {
     restarts_++;
     for (std::vector<Count>& counts : counts_) counts.clear();
     for (std::vector<Modifier>& modifiers : modifiers_) modifiers.clear();
+    ores_.clear();
     for (Pending& p : pending_) p = Pending();
     stretch_++;
 }
@@ -225,6 +235,11 @@ void FiveTally::count(const Look& now) {
             at->reads++;
         }
     }
+    if (!now.ore.empty()) {
+        auto at = std::find_if(ores_.begin(), ores_.end(), [&](const auto& ore) { return ore.first == now.ore; });
+        if (at == ores_.end()) at = ores_.insert(at, {now.ore, 0});
+        at->second++;
+    }
 }
 
 bool FiveTally::settled(int row, int& value) const {
@@ -262,9 +277,12 @@ bool FiveTally::given(const Look& now, RockStats& rock) const {
     for (int k = 0; k < 3; k++) {
         if (!settled(k, figure[k])) return false;
     }
-    if (placeholderShape(figure) && !realRockInShape(figure[FiveReads::MASS])) return false;
+    const bool inShape = placeholderShape(figure);
+    if (inShape && !realRockInShape(figure[FiveReads::MASS]) && settledOre() != ICE) return false;
+    // (0 % and 0.00 are those of every rock of ice: a look gives a rock in that shape where it reads its mass)
     bool read = false;
     for (int k = 0; k < 3; k++) {
+        if (inShape && k != FiveReads::MASS) continue;
         read = read || std::find(now.values[k].begin(), now.values[k].end(), figure[k]) != now.values[k].end();
     }
     if (!read) return false;
@@ -310,6 +328,35 @@ bool FiveTally::realRockInShape(int mass) const {
            FIVE_TALLY_PLACEHOLDER_FIT_KG + FIVE_TALLY_PLACEHOLDER_FIT_SHARE * kgPerScu_ * scu;
 }
 
+std::string FiveTally::settledOre() const {
+    if (ores_.empty()) return std::string();
+    size_t lead = 0;
+    for (size_t i = 1; i < ores_.size(); i++) {
+        if (ores_[i].second > ores_[lead].second) lead = i;
+    }
+    int runnerUp = 0;
+    for (size_t i = 0; i < ores_.size(); i++) {
+        if (i != lead) runnerUp = (std::max)(runnerUp, ores_[i].second);
+    }
+    const int reads = ores_[lead].second;
+    if (reads < FIVE_TALLY_READS || runnerUp * FIVE_TALLY_LEAD > reads) return std::string();
+    return ores_[lead].first;
+}
+
+bool FiveTally::asksOre(const FiveReads& look) const {
+    if (!settledOre().empty()) return false;
+    const Look now = readsOf(look);
+    if (now.none()) return false;   // (a look without a read counts for nothing, its ore's name with it)
+    const auto readsZero = [&](int row) {
+        return std::find(now.values[row].begin(), now.values[row].end(), 0) != now.values[row].end();
+    };
+    int figure[3] = {0, -1, -1};
+    const bool settledInShape =
+        settled(FiveReads::RES, figure[FiveReads::RES]) && settled(FiveReads::INST, figure[FiveReads::INST]) &&
+        placeholderShape(figure);
+    return settledInShape || (readsZero(FiveReads::RES) && readsZero(FiveReads::INST));
+}
+
 bool FiveTally::add(const FiveReads& look, RockStats& rock) {
     const Look now = readsOf(look);
     counted_ = false;
@@ -348,6 +395,7 @@ FiveTally::State FiveTally::state() const {
     out.idle = idle_;
     out.restarts = restarts_;
     out.kgPerScu = kgPerScu_;
+    out.ore = settledOre();
     return out;
 }
 

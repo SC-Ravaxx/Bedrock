@@ -527,6 +527,7 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
             }
             reads = SCMiner::fiveReadsOf(steadier.lastLook(), SCMiner::fiveTallyDecides());
             if (SCMiner::fiveTallyDecides()) {
+                if (tally.asksOre(reads)) SCMiner::fiveReadOre(reads, steadier.lastLook(), panelLinesFive());
                 settled = tally.add(reads, rock);
                 asMined.add(reads, settled, rock);
             }

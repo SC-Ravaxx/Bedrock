@@ -9,7 +9,8 @@
 // SETTLED on its leading value; the rock is GIVEN on a look that reads one of its three settled figures, never the
 // game's placeholder, with the volume where that is settled and the modifiers most of the figures' reads carry. The
 // placeholder prints 0 % and 0.00 at a mass of its volume x the game's kilograms a SCU, which the tally learns from
-// the panel's own placeholders: a rock that reads 0 % and 0.00 at another mass is given. '0.00 SCU' is no volume.
+// the panel's own placeholders: a rock that reads 0 % and 0.00 at another mass is given, and - not in the spec - one
+// whose ore's name settles on Ice (FIVE_TALLY_ORE_SURE). '0.00 SCU' is no volume.
 // It RESTARTS where two rows contradict their leaders in one look, where one row does so twice running with the same
 // value, after FIVE_TALLY_NO_READ_LOOKS looks without a read, and - not in the spec - where it would give a rock a zero
 // of the panel before it (openingZero). Looks come in the order they are taken: no clock, no picture and no reader in
@@ -46,6 +47,14 @@ inline constexpr double FIVE_TALLY_PLACEHOLDER_SAME = 0.01;
 // mass within 1 kg (the print's rounding) and this share of it (the factor's spread above)
 inline constexpr double FIVE_TALLY_PLACEHOLDER_FIT_KG = 1.0;
 inline constexpr double FIVE_TALLY_PLACEHOLDER_FIT_SHARE = 0.01;
+// A rock of Raw Ice prints the placeholder's figures as its own: an Ice rock holds ice and the inert rest alone
+// (ROCK_PARTS), both of density 1, and ice prints 0 % and 0.00 (MINEABLE_ELEMENTS' ice_raw) - CUP's 5350 kg at
+// 37.45 SCU of 24 December 2026 was never given, nor any rock of Raw Ice since the tally decides (3.1.0). The ore's
+// name above MASS tells it from the placeholder: a rock in the placeholder's shape is given where the stretch's reads
+// of the name settle on Ice as a row settles (FIVE_TALLY_READS alike - one read a look, so two looks - and
+// FIVE_TALLY_LEAD times the runner-up). A read of it counts from this certainty, the bar oreByLine and the steadier
+// take a name at: a name has no form to gate it
+inline constexpr double FIVE_TALLY_ORE_SURE = 0.70;
 
 // One line read of a row: its text and the reader's mean certainty, -1 where the cut was not read
 struct FiveLineRead {
@@ -71,6 +80,7 @@ struct FiveReads {
     enum { MASS, RES, INST, VOLUME, ROWS };
     bool seen = false;                  // the panel's labels were found
     FiveRowReads rows[ROWS];
+    FiveLineRead ore;                   // the ore's name above MASS, read where the tally asks for it (the log's ore)
 };
 
 class FiveTally {
@@ -87,6 +97,9 @@ public:
     int stretch() const { return stretch_; }
     bool counted() const { return counted_; }
     int leadingMass() const;
+    // Whether the look's ore is to be read (fiveReadOre, PanelFive.h): its reads or the stretch's settled figures are
+    // in the placeholder's shape, and the stretch's ore is not settled yet
+    bool asksOre(const FiveReads& look) const;
 
     // What the tally stands on after a look, for the bench's log (fiveTallyJson): per row its values counted since
     // the last restart in the order first read and its settled figure (-1: not settled); looks without a read in a
@@ -100,6 +113,7 @@ public:
         int idle = 0;
         int restarts = 0;
         double kgPerScu = 0;   // the placeholder's kilograms a SCU learned from the panel (0: not yet)
+        std::string ore;       // the stretch's ore, settled (empty: not yet)
     };
     State state() const;
 
@@ -108,6 +122,7 @@ public:
     struct Look {
         std::vector<int> values[FiveReads::ROWS];
         std::vector<std::pair<int, int>> modifiers[2];   // (value, modifier): the resistance's, the instability's
+        std::string ore;   // the ore a sure read of its name names (snapOreName), empty for none; no figure's read
         bool none() const;
     };
     static Look readsOf(const FiveReads& look);
@@ -144,7 +159,8 @@ private:
     bool openingZero(const FiveReads& look) const;
     // the modifier most line reads of a row's value carried (0: none of them carried one)
     int modifierOf(int row, int value) const;
-    // the rock where its three figures are settled, are not the placeholder and the look reads one of them
+    // the rock where its three figures are settled, are not the placeholder and the look reads one of them - in the
+    // placeholder's shape its mass
     bool given(const Look& now, RockStats& rock) const;
     // after a look: settled figures in the placeholder's shape with a settled volume are noted, and from two of
     // different volumes whose kilograms a SCU agree the placeholder's factor is learned (once)
@@ -152,10 +168,14 @@ private:
     // whether a rock in the placeholder's shape is a real rock: the factor is learned, its volume settled, and the
     // volume x the factor is not its mass
     bool realRockInShape(int mass) const;
+    // the stretch's ore where its reads settle on it as a row's figure settles; empty where they do not
+    std::string settledOre() const;
 
     // In the order first read: among values (modifiers) read equally often the one read first leads
     std::vector<Count> counts_[FiveReads::ROWS];
     std::vector<Modifier> modifiers_[2];
+    // the ores the name above MASS was read as since the last restart, each with its reads
+    std::vector<std::pair<std::string, int>> ores_;
     // the value a row contradicted its leader with on the look before; unset where it did not
     struct Pending {
         bool set = false;

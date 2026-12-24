@@ -273,6 +273,9 @@ std::string fiveLookJson(const FiveLook& look, const FiveReads& reads) {
     figure("volume", look.volume, &reads.rows[FiveReads::VOLUME]);
     figure("resDelta", look.resDelta, nullptr);
     figure("instDelta", look.instDelta, nullptr);
+    // the ore's name, where the tally asked for it (FiveTally::asksOre)
+    if (reads.ore.certainty >= 0)
+        out << ",\"ore\":{\"t\":" << jsonText(reads.ore.text) << ",\"m\":" << reads.ore.certainty << "}";
     // the figures' rows on the tighter cut, where read (byTwoReadings)
     {
         std::ostringstream twice;
@@ -416,7 +419,7 @@ std::string fiveTallyJson(const FiveTally& tally, const FiveReads& heard) {
     out << "],\"idle\":" << state.idle << ",\"rs\":" << state.restarts;
     char kg[24];
     std::snprintf(kg, sizeof(kg), "%.3f", state.kgPerScu);
-    out << ",\"kg\":" << kg << "}";
+    out << ",\"kg\":" << kg << ",\"ore\":" << jsonText(state.ore) << "}";
     return out.str();
 }
 

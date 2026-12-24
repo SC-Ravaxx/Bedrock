@@ -392,7 +392,9 @@ void Application::lookForRock() {
         // steadier's place (FiveTally.h), as the rock's figures as mined (FiveAsMined.h), and a look sure on its own
         // is taken only as the tally gives it
         if (fiveTallyDecides()) {
-            const FiveReads reads = fiveReadsOf(fiveSteadier_.lastLook(), true);
+            FiveReads reads = fiveReadsOf(fiveSteadier_.lastLook(), true);
+            // (a rock in the placeholder's shape: its ore's name tells Raw Ice from the placeholder, FiveTally.h)
+            if (fiveTally_.asksOre(reads)) fiveReadOre(reads, fiveSteadier_.lastLook(), fiveReader());
             steady = fiveTally_.add(reads, settled);
             fiveAsMined_.add(reads, steady, settled);
             panel.found = false;

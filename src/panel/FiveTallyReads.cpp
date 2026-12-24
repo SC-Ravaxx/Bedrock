@@ -1,10 +1,12 @@
 // The reads of one 5.0 look for the tally (FiveTally.h): its rows' cuts as the steadier left them after its look
 // (FiveSteadier::lastLook) - what the bench's log line carries, and all the tally sees - and, where the tally
-// decides, the figure each read of the mass and the instability counts for by its row's own pixels.
+// decides, the figure each read of the mass and the instability counts for by its row's own pixels; and the ore's
+// name where the tally asks for it.
 
 #include "PanelFive.h"
 
 #include "ScanPanel.h"
+#include "TextLineReader.h"
 
 #include <algorithm>
 #include <map>
@@ -78,6 +80,16 @@ FiveReads fiveReadsOf(const FiveLook& look, bool byPixels) {
         }
     }
     return out;
+}
+
+void fiveReadOre(FiveReads& reads, const FiveLook& look, TextLineReader* lines) {
+    if (look.ore.lineMean >= 0) {
+        reads.ore = {look.ore.lineText, look.ore.lineMean};
+        return;
+    }
+    if (!lines || !lines->ready() || look.ore.row.empty()) return;
+    const TextLineReader::Line read = lines->read(look.ore.row);
+    reads.ore = {read.text, (float)read.mean};
 }
 
 }  // namespace SCMiner
