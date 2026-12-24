@@ -1423,6 +1423,7 @@ private:
         // the room around the digits does not stop at the candidate's edge.
         cv::Mat source;
         cv::Point origin;
+        std::shared_ptr<const ProbedCrop> probed;   // the locator's probe of `image`, for the reader (takeProbed); or null
     };
 
     // Grabs everything that could be the signature label, best guess first.

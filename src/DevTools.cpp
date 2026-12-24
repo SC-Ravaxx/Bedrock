@@ -1056,7 +1056,7 @@ int runPipelineOnFiles(const std::vector<std::string>& files) {
             const auto readStart = Clock::now();
             auto glyphValue = reader.read(crop, &reading, isSignature, &known, isSum,
                                           rowHint.area() > 0 ? &rowHint : nullptr,
-                                          nearestLeft-- > 0);
+                                          nearestLeft-- > 0, capture.takeProbed(label).get());
             // The ship's own emission readouts are no marker (ShipReadouts.h)
             const bool readout =
                 reading.digitBox.area() > 0 && SCMiner::amongShipReadouts(search, reading.digitBox + label.tl());

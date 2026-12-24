@@ -9,6 +9,7 @@
 
 #include <chrono>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -172,6 +173,35 @@ struct RowCandidate {
     double sceneScale = 1.0;
     int scenePad = 0;
     double sceneOuter = 1.0;
+};
+
+// One look at a crop: the scene made of it and the pinned rows found in that
+struct Look {
+    Scene scene;
+    std::vector<RowCandidate> rows;
+};
+
+// What a probe made of its crop (extractGlyphs with a row hint), look by look
+// as it took them. A read of the same crop with the same hint and the same bar
+// for the pin would make the same again, so it goes on from here.
+struct ProbedCrop {
+    cv::Size size;
+    cv::Rect hint;
+    double pinBar = 0.0;
+    Look plate;                  // the plate round the hinted row
+    std::optional<Look> whole;   // the whole crop, where that gave no row
+    std::optional<Look> panel;   // the crop lifted as a panel, where neither did
+};
+
+// What the first pass of a read leaves to the second: all that does not depend
+// on the row hint
+struct PassShare {
+    std::optional<Scene> seen;      // the crop's channels, under the first pass's plate
+    std::optional<Scene> lifted;    // ...those of the crop lifted as a panel
+    cv::Mat doubledImage;           // the crop at double size
+    std::optional<Scene> doubled;   // ...and its channels
+    std::optional<Look> whole;      // the whole crop as the plate, with its rows at both sizes
+    bool gridFailed[2] = {false, false};   // the grid gave no value in the canopy's font, in the panel's
 };
 
 namespace glyph_detail {

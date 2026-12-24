@@ -70,9 +70,11 @@ GlyphReader::Profile& GlyphReader::profile() {
 
 std::vector<GlyphReader::Glyph> GlyphReader::extractGlyphs(const cv::Mat& input, Trace* trace,
                                                            bool requirePin, double minPinScore,
-                                                           const cv::Rect* rowHint) {
+                                                           const cv::Rect* rowHint,
+                                                           std::shared_ptr<const ProbedCrop>* probed) {
     ReaderClock clock("probe: extractGlyphs (all)");
     std::vector<Glyph> glyphs;
+    if (probed) probed->reset();
     const bool wantPicture = trace && trace->wantPicture;
     if (trace) {
         *trace = Trace();
@@ -102,6 +104,14 @@ std::vector<GlyphReader::Glyph> GlyphReader::extractGlyphs(const cv::Mat& input,
     const auto rowsStart = ProfClock::now();
     auto rows = collectRows(scene, requirePin, minPinScore, pinsFor(scene), pinCacheFor(scene));
     profile().probeRowsMs += profMs(rowsStart);
+    std::shared_ptr<ProbedCrop> made;   // for the read of the same crop
+    if (probed && rowHint && requirePin) {
+        made = std::make_shared<ProbedCrop>();
+        made->size = input.size();
+        made->hint = *rowHint;
+        made->pinBar = minPinScore;
+        made->plate = {scene, rows};
+    }
     // Nothing on the plate the colour test found? Then perhaps it found the
     // wrong thing - see analyseScene. One more pass over the whole crop; a
     // crop too big to be a marker is refused there and this stays empty.
@@ -120,6 +130,7 @@ std::vector<GlyphReader::Glyph> GlyphReader::extractGlyphs(const cv::Mat& input,
         Scene whole = analyseScene(input, true, false, nullptr, &scene);
         if (whole.valid) {
             rows = collectRows(whole, requirePin, minPinScore, pinsFor(whole), pinCacheFor(whole));
+            if (made) made->whole = Look{whole, rows};
             if (!rows.empty()) {
                 scene = std::move(whole);
                 if (trace) {
@@ -137,6 +148,7 @@ std::vector<GlyphReader::Glyph> GlyphReader::extractGlyphs(const cv::Mat& input,
         Scene panel = analyseScene(input, false, true, rowHint);
         if (panel.valid) {
             rows = collectRows(panel, requirePin, minPinScore, pinsFor(panel), pinCacheFor(panel));
+            if (made) made->panel = Look{panel, rows};
             if (!rows.empty()) {
                 scene = std::move(panel);
                 if (trace) {
@@ -148,6 +160,7 @@ std::vector<GlyphReader::Glyph> GlyphReader::extractGlyphs(const cv::Mat& input,
         }
     }
     if (!rows.empty()) {
+        if (probed) *probed = std::move(made);
         const RowCandidate& chosen = rows.front();
         if (trace) {
             trace->channel = chosen.channel;
@@ -551,14 +564,17 @@ static cv::Mat toReferenceScale(const cv::Mat& image, double scale) {
 //
 // So a hinted read that comes back with nothing gets one more pass with
 // the hint dropped. It costs nothing on a crop that reads - and a crop
-// that does not read has already cost its probe.
+// that does not read has already cost its probe. What the first pass made
+// without looking at the hint, the second takes over (PassShare).
 std::optional<int> GlyphReader::read(const cv::Mat& input, Reading* reading,
                                      const std::function<bool(int)>& accept,
                                      const std::vector<int>* candidates,
                                      const std::function<bool(int)>& acceptPlain,
-                                     const cv::Rect* rowHint, bool secondChance) const {
+                                     const cv::Rect* rowHint, bool secondChance,
+                                     const ProbedCrop* probed) const {
     Reading first;
-    auto value = readOnce(input, &first, accept, candidates, acceptPlain, rowHint);
+    PassShare share;
+    auto value = readOnce(input, &first, accept, candidates, acceptPlain, rowHint, probed, share);
     // "Solid" is what the callers ask of a reading before they show it: a
     // row the bars pass and a value the table knows. Anything less is worth
     // a second look, because that is exactly where a hint that caught the
@@ -575,7 +591,7 @@ std::optional<int> GlyphReader::read(const cv::Mat& input, Reading* reading,
     static const bool noSecond = DEV_ENV("SCMINER_NO_SECOND") != nullptr;
     if (secondChance && !noSecond && haveHint && !solid(value, first)) {
         Reading second;
-        auto again = readOnce(input, &second, accept, candidates, acceptPlain, nullptr);
+        auto again = readOnce(input, &second, accept, candidates, acceptPlain, nullptr, nullptr, share);
         static const bool traceRetry = DEV_ENV("SCMINER_GLYPH_TRACE") != nullptr;
         if (traceRetry) {
             std::cerr << "  [glyph] hint dropped, second pass -> "
@@ -595,7 +611,8 @@ std::optional<int> GlyphReader::readOnce(const cv::Mat& input, Reading* reading,
                                      const std::function<bool(int)>& accept,
                                      const std::vector<int>* candidates,
                                      const std::function<bool(int)>& acceptPlain,
-                                     const cv::Rect* rowHint) const {
+                                     const cv::Rect* rowHint, const ProbedCrop* probed,
+                                     PassShare& share) const {
     if (reading) *reading = Reading();
     if (templates_.empty()) return std::nullopt;
 
@@ -618,8 +635,15 @@ std::optional<int> GlyphReader::readOnce(const cv::Mat& input, Reading* reading,
         hint = &hintRef;
     }
 
+    // A probe of another crop, with another hint or another bar is not this read's
+    if (probed && !(hint && probed->hint == *hint && probed->size == bgr.size() && probed->pinBar == PIN_MIN_NCC)) {
+        probed = nullptr;
+    }
+
     const auto analyseStart = ProfClock::now();
-    Scene scene = analyseScene(bgr, false, false, hint);
+    Scene scene = probed ? probed->plate.scene
+                         : analyseScene(bgr, false, false, hint, share.seen ? &*share.seen : nullptr);
+    if (!share.seen) share.seen = scene;
     profile().analyseMs += profMs(analyseStart);
     profile().reads++;
 
@@ -637,15 +661,15 @@ std::optional<int> GlyphReader::readOnce(const cv::Mat& input, Reading* reading,
     pool_ = panel ? &mfdTemplates_ : nullptr;
     if (reading) reading->mfd = panel;
 
-    // Every pinned row a scene yields, at its own size and - for small
-    // digits - doubled. The doubled picture, and the channels made from it,
-    // serve every pass of this read that doubles: the whole-crop retry
-    // decides its plate afresh but looks at the same pixels.
-    cv::Mat doubledImage;
-    std::optional<Scene> doubledSeen;
-    auto gather = [&](const Scene& base) {
+    // Every pinned row a scene yields, at its own size - `ready`, where the
+    // probe has them - and, for small digits, doubled. The doubled picture,
+    // and the channels made from it, serve every look of this read that
+    // doubles: the whole-crop retry decides its plate afresh but looks at the
+    // same pixels, and so does the pass without the hint.
+    auto gather = [&](const Scene& base, const std::vector<RowCandidate>* ready) {
         const auto rowsStart = ProfClock::now();
-        std::vector<RowCandidate> found = collectRows(base, true, PIN_MIN_NCC, pinsFor(base), pinCacheFor(base));
+        std::vector<RowCandidate> found =
+            ready ? *ready : collectRows(base, true, PIN_MIN_NCC, pinsFor(base), pinCacheFor(base));
         profile().rowsMs += profMs(rowsStart);
 
         // Small digits get a second look at double size, and the rows from
@@ -674,13 +698,13 @@ std::optional<int> GlyphReader::readOnce(const cv::Mat& input, Reading* reading,
             // this, bilinear doubling read at 81 %, bicubic at 80 - and the
             // bar is 80. Bicubic's ringing sharpens the fringe along with
             // the stroke.
-            if (doubledImage.empty()) cv::resize(bgr, doubledImage, cv::Size(), 2.0, 2.0, cv::INTER_LINEAR);
+            if (share.doubledImage.empty()) cv::resize(bgr, share.doubledImage, cv::Size(), 2.0, 2.0, cv::INTER_LINEAR);
             cv::Rect hintDoubled;
             if (hint) hintDoubled = cv::Rect(hint->x * 2, hint->y * 2, hint->width * 2, hint->height * 2);
-            const Scene bigger = analyseScene(doubledImage, base.wholeCrop, base.lifted,
+            const Scene bigger = analyseScene(share.doubledImage, base.wholeCrop, base.lifted,
                                               hint && !base.wholeCrop ? &hintDoubled : nullptr,
-                                              doubledSeen ? &*doubledSeen : nullptr);
-            if (!doubledSeen) doubledSeen = bigger;
+                                              share.doubled ? &*share.doubled : nullptr);
+            if (!share.doubled) share.doubled = bigger;
             auto more = collectRows(bigger, true, PIN_MIN_NCC, pinsFor(bigger), pinCacheFor(bigger));
             for (auto& row : more) {
                 row.sceneOuter = 2.0;
@@ -691,26 +715,34 @@ std::optional<int> GlyphReader::readOnce(const cv::Mat& input, Reading* reading,
         return found;
     };
 
-    std::vector<RowCandidate> rows = gather(scene);
+    std::vector<RowCandidate> rows = scene.wholeCrop && share.whole
+        ? share.whole->rows : gather(scene, probed ? &probed->plate.rows : nullptr);
     // Nothing on the plate the colour test found: one more pass with the
     // whole crop as the plate - see analyseScene for the night marker that
     // needed it. Refused there for a crop too big to be a marker.
     if (rows.empty() && !scene.wholeCrop) {
         const auto wholeStart = ProfClock::now();
-        Scene whole = analyseScene(bgr, true, false, nullptr, &scene);
-        if (whole.valid) {
-            rows = gather(whole);
-            if (!rows.empty()) scene = std::move(whole);
+        if (!share.whole) {
+            const Look* ready = probed && probed->whole ? &*probed->whole : nullptr;
+            Look whole;
+            whole.scene = ready ? ready->scene : analyseScene(bgr, true, false, nullptr, &scene);
+            if (whole.scene.valid) whole.rows = gather(whole.scene, ready ? &ready->rows : nullptr);
+            share.whole = std::move(whole);
         }
+        rows = share.whole->rows;
+        if (!rows.empty()) scene = share.whole->scene;
         profile().wholeMs += profMs(wholeStart);
     }
     // Still nothing, and the crop was taken for a canopy one: read it once
     // as a panel - lifted by force, panel pins, panel digits. See the
     // same retry in extractGlyphs for the marker that needed it.
     if (rows.empty() && !scene.panel && !mfdTemplates_.empty()) {
-        Scene panel = analyseScene(bgr, false, true, hint);
+        const Look* ready = probed && probed->panel ? &*probed->panel : nullptr;
+        Scene panel = ready ? ready->scene
+                            : analyseScene(bgr, false, true, hint, share.lifted ? &*share.lifted : nullptr);
+        if (!share.lifted) share.lifted = panel;
         if (panel.valid) {
-            rows = gather(panel);
+            rows = gather(panel, ready ? &ready->rows : nullptr);
             if (!rows.empty()) {
                 scene = std::move(panel);
                 pool_ = &mfdTemplates_;
@@ -736,6 +768,14 @@ std::optional<int> GlyphReader::readOnce(const cv::Mat& input, Reading* reading,
         reading->markerLikely = !rows.empty();
         reading->separator = !rows.empty() && rows.front().separator;
     }
+    // The grid, which looks at the crop without the hint: where it gave no
+    // value in the first pass it has none for the second
+    auto tryGrid = [&](bool panelFont) {
+        std::optional<int> grid;
+        if (!share.gridFailed[panelFont]) grid = readByGrid(bgr, *candidates, accept, reading, panelFont);
+        share.gridFailed[panelFont] = !grid;
+        return grid;
+    };
     if (rows.empty()) {
         // No usable row from the cutter. The grid does not need one - it
         // finds the row's extent for itself.
@@ -743,7 +783,7 @@ std::optional<int> GlyphReader::readOnce(const cv::Mat& input, Reading* reading,
             const auto gridStart = ProfClock::now();
             ReaderClock gridClock("read: grid");
             // No row to tell the font by: the panel set only when forced
-            auto grid = readByGrid(bgr, *candidates, accept, reading, fontForced() == 1);
+            auto grid = tryGrid(fontForced() == 1);
             profile().gridMs += profMs(gridStart);
             profile().grids++;
             if (grid) return grid;
@@ -1109,7 +1149,7 @@ std::optional<int> GlyphReader::readOnce(const cv::Mat& input, Reading* reading,
         // whatever font the LAST row was judged to be - a junk row with a wide
         // gap would have the grid read a Prospector marker against the panel
         // set. The grid gets the chosen row's font, or the scene's.
-        if (auto grid = readByGrid(bgr, *candidates, accept, reading, chosen && chosen->row->panelFont)) return grid;
+        if (auto grid = tryGrid(chosen && chosen->row->panelFont)) return grid;
     }
 
     if (value < 0) {

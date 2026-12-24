@@ -1,6 +1,7 @@
 // The self-test of the signature scan's own loops against what they stand for: the connected parts of a mask against
 // OpenCV's labelling (MaskParts.h), and many templates scored at once against the plain loops, one template at a time
-// (GlyphLanes.h, GlyphReader's scoreDigits and pinScore) - every sum the same to the last bit.
+// (GlyphLanes.h, GlyphReader's scoreDigits and pinScore) - every sum the same to the last bit. And the reader going on
+// from what the locator's probe and its own first pass made of a crop against the same read made afresh.
 #include "SelfTestSupport.h"
 
 #include "../panel/GlyphReaderDetail.h"
@@ -287,6 +288,90 @@ void checkLanesOnPins(bool& allPassed) {
                                                          " strips, every pin among them");
 }
 
+// --- a read that goes on from what is there ---
+
+bool samePicture(const cv::Mat& a, const cv::Mat& b) {
+    return a.size() == b.size() && a.type() == b.type() && (a.empty() || cv::norm(a, b, cv::NORM_INF) == 0.0);
+}
+
+bool sameReading(const GlyphReader::Reading& a, const GlyphReader::Reading& b) {
+    bool same = a.value == b.value && a.glyphCount == b.glyphCount && a.markerLikely == b.markerLikely &&
+                a.mfd == b.mfd && a.weakest == b.weakest && a.mean == b.mean && a.minMargin == b.minMargin &&
+                a.digits == b.digits && a.runnerUp == b.runnerUp && a.leads == b.leads && a.repaired == b.repaired &&
+                a.unknown == b.unknown && a.separator == b.separator && a.pinScore == b.pinScore &&
+                a.pinSlid == b.pinSlid && a.plate == b.plate && a.digitBox == b.digitBox && a.grid == b.grid &&
+                samePicture(a.pinStrip, b.pinStrip) && a.digitChroma == b.digitChroma && a.pinChroma == b.pinChroma &&
+                a.commaGap == b.commaGap && a.family == b.family && a.glyphs.size() == b.glyphs.size();
+    for (size_t i = 0; same && i < a.glyphs.size(); i++) {
+        same = a.glyphs[i].box == b.glyphs[i].box && a.glyphs[i].aspect == b.glyphs[i].aspect &&
+               a.glyphs[i].fill == b.glyphs[i].fill && samePicture(a.glyphs[i].bitmap, b.glyphs[i].bitmap);
+    }
+    return same;
+}
+
+// The three markers the build carries in one search area: `turned` with the digits mirrored behind the pin, which reads
+// as no value and takes every way the reader has; `light` dims them, as a plate at night
+cv::Mat areaWithMarkers(bool turned, double light) {
+    cv::Mat area(480, 652, CV_8UC3, cv::Scalar(18, 14, 10));
+    int top = 40;
+    for (const auto& [file, resource] : {std::pair("canopy_marker_60000.png", L"SELFTEST_MARKER_CANOPY"),
+                                         std::pair("lamp_marker_3170.png", L"SELFTEST_MARKER_LAMP"),
+                                         std::pair("mfd_marker_15420.png", L"SELFTEST_MARKER_MFD")}) {
+        cv::Mat marker = testPicture(file, resource).clone();
+        if (marker.empty() || marker.cols + 200 > area.cols || top + marker.rows > area.rows) continue;
+        if (turned) {
+            cv::Mat digits = marker.colRange(marker.cols / 3, marker.cols);
+            cv::flip(digits.clone(), digits, 1);
+        }
+        marker.convertTo(marker, -1, light, 0.0);
+        marker.copyTo(area(cv::Rect(180, top, marker.cols, marker.rows)));
+        top += marker.rows + 60;
+    }
+    return area;
+}
+
+// Each label of such areas read with its row hint and without, as a read's two passes do: afresh, and going on from the
+// probe and from the first pass
+void checkReadGoesOn(bool& allPassed, const GlyphReader& reader) {
+    SCMiner::SignatureAnalyzer analyzer;
+    const std::vector<int> known = analyzer.knownSignatures();
+    auto isSignature = [&](int v) { return analyzer.isSingleSignature(v); };
+    auto isSum = [&](int v) { return analyzer.isKnownSignature(v); };
+    int labels = 0, handed = 0, same = 0, wholeKept = 0, gridKept = 0;
+    for (bool turned : {false, true}) {
+        for (double light : {1.0, 0.45}) {
+            const cv::Mat area = areaWithMarkers(turned, light);
+            SCMiner::ScreenCapture capture;
+            for (const cv::Rect& label : capture.locateSignatureLabels(area, 12)) {
+                const auto row = capture.rowOf(label);
+                if (!row) continue;
+                const cv::Rect hint = *row - label.tl();
+                const cv::Mat crop = area(label).clone();
+                const auto probed = capture.takeProbed(label);
+                auto readOf = [&](const cv::Rect* hinted, const SCMiner::ProbedCrop* from, SCMiner::PassShare& share) {
+                    GlyphReader::Reading reading;
+                    const auto value = reader.readOnce(crop, &reading, isSignature, &known, isSum, hinted, from, share);
+                    return std::make_pair(value, reading);
+                };
+                SCMiner::PassShare shared, afresh, afreshAgain;
+                const auto first = readOf(&hint, probed.get(), shared), firstAfresh = readOf(&hint, nullptr, afresh);
+                wholeKept += shared.whole.has_value();
+                gridKept += shared.gridFailed[0] || shared.gridFailed[1];
+                const auto second = readOf(nullptr, nullptr, shared), secondAfresh = readOf(nullptr, nullptr, afreshAgain);
+                same += first.first == firstAfresh.first && sameReading(first.second, firstAfresh.second) &&
+                        second.first == secondAfresh.first && sameReading(second.second, secondAfresh.second);
+                handed += probed != nullptr;
+                labels++;
+            }
+        }
+    }
+    allPassed &= check(labels > 0 && same == labels && handed > 0 && wholeKept > 0 && gridKept > 0,
+                       "a read that goes on from the locator's probe and from its own first pass is the read made "
+                       "afresh: " + std::to_string(same) + " of " + std::to_string(labels) + " labels (" +
+                           std::to_string(handed) + " with a probe, " + std::to_string(wholeKept) +
+                           " with the whole crop looked at, " + std::to_string(gridKept) + " with the grid tried)");
+}
+
 }  // namespace
 
 void checkScanKernels(bool& allPassed) {
@@ -296,6 +381,7 @@ void checkScanKernels(bool& allPassed) {
     checkLanesOnMadeSets(allPassed);
     checkLanesOnDigits(allPassed, reader);
     checkLanesOnPins(allPassed);
+    checkReadGoesOn(allPassed, reader);
 }
 
 }  // namespace selftest_detail

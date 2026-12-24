@@ -128,7 +128,7 @@ public:
             if (auto r = capture_.rowOf(label)) row = cv::Rect(r->x - label.x, r->y - label.y, r->width, r->height);
             SCMiner::GlyphReader::Reading reading;
             auto value = glyphs_.read(crop, &reading, isSignature, &known, isSum, row.area() > 0 ? &row : nullptr,
-                                      secondChances-- > 0);
+                                      secondChances-- > 0, capture_.takeProbed(label).get());
             if (!value) continue;
             // the ship's own emission readouts are no marker (ShipReadouts.h)
             if (SCMiner::amongShipReadouts(search, reading.digitBox + label.tl())) continue;

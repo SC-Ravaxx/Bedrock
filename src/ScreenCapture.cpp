@@ -863,7 +863,7 @@ std::vector<cv::Rect> ScreenCapture::locateSignatureLabels(const cv::Mat& image,
     const double hud = GlyphReader::hudScale();
     if (std::abs(hud - 1.0) < 0.01) {
         std::vector<cv::Rect> found = locateAtReferenceScale(image, maxResults);
-        lastLabels_ = referenceLabels_;
+        lastLabels_ = std::move(referenceLabels_);
         return found;
     }
 
@@ -874,9 +874,10 @@ std::vector<cv::Rect> ScreenCapture::locateSignatureLabels(const cv::Mat& image,
     const cv::Rect bounds(0, 0, image.cols, image.rows);
     for (auto& r : found) r = GlyphReader::fromReferenceScale(r, hud) & bounds;
     lastLabels_.clear();
-    for (const auto& [rect, row] : referenceLabels_) {
-        lastLabels_.push_back({GlyphReader::fromReferenceScale(rect, hud) & bounds,
-                               GlyphReader::fromReferenceScale(row, hud) & bounds});
+    // (without what the probes made: they saw the picture resized, the reader sees the crop as it is)
+    for (const Located& label : referenceLabels_) {
+        lastLabels_.push_back({GlyphReader::fromReferenceScale(label.rect, hud) & bounds,
+                               GlyphReader::fromReferenceScale(label.row, hud) & bounds, nullptr});
     }
     found.erase(std::remove_if(found.begin(), found.end(),
                                [](const cv::Rect& r) { return r.width <= 10 || r.height <= 6; }),
@@ -885,10 +886,17 @@ std::vector<cv::Rect> ScreenCapture::locateSignatureLabels(const cv::Mat& image,
 }
 
 std::optional<cv::Rect> ScreenCapture::rowOf(const cv::Rect& label) const {
-    for (const auto& [rect, row] : lastLabels_) {
-        if (rect == label) return row;
+    for (const Located& located : lastLabels_) {
+        if (located.rect == label) return located.row;
     }
     return std::nullopt;
+}
+
+std::shared_ptr<const ProbedCrop> ScreenCapture::takeProbed(const cv::Rect& label) {
+    for (Located& located : lastLabels_) {
+        if (located.rect == label) return std::move(located.probed);
+    }
+    return nullptr;
 }
 
 std::vector<cv::Rect> ScreenCapture::locateAtReferenceScale(const cv::Mat& image, int maxResults) {
@@ -1279,8 +1287,9 @@ std::vector<cv::Rect> ScreenCapture::locateAtReferenceScale(const cv::Mat& image
             // the row hint in GlyphReader::read
             const cv::Rect hint(candidate.row.x - probe.x, candidate.row.y - probe.y,
                                 candidate.row.width, candidate.row.height);
+            std::shared_ptr<const ProbedCrop> made;   // for the read of this crop
             auto probed = GlyphReader::extractGlyphs(image(probe), &trace, true,
-                                                     GlyphReader::PIN_MIN_NCC_STRICT, &hint);
+                                                     GlyphReader::PIN_MIN_NCC_STRICT, &hint, &made);
             if (traceLocate) {
                 std::cerr << "  [locate]   probe " << probe.x << "," << probe.y << " " << probe.width
                           << "x" << probe.height << " -> " << probed.size() << " glyph(s), pin "
@@ -1348,6 +1357,7 @@ std::vector<cv::Rect> ScreenCapture::locateAtReferenceScale(const cv::Mat& image
                     if (!again.empty() && again.size() >= probed.size()) {
                         probed = std::move(again);
                         probe = tight;
+                        made.reset();
                     }
                 }
             }
@@ -1361,7 +1371,7 @@ std::vector<cv::Rect> ScreenCapture::locateAtReferenceScale(const cv::Mat& image
             // of the marker. The probe is by construction neither - the reader
             // has just proved it can read it.
             results.push_back(probe);
-            referenceLabels_.push_back({probe, candidate.row});
+            referenceLabels_.push_back({probe, candidate.row, std::move(made)});
         }
         if (traceLocate) {
             std::cerr << "  [locate] " << candidates.size() << " candidates, "
@@ -1418,7 +1428,7 @@ std::vector<cv::Rect> ScreenCapture::locateAtReferenceScale(const cv::Mat& image
         for (const auto& candidate : candidates) {
             if (static_cast<int>(results.size()) >= maxResults) break;
             results.push_back(candidate.rect);
-            referenceLabels_.push_back({candidate.rect, candidate.row});
+            referenceLabels_.push_back({candidate.rect, candidate.row, nullptr});
         }
     }
 

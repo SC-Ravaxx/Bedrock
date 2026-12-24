@@ -276,7 +276,7 @@ void Application::processScanWithGUI() {
         auto isSum = [this](int v) { return analyzer_.isKnownSignature(v); };
         auto glyphValue = glyphReader_.read(candidate.image, &glyphReading, isSignature, &known, isSum,
                                             candidate.row.area() > 0 ? &candidate.row : nullptr,
-                                            secondChancesLeft-- > 0);
+                                            secondChancesLeft-- > 0, candidate.probed.get());
         // The ship's own emission readouts are no marker (ShipReadouts.h)
         if (glyphReading.digitBox.area() > 0 &&
             amongShipReadouts(candidate.source, glyphReading.digitBox + candidate.origin)) {

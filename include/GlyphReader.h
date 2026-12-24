@@ -6,6 +6,7 @@
 #include <opencv2/opencv.hpp>
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <ostream>
 #include <string>
@@ -17,6 +18,10 @@ namespace SCMiner {
 // per frame (SCMINER_READER_STAGES=1)
 void reportReaderStages(std::ostream& out, int frames);
 
+// What a probe made of its crop, for the read of the same crop to go on from,
+// and what a read's first pass leaves to its second (src/panel/GlyphReaderDetail.h)
+struct ProbedCrop;
+struct PassShare;
 
 // Reads the digits of a signature marker without OCR.
 //
@@ -189,11 +194,14 @@ public:
 
     // The digit shapes on the plate, left to right. Empty when there is no
     // plate, nothing on it segments into a plausible row of digits, or (with
-    // requirePin) no pin stands beside the row.
+    // requirePin) no pin stands beside the row. `probed`, when given with a
+    // row hint, receives what was made of the crop where a pinned row came
+    // out, null otherwise - for read()
     static std::vector<Glyph> extractGlyphs(const cv::Mat& bgr, Trace* trace = nullptr,
                                             bool requirePin = true,
                                             double minPinScore = PIN_MIN_NCC,
-                                            const cv::Rect* rowHint = nullptr);
+                                            const cv::Rect* rowHint = nullptr,
+                                            std::shared_ptr<const ProbedCrop>* probed = nullptr);
 
     // True when the capture shows the pin at the left end of its plate -
     // used to allow the OCR fallback on markers whose digits did not
@@ -401,19 +409,24 @@ public:
     // to be inside `bgr` - the locator's row. The thresholds are then learnt
     // over that row and the plate around it rather than over whatever else
     // the crop holds (an asteroid, the instrument panel's own text).
+    // `probed`: what the locator's probe made of this very crop with this
+    // hint (ScreenCapture::takeProbed); null, and the read makes it itself.
     // One pass of the read, with the row hint as given. read() puts a retry
-    // around it - see the definition.
+    // around it - see the definition; `share` carries what does not depend on
+    // the hint from the one to the other.
     std::optional<int> readOnce(const cv::Mat& input, Reading* reading,
                                 const std::function<bool(int)>& accept,
                                 const std::vector<int>* candidates,
                                 const std::function<bool(int)>& acceptPlain,
-                                const cv::Rect* rowHint) const;
+                                const cv::Rect* rowHint, const ProbedCrop* probed,
+                                PassShare& share) const;
     std::optional<int> read(const cv::Mat& bgr, Reading* reading = nullptr,
                             const std::function<bool(int)>& accept = {},
                             const std::vector<int>* candidates = nullptr,
                             const std::function<bool(int)>& acceptPlain = {},
                             const cv::Rect* rowHint = nullptr,
-                            bool secondChance = false) const;
+                            bool secondChance = false,
+                            const ProbedCrop* probed = nullptr) const;
 
     // Best digit for one glyph, how similar it is (0..1) and how far ahead of
     // the runner-up digit it is (margin, 0..1)
