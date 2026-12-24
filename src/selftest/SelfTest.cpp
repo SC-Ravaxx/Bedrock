@@ -113,6 +113,7 @@ int runSelfTest() {
     checkFiveListToRecord(allPassed);
     checkBerylRows(allPassed);
     checkNet(allPassed);
+    checkLookCost(allPassed);
     checkBreakModel(allPassed);
     checkFivePanel(allPassed);
     checkQualitySlider(allPassed);

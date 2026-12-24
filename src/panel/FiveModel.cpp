@@ -53,6 +53,9 @@ namespace {
 constexpr int IN_W = 384, IN_H = 320;
 constexpr int BAND_W = 378, BAND_H = 306;
 constexpr int GRID_W = IN_W / 8, GRID_H = IN_H / 8;
+// The net runs on the look's own thread: a pass on OpenCV's six took 17 ms of
+// the processor for 4 of time, there it takes 6 for 6 (24 December 2026).
+constexpr int NET_THREADS = 1;
 
 struct Model {
     cv::dnn::Net net;
@@ -87,7 +90,7 @@ void load(Model& m) {
         m.net.setPreferableTarget(cv::dnn::DNN_TARGET_CPU);
         // the first pass allocates what every pass needs: paid here
         m.net.setInput(cv::dnn::blobFromImage(cv::Mat::zeros(IN_H, IN_W, CV_8UC3)));
-        m.net.forward();
+        m.net.forward(NET_THREADS);
     } catch (const cv::Exception& e) {
         std::cerr << "[five model] the model does not run: " << e.what() << std::endl;
         return;
@@ -165,7 +168,7 @@ bool fiveModelFind(const cv::Mat& frame, FiveModelFind& find) {
     try {
         std::lock_guard<std::mutex> one(m.running);
         m.net.setInput(cv::dnn::blobFromImage(input));
-        out = m.net.forward().clone();
+        out = m.net.forward(NET_THREADS).clone();
     } catch (const cv::Exception& e) {
         std::cerr << "[five model] " << e.what() << std::endl;
         return false;

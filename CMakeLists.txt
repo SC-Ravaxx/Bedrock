@@ -266,6 +266,8 @@ set(CORE_SOURCES
     src/panel/OreNames.cpp
     src/panel/PanelFive.cpp
     src/panel/FiveColumn.cpp
+    src/panel/TileMatch.cpp
+    src/panel/TileSumsAvx.cpp
     src/panel/FiveGlyphs.cpp
     src/panel/FiveLineText.cpp
     src/panel/FiveListSum.cpp
@@ -520,6 +522,7 @@ set(SOURCES
     src/selftest/FiveAsMinedChecks.cpp
     src/selftest/FiveListRuleChecks.cpp
     src/selftest/NetChecks.cpp
+    src/selftest/LookCostChecks.cpp
     ${CORE_SOURCES}
 )
 
@@ -545,6 +548,13 @@ else()
     set_source_files_properties(src/net/NetKernelsAvx.cpp PROPERTIES COMPILE_OPTIONS "-ffp-contract=off;-mavx")
     set_source_files_properties(src/net/NetKernelsAvx2.cpp PROPERTIES
         COMPILE_OPTIONS "-ffp-contract=off;-mavx2;-mfma")
+endif()
+
+# The label column's search has its inner loops with AVX in a file of their own too (src/panel/TileSums.h)
+if(MSVC)
+    set_source_files_properties(src/panel/TileSumsAvx.cpp PROPERTIES COMPILE_OPTIONS "/arch:AVX")
+else()
+    set_source_files_properties(src/panel/TileSumsAvx.cpp PROPERTIES COMPILE_OPTIONS "-mavx")
 endif()
 
 set(HEADERS
@@ -659,6 +669,7 @@ set(HEADERS
     include/WalletGoal.h
     src/panel/ScanPanelDetail.h
     src/panel/PanelFiveDetail.h
+    src/panel/TileSums.h
     src/panel/GlyphReaderDetail.h
     src/net/NetModel.h
     src/net/NetPlan.h
@@ -948,6 +959,7 @@ else()
             src/selftest/FiveAsMinedChecks.cpp
             src/selftest/FiveListRuleChecks.cpp
             src/selftest/NetChecks.cpp
+            src/selftest/LookCostChecks.cpp
             src/linux/Win32Shim.cpp
             src/linux/Win32Controls.cpp
             src/linux/X11Hotkeys.cpp

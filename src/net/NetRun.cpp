@@ -80,10 +80,11 @@ private:
 };
 
 // A loop over `units`, each of about `work` multiply-adds: body(first, end) for stripes of them, on OpenCV's thread
-// pool where the loop is worth it
+// pool where the loop is worth it - in `threads` stripes at most, where that is not 0
 template <typename Body>
-void inStripes(int units, double work, const Body& body) {
-    const double stripes = (std::min)(static_cast<double>(units), units * work / WORK_A_STRIPE);
+void inStripes(int units, double work, int threads, const Body& body) {
+    double stripes = (std::min)(static_cast<double>(units), units * work / WORK_A_STRIPE);
+    if (threads > 0) stripes = (std::min)(stripes, static_cast<double>(threads));
     if (stripes < 2.0) {
         FloatMode mode;
         body(0, units);
@@ -291,6 +292,7 @@ struct Runner::Impl {
     StripeMemory stripeMemory;          // a convolution's gathered block and its sums
     std::unique_ptr<Floats> rows, columns;   // a matrix product's packed sides
     const float* input = nullptr;
+    int threads = 0;                    // of the run in hand (Runner::run)
 
     const float* numbers(int value) const {
         const Value& v = model->values[value];
@@ -321,7 +323,7 @@ void Runner::Impl::conv(const Step& s, const float* in, float* out) {
     const int plane = s.OH * s.OW, blocks = (plane + TILE_COLS - 1) / TILE_COLS;
     const int tiles = (s.cout + TILE_ROWS - 1) / TILE_ROWS;
     const size_t tileFloats = static_cast<size_t>(TILE_ROWS) * TILE_COLS;
-    inStripes(blocks, static_cast<double>(s.K) * TILE_COLS * s.cout, [&](int firstBlock, int endBlock) {
+    inStripes(blocks, static_cast<double>(s.K) * TILE_COLS * s.cout, threads, [&](int firstBlock, int endBlock) {
         float* B = stripeMemory.take();
         float* sums = B + static_cast<size_t>(s.K) * TILE_COLS;
         for (int block = firstBlock; block < endBlock; block++) {
@@ -343,7 +345,7 @@ void Runner::Impl::conv(const Step& s, const float* in, float* out) {
 
 void Runner::Impl::depthwise(const Step& s, const float* in, float* out) {
     const size_t planeIn = static_cast<size_t>(s.H) * s.W, planeOut = static_cast<size_t>(s.OH) * s.OW;
-    inStripes(s.cout, static_cast<double>(s.K) * static_cast<double>(planeOut), [&](int firstChannel, int endChannel) {
+    inStripes(s.cout, static_cast<double>(s.K) * static_cast<double>(planeOut), threads, [&](int firstChannel, int endChannel) {
         for (int c = firstChannel; c < endChannel; c++) {
             float* plane = out + c * planeOut;
             const float* weights = s.weights + static_cast<size_t>(c) * s.K;
@@ -363,7 +365,7 @@ void Runner::Impl::matMulConst(const Step& s, const float* in, float* out) {
     const int rowTiles = (s.R + TILE_ROWS - 1) / TILE_ROWS, blocks = (s.N + TILE_COLS - 1) / TILE_COLS;
     float* A = rows->data();
     packRows(in, s.R, s.K, A);
-    inStripes(blocks, static_cast<double>(s.K) * TILE_COLS * s.R, [&](int firstBlock, int endBlock) {
+    inStripes(blocks, static_cast<double>(s.K) * TILE_COLS * s.R, threads, [&](int firstBlock, int endBlock) {
         float sums[TILE_ROWS * TILE_COLS];
         for (int block = firstBlock; block < endBlock; block++) {
             const int first = block * TILE_COLS, n = (std::min<int>)(TILE_COLS, s.N - first);
@@ -455,7 +457,7 @@ void Runner::Impl::softmaxLast(const Step& s, const float* in, float* out) {
     const std::vector<int>& shape = model->values[s.out].shape;
     const int n = shape.back();
     const int runs = static_cast<int>(model->values[s.out].count / n);
-    inStripes(runs, n * SOFTMAX_WORK_A_NUMBER, [&](int firstRow, int endRow) {
+    inStripes(runs, n * SOFTMAX_WORK_A_NUMBER, threads, [&](int firstRow, int endRow) {
         for (int row = firstRow; row < endRow; row++) {
             const float* x = in + static_cast<size_t>(row) * n;
             float* y = out + static_cast<size_t>(row) * n;
@@ -471,7 +473,7 @@ void Runner::Impl::softmaxLast(const Step& s, const float* in, float* out) {
 // A copy of the input that goes through the step's post ops, stripe by stripe: a stripe is copied and worked while
 // it is in the cache, and the stripes share the threads
 void Runner::Impl::copy(const Step& s, const float* in, float* out, size_t count) {
-    inStripes(static_cast<int>(count), 1.0 + static_cast<double>(s.post.size()), [&](int first, int end) {
+    inStripes(static_cast<int>(count), 1.0 + static_cast<double>(s.post.size()), threads, [&](int first, int end) {
         std::memcpy(out + first, in + first, (end - first) * sizeof(float));
         postOps(*kernels, s.post, out + first, 1, end - first, 0, 0);
     });
@@ -652,9 +654,10 @@ Runner::Runner(std::shared_ptr<const Model> model, Isa isa) : impl_(std::make_un
 
 Runner::~Runner() = default;
 
-const float* Runner::run(const float* input) {
+const float* Runner::run(const float* input, int threads) {
     FloatMode mode;
     impl_->input = input;
+    impl_->threads = threads;
     for (const Step& step : impl_->model->steps) impl_->run(step);
     return impl_->numbers(impl_->model->output);
 }

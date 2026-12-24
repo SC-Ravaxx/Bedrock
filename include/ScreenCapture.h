@@ -34,8 +34,9 @@ public:
     // portal shares (PortalCapture.h)
     cv::Mat captureScreen();
 
-    // Captures a specific region (in the same coordinates captureScreen uses)
-    cv::Mat captureRegion(const CaptureRegion& region);
+    // Captures a specific region (in the same coordinates captureScreen
+    // uses). `light` false: not for rawStats (DxgiCapture::grab)
+    cv::Mat captureRegion(const CaptureRegion& region, bool light = true);
 
     // Extracts the number area from the image (for the signature values)
     cv::Mat extractNumberRegion(const cv::Mat& image);

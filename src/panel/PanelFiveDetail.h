@@ -10,8 +10,10 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdlib>
 #include <fstream>
 #include <map>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -65,6 +67,8 @@ bool turretRow(const cv::Point& labels, const cv::Size& frame);
 const Layout& layoutOf(const cv::Point& labels, const cv::Size& frame);
 cv::Mat bgrOf(const cv::Mat& frame);
 cv::Mat inkOf(const cv::Mat& bgr, double s);
+// ...into a picture of floats of its size
+void inkInto(const cv::Mat& bgr, double s, cv::Mat ink);
 
 // FiveColumn.cpp: a label column the panel is known by, its three words as a
 // picture at size 1
@@ -96,6 +100,22 @@ cv::Rect bandOf(const cv::Size& frame);
 cv::Rect turretBandOf(const cv::Size& frame);
 Column findColumn(const cv::Mat& ink, const cv::Rect& part, const std::vector<double>& scales);
 Column findColumnOf(const cv::Mat& shape, const cv::Mat& ink, const cv::Rect& part, const std::vector<double>& scales);
+// ...the ink at half size, as cv::resize (INTER_AREA) has it
+cv::Mat halfSize(const cv::Mat& ink);
+// ...its search at half size: each template's best match in the picture, as cv::matchTemplate (TM_CCOEFF_NORMED) and
+// cv::minMaxLoc find it - with `tiles` by matchByTiles, and only what that leaves by them. One not smaller than the
+// picture is not matched (taken[i] false). How many matchByTiles told
+int matchSizes(const cv::Mat& picture, std::vector<cv::Mat> templs, std::vector<double>& scores,
+               std::vector<cv::Point>& at, std::vector<char>& taken, bool tiles);
+
+// TileMatch.cpp: the best match of each shape in a picture of floats, one Fourier transform of the picture for all of
+// them; not found for a shape it cannot tell it of. Only where net::cpuHasAvx()
+struct TileMatch {
+    bool found = false;
+    double score = 0;
+    cv::Point at;
+};
+std::vector<TileMatch> matchByTiles(const cv::Mat& picture, const std::vector<cv::Mat>& shapes);
 // ...and the panel's column beside the reticle: the first labels, or the other ones where the first stand at `bar`
 // under `sureBar` and the line reader reads those; `note` says which
 Column besideColumn(const cv::Mat& bgr, const cv::Mat& ink, const cv::Rect& band, const std::vector<double>& scales,
@@ -235,6 +255,21 @@ void drawRead(const Line& line, const Reading& read);
 void writeCells(const char* field, const Reading& read, int words);
 // PanelFive.cpp
 double envOr(const char* name, double fallback);
+// A picture of floats as large as the frame for a look's ink, its memory kept from look to look
+class InkCanvas {
+public:
+    // Black but for the parts given, which the caller writes whole: what was written before and is not among them is
+    // made black again
+    cv::Mat blackBut(const cv::Size& size, const std::vector<cv::Rect>& parts);
+
+private:
+    struct Freed {
+        void operator()(float* floats) const { std::free(floats); }
+    };
+    std::unique_ptr<float[], Freed> floats_;
+    cv::Size size_;                    // of the picture in floats_
+    std::vector<cv::Rect> written_;    // its parts that may not be black
+};
 // FiveBench.cpp
 std::string wordsOf(const char* name, const Line& line, double labelsX, double s);
 // FiveLineText.cpp

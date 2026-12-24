@@ -227,7 +227,7 @@ static std::vector<cv::Rect> ownWindows() {
     return walk.rects;
 }
 
-cv::Mat ScreenCapture::captureRegion(const CaptureRegion& region) {
+cv::Mat ScreenCapture::captureRegion(const CaptureRegion& region, bool light) {
     // IMPORTANT: region.x and region.y are already VIRTUAL screen coordinates
     // (coming from the drag-and-drop overlay window),
     // so do NOT add the virtual screen offset again!
@@ -245,7 +245,7 @@ cv::Mat ScreenCapture::captureRegion(const CaptureRegion& region) {
     std::string dxgiError;
     {
         std::lock_guard<std::mutex> hold(duplicationLock());
-        frame = dxgi_.grab(area);
+        frame = dxgi_.grab(area, light);
         hdr = dxgi_.lastFrameWasHdr();
         output = dxgi_.outputRect();
         dxgiError = dxgi_.lastError();
@@ -731,7 +731,7 @@ cv::Mat ScreenCapture::captureScreen() {
     return picture;
 }
 
-cv::Mat ScreenCapture::captureRegion(const CaptureRegion& region) {
+cv::Mat ScreenCapture::captureRegion(const CaptureRegion& region, bool) {
 #ifdef BEDROCK_DEV_TOOLS
     if (Replay* r = replay()) {
         const cv::Mat& whole = r->current();
