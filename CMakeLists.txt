@@ -302,6 +302,7 @@ set(CORE_SOURCES
     src/TargetPingSound.cpp
     src/SoundMp3.cpp
     src/Lang.cpp
+    src/LangFeed.cpp
     src/GameHandle.cpp
     src/DebugZip.cpp
     src/TextField.cpp
@@ -372,6 +373,7 @@ set(SOURCES
     src/dev/CaptureChecks.cpp
     src/dev/FabricatorMargins.cpp
     src/dev/PingTools.cpp
+    src/dev/LangFeedTools.cpp
     src/dev/LabelReplay.cpp
     src/dev/CursorLog.cpp
     src/ScreenCapture.cpp
@@ -394,6 +396,7 @@ set(SOURCES
     src/app/RefineryService.cpp
     src/app/FabricatorService.cpp
     src/app/PluginService.cpp
+    src/app/LangFeedService.cpp
     src/app/UexService.cpp
     src/app/DatarunnerService.cpp
     src/app/Snapshots.cpp
@@ -599,6 +602,7 @@ set(HEADERS
     include/MarkerLabelFiles.h
     include/MarkerLabelX11.h
     include/Lang.h
+    include/LangFeed.h
     include/LineBreak.h
     include/GameHandle.h
     include/DebugZip.h
@@ -821,6 +825,7 @@ else()
             src/app/RefineryService.cpp
             src/app/FabricatorService.cpp
             src/app/PluginService.cpp
+            src/app/LangFeedService.cpp
             src/app/UexService.cpp
             src/app/DatarunnerService.cpp
             src/app/Snapshots.cpp

@@ -52,6 +52,10 @@ int runRanks(const std::string& channel);                                       
 int runRankCheck(const std::string& dataFolder, const std::string& channel);     // --rankcheck
 int runCraftTest();                                                              // --crafttest
 
+// LangFeedTools.cpp
+int runLangFeed(const std::string& index, const std::string& dataFolder,
+                const std::string& code);                                        // --langfeed
+
 // PingTools.cpp
 int runPingWav(const std::string& file);                                         // --pingwav
 
@@ -108,6 +112,9 @@ inline constexpr ToolOption TOOL_OPTIONS[] = {
      }},
     {"--pack-plugin", "<plugin folder> <package> [signature file]", 2, [](int i) {
          return runPackPlugin(__argv[i + 1], __argv[i + 2], i + 3 < __argc ? __argv[i + 3] : "");
+     }},
+    {"--langfeed", "<index file or url> <data folder> <code>", 3, [](int i) {
+         return runLangFeed(__argv[i + 1], __argv[i + 2], __argv[i + 3]);
      }},
     {"--datarunner", "<pictures, or a folder>"},
     {"--refinery", "<pictures, or a folder> [--draw <dir>]"},

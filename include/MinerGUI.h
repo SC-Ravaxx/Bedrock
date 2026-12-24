@@ -801,6 +801,14 @@ public:
     // file names nobody; the card thanks each by name
     void setLanguages(const std::vector<std::string>& codes, const std::string& chosen,
                       const std::vector<std::wstring>& by = {});
+    // ...and the card's line on the file of the language in use: its date
+    // ("YYYY-MM-DD HH:MM", UTC; "" unknown) and whether a newer one was taken
+    // for the next start
+    void setLanguageFile(const std::string& date, bool newerTaken) {
+        languageFileLine_ = languageFileLine(date, newerTaken);
+        if (settings_) InvalidateRect(settings_, nullptr, FALSE);
+    }
+    static std::wstring languageFileLine(const std::string& date, bool newerTaken);
     // At the card's foot a faint line opens the translations folder on
     // GitHub: the file a new language starts from, and the steps
     static constexpr const wchar_t* TRANSLATE_URL = L"https://github.com/SC-Ravaxx/Bedrock/tree/main/translations";
@@ -2209,6 +2217,7 @@ private:
     // Bedrock started in
     std::vector<std::string> languagesOffered_;
     std::vector<std::wstring> languagesBy_;
+    std::wstring languageFileLine_;   // "" none
     std::string languageChosen_, languageAtStart_;
     LanguageCallback onLanguage_;
 

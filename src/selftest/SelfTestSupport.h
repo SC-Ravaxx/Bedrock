@@ -398,6 +398,8 @@ void checkTargetPing(bool& allPassed);
 void checkLanguage(bool& allPassed);
 void checkLineBreaks(bool& allPassed);
 void checkLanguageFaces(bool& allPassed);
+// language files from the server (LangFeed.h)
+void checkLanguageFeed(bool& allPassed);
 
 }  // namespace selftest_detail
 

@@ -5,6 +5,7 @@
 
 #include "AppPaths.h"
 #include "DevSwitch.h"
+#include "LangFeed.h"
 #include "TextField.h"
 #include "WholeFile.h"
 
@@ -14,10 +15,13 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <cwchar>
-#include <fstream>
+#include <iostream>
 #include <mutex>
+#include <sstream>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace SCMiner {
 
@@ -90,10 +94,9 @@ bool fileName(const std::string& code) {
 // A language file is a plain file of a few hundred kilobytes with one line per
 // text. What stands under its name and is something else is no language file:
 // a folder, a pipe (to open one would wait for ever), a device, a file of many
-// megabytes. And more keys than any catalogue has are not read: a file made so
+// megabytes (Lang::FILE_LIMIT). And more keys than any catalogue has are not read: a file made so
 // that every key falls on the same place of the table would hold the start for
 // minutes.
-constexpr std::uintmax_t FILE_LIMIT = 4u << 20;
 constexpr size_t KEY_LIMIT = 20000;
 // The app's longest text has a few hundred signs. A longer line than this is
 // no text of it: drawn, every sign of such a text may be measured on every
@@ -123,6 +126,86 @@ int printArgs(wchar_t* buffer, size_t count, const wchar_t* format, std::va_list
 #else
     return bedrock_vswprintf_fixed(buffer, count, format, args);   // %s as MSVC reads it (Portability.h)
 #endif
+}
+
+// A file's rows that can be used: the English text and its translation
+using Texts = std::vector<std::pair<std::wstring, std::wstring>>;
+
+// The rows of a file's bytes that can be used, the rest counted into `read`
+Texts textsOf(const std::string& fileBytes, Lang::Read& read) {
+    std::string bytes = fileBytes;
+    if (bytes.size() >= 3 && bytes.compare(0, 3, "\xEF\xBB\xBF") == 0) bytes.erase(0, 3);
+    const std::wstring all = Chars::toWide(Chars::fromUtf8(bytes));
+
+    Texts texts;
+    std::unordered_map<std::wstring, size_t> seen;
+    size_t start = 0;
+    while (start <= all.size()) {
+        size_t end = all.find(L'\n', start);
+        if (end == std::wstring::npos) end = all.size();
+        std::wstring line = all.substr(start, end - start);
+        start = end + 1;
+        // CR LF, and a file whose line ends were converted twice (CR CR LF): no CR stays on a text
+        while (!line.empty() && line.back() == L'\r') line.pop_back();
+        if (line.empty() || line[0] == L'#') continue;
+        // english<TAB>translation; with three columns the first is a note on
+        // where the text belongs and is not read
+        std::vector<std::wstring> columns;
+        size_t from = 0;
+        for (;;) {
+            const size_t tab = line.find(L'\t', from);
+            if (tab == std::wstring::npos) {
+                columns.push_back(line.substr(from));
+                break;
+            }
+            columns.push_back(line.substr(from, tab - from));
+            from = tab + 1;
+        }
+        if (columns.size() < 2) {
+            read.withoutTab++;
+            continue;
+        }
+        const size_t first = columns.size() >= 3 ? 1 : 0;
+        // A text ends at its first NUL: that is how tr() and the table read it. Cut here, so the
+        // rule below is held on the very texts tr() compares and gives back, and nothing behind
+        // a NUL can stand for a placeholder that is not there
+        const std::wstring english = Lang::unescaped(columns[first]).c_str();
+        const std::wstring translation = Lang::unescaped(columns[first + 1]).c_str();
+        if (english.empty()) continue;
+        if (english.size() > TEXT_LIMIT) {
+            read.refused++;
+            continue;
+        }
+        if (seen.size() >= KEY_LIMIT) break;
+        if (seen.count(english) != 0) {
+            read.twice++;
+            continue;
+        }
+        seen.emplace(english, texts.size());
+        if (translation.empty()) {
+            read.untranslated++;
+            continue;
+        }
+        if (translation.size() > TEXT_LIMIT || Lang::placeholders(english) != Lang::placeholders(translation) ||
+            Lang::slots(english) != Lang::slots(translation)) {
+            read.refused++;
+            continue;
+        }
+        texts.emplace_back(english, translation);
+    }
+    read.texts = static_cast<int>(texts.size());
+    return texts;
+}
+
+// An older file's rows under a newer's: each of a text the newer has no usable
+// row for is added, up to KEY_LIMIT texts of both together
+void addOlder(Texts& newer, Texts older) {
+    std::unordered_set<std::wstring> had;
+    for (const auto& text : newer) had.insert(text.first);
+    for (auto& text : older) {
+        if (newer.size() >= KEY_LIMIT) break;
+        if (had.count(text.first) == 0) newer.push_back(std::move(text));
+    }
 }
 
 }  // namespace
@@ -336,68 +419,16 @@ std::vector<std::string> placeholders(const std::wstring& text) {
     return found;
 }
 
-Read use(const std::string& fileBytes, const std::string& code) {
+Read inspect(const std::string& fileBytes) {
     Read read;
-    std::string bytes = fileBytes;
-    if (bytes.size() >= 3 && bytes.compare(0, 3, "\xEF\xBB\xBF") == 0) bytes.erase(0, 3);
-    const std::wstring all = Chars::toWide(Chars::fromUtf8(bytes));
+    textsOf(fileBytes, read);
+    return read;
+}
 
-    std::vector<std::pair<std::wstring, std::wstring>> texts;
-    std::unordered_map<std::wstring, size_t> seen;
-    size_t start = 0;
-    while (start <= all.size()) {
-        size_t end = all.find(L'\n', start);
-        if (end == std::wstring::npos) end = all.size();
-        std::wstring line = all.substr(start, end - start);
-        start = end + 1;
-        // CR LF, and a file whose line ends were converted twice (CR CR LF): no CR stays on a text
-        while (!line.empty() && line.back() == L'\r') line.pop_back();
-        if (line.empty() || line[0] == L'#') continue;
-        // english<TAB>translation; with three columns the first is a note on
-        // where the text belongs and is not read
-        std::vector<std::wstring> columns;
-        size_t from = 0;
-        for (;;) {
-            const size_t tab = line.find(L'\t', from);
-            if (tab == std::wstring::npos) {
-                columns.push_back(line.substr(from));
-                break;
-            }
-            columns.push_back(line.substr(from, tab - from));
-            from = tab + 1;
-        }
-        if (columns.size() < 2) {
-            read.withoutTab++;
-            continue;
-        }
-        const size_t first = columns.size() >= 3 ? 1 : 0;
-        // A text ends at its first NUL: that is how tr() and the table read it. Cut here, so the
-        // rule below is held on the very texts tr() compares and gives back, and nothing behind
-        // a NUL can stand for a placeholder that is not there
-        const std::wstring english = unescaped(columns[first]).c_str();
-        const std::wstring translation = unescaped(columns[first + 1]).c_str();
-        if (english.empty()) continue;
-        if (english.size() > TEXT_LIMIT) {
-            read.refused++;
-            continue;
-        }
-        if (seen.size() >= KEY_LIMIT) break;
-        if (seen.count(english) != 0) {
-            read.twice++;
-            continue;
-        }
-        seen.emplace(english, texts.size());
-        if (translation.empty()) {
-            read.untranslated++;
-            continue;
-        }
-        if (translation.size() > TEXT_LIMIT || placeholders(english) != placeholders(translation) ||
-            slots(english) != slots(translation)) {
-            read.refused++;
-            continue;
-        }
-        texts.emplace_back(english, translation);
-    }
+Read use(const std::string& fileBytes, const std::string& code, const std::string& olderBytes) {
+    Read read, older;
+    Texts texts = textsOf(fileBytes, read);
+    addOlder(texts, textsOf(olderBytes, older));
     read.texts = static_cast<int>(texts.size());
 
     Table* table = new Table;
@@ -425,6 +456,10 @@ Read use(const std::string& fileBytes, const std::string& code) {
     return read;
 }
 
+bool isCode(const std::string& code) {
+    return fileName(code);
+}
+
 bool choose(const std::string& code, const std::filesystem::path& dataFolder,
             const std::filesystem::path& programFolder, Read* read) {
     if (read != nullptr) *read = Read{};
@@ -434,18 +469,17 @@ bool choose(const std::string& code, const std::filesystem::path& dataFolder,
         return true;
     }
 #endif
-    if (!fileName(code)) {
+    std::string passedOver;
+    const LangFeed::File file =
+        LangFeed::fileFor(code, dataFolder, programFolder, LangFeed::trustedKeys(), &passedOver);
+    if (!passedOver.empty()) {
+        std::cout << "[language] " << code << ": the file from the server is passed over - " << passedOver << std::endl;
+    }
+    if (file.from == LangFeed::File::From::None) {
         none();
         return false;
     }
-    const std::string name = code + ".tsv";
-    std::string bytes;
-    if (!WholeFile::readUpTo(dataFolder / "lang" / name, FILE_LIMIT, bytes) &&
-        !WholeFile::readUpTo(programFolder / "lang" / name, FILE_LIMIT, bytes)) {
-        none();
-        return false;
-    }
-    const Read got = use(bytes, code);
+    const Read got = use(file.bytes, code, file.under);
     if (read != nullptr) *read = got;
     return true;
 }
@@ -488,7 +522,8 @@ void remember(const std::string& code) {
 
 std::vector<std::string> available(const std::filesystem::path& dataFolder, const std::filesystem::path& programFolder) {
     std::vector<std::string> codes;
-    for (const std::filesystem::path& folder : {dataFolder / "lang", programFolder / "lang"}) {
+    for (const std::filesystem::path& folder :
+         {dataFolder / "lang", programFolder / "lang", dataFolder / "lang" / "feed"}) {
         std::error_code error;
         for (std::filesystem::directory_iterator it(folder, error), end; !error && it != end; it.increment(error)) {
             const std::filesystem::path file = it->path();
@@ -511,6 +546,12 @@ std::vector<std::string> available(const std::filesystem::path& dataFolder, cons
     }
     std::sort(codes.begin(), codes.end());
     codes.erase(std::unique(codes.begin(), codes.end()), codes.end());
+    // (a server's file whose signature does not hold is no language of its own)
+    const auto unread = [&](const std::string& code) {
+        return LangFeed::fileFor(code, dataFolder, programFolder, LangFeed::trustedKeys()).from ==
+               LangFeed::File::From::None;
+    };
+    codes.erase(std::remove_if(codes.begin(), codes.end(), unread), codes.end());
     return codes;
 }
 
@@ -518,23 +559,8 @@ std::vector<std::string> available() {
     return available(AppPaths::data(), AppPaths::program());
 }
 
-std::wstring translatorOf(const std::string& code, const std::filesystem::path& dataFolder,
-                          const std::filesystem::path& programFolder) {
-    if (!fileName(code)) return std::wstring();
-    // the file choose() would read: the data folder's where it can be read
-    std::ifstream in;
-    for (const std::filesystem::path& folder : {dataFolder, programFolder}) {
-        const std::filesystem::path file = folder / "lang" / (code + ".tsv");
-        std::error_code error;
-        if (!std::filesystem::is_regular_file(file, error) || error) continue;
-        const std::uintmax_t size = std::filesystem::file_size(file, error);
-        if (error || size > FILE_LIMIT) continue;
-        in.open(file, std::ios::binary);
-        if (in.is_open()) break;
-    }
-    if (!in.is_open()) return std::wstring();
-    static const char TAG[] = "translated by:";
-    const size_t tagSize = sizeof(TAG) - 1;
+std::string headValue(std::istream& in, const char* tag) {
+    const size_t tagSize = std::strlen(tag);
     std::string line;
     for (bool first = true; std::getline(in, line); first = false) {
         if (first && line.compare(0, 3, "\xEF\xBB\xBF") == 0) line.erase(0, 3);
@@ -549,26 +575,37 @@ std::wstring translatorOf(const std::string& code, const std::filesystem::path& 
         for (size_t i = 0; i < tagSize && tagged; i++) {
             char sign = line[at + i];
             if (sign >= 'A' && sign <= 'Z') sign = static_cast<char>(sign - 'A' + 'a');
-            tagged = sign == TAG[i];
+            tagged = sign == tag[i];
         }
         if (!tagged) continue;
-        std::u32string name;
-        for (const char32_t sign : Chars::fromUtf8(line.substr(at + tagSize))) {
-            // no control sign, and none that turns or hides the text around it
-            const bool control = sign < 0x20 || (sign >= 0x7F && sign < 0xA0);
-            const bool direction = (sign >= 0x200B && sign <= 0x200F) || (sign >= 0x202A && sign <= 0x202E) ||
-                                   (sign >= 0x2066 && sign <= 0x2069) || sign == 0xFEFF;
-            if (!control && !direction) name += sign;
-        }
-        while (!name.empty() && name.front() == U' ') name.erase(0, 1);
-        while (!name.empty() && name.back() == U' ') name.pop_back();
-        if (name.size() > 48) {
-            name.resize(47);
-            name += U'\u2026';
-        }
-        return Chars::toWide(name);
+        std::string value = line.substr(at + tagSize);
+        value.erase(0, value.find_first_not_of(" \t"));
+        value.erase(value.find_last_not_of(" \t") + 1);
+        return value;
     }
-    return std::wstring();
+    return std::string();
+}
+
+std::wstring translatorOf(const std::string& code, const std::filesystem::path& dataFolder,
+                          const std::filesystem::path& programFolder) {
+    // of the file choose() would read
+    std::istringstream in(LangFeed::fileFor(code, dataFolder, programFolder, LangFeed::trustedKeys()).bytes);
+    const std::string written = headValue(in, "translated by:");
+    std::u32string name;
+    for (const char32_t sign : Chars::fromUtf8(written)) {
+        // no control sign, and none that turns or hides the text around it
+        const bool control = sign < 0x20 || (sign >= 0x7F && sign < 0xA0);
+        const bool direction = (sign >= 0x200B && sign <= 0x200F) || (sign >= 0x202A && sign <= 0x202E) ||
+                               (sign >= 0x2066 && sign <= 0x2069) || sign == 0xFEFF;
+        if (!control && !direction) name += sign;
+    }
+    while (!name.empty() && name.front() == U' ') name.erase(0, 1);
+    while (!name.empty() && name.back() == U' ') name.pop_back();
+    if (name.size() > 48) {
+        name.resize(47);
+        name += U'\u2026';
+    }
+    return Chars::toWide(name);
 }
 
 std::wstring translatorOf(const std::string& code) {

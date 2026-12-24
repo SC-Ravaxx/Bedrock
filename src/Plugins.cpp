@@ -370,6 +370,25 @@ std::vector<Key> trustedKeys() {
     return keys;
 }
 
+std::optional<Key> keyOfLine(const std::string& line) {
+    std::istringstream words(line);
+    std::string type, base64, blob;
+    if (!(words >> type >> base64) || type != "ssh-ed25519" || !bytesOfBase64(base64, blob)) return std::nullopt;
+    std::string_view in(blob), name, bytes;
+    if (!takeString(in, name) || !takeString(in, bytes) || !in.empty() || name != type || bytes.size() != 32) {
+        return std::nullopt;
+    }
+    Key key{};
+    std::memcpy(key.data(), bytes.data(), key.size());
+    return key;
+}
+
+std::string sha512Hex(std::string_view bytes) {
+    uint8_t hash[64];
+    crypto_sha512(hash, reinterpret_cast<const uint8_t*>(bytes.data()), bytes.size());
+    return hexOf(hash, sizeof hash);
+}
+
 std::string manifestOf(const std::filesystem::path& folder) {
     std::error_code ec;
     const std::vector<std::pair<std::string, std::filesystem::path>> files = detail::pluginFiles(folder, ec);
@@ -386,7 +405,11 @@ std::string manifestOf(const std::filesystem::path& folder) {
 std::string signedText(const std::string& manifest) { return SIGNED_PREFIX + manifest; }
 
 bool signedBy(const std::string& manifest, const std::string& signature, const std::vector<Key>& keys) {
-    if (manifest.empty()) return false;
+    return !manifest.empty() && signedMessage(signedText(manifest), signature, SIG_NAMESPACE, keys);
+}
+
+bool signedMessage(const std::string& message, const std::string& signature, std::string_view wanted,
+                   const std::vector<Key>& keys) {
     const size_t begin = signature.find(SIG_BEGIN), end = signature.find(SIG_END);
     if (begin == std::string::npos || end == std::string::npos || end < begin) return false;
     const size_t from = begin + std::strlen(SIG_BEGIN);
@@ -396,7 +419,7 @@ bool signedBy(const std::string& manifest, const std::string& signature, const s
     if (in.size() < 10 || in.substr(0, 6) != "SSHSIG" || in.substr(6, 4) != std::string_view("\0\0\0\1", 4)) return false;
     in.remove_prefix(10);
     if (!takeString(in, pub) || !takeString(in, ns) || !takeString(in, reserved) || !takeString(in, hash) ||
-        !takeString(in, sig) || !in.empty() || ns != SIG_NAMESPACE || hash != "sha512") {
+        !takeString(in, sig) || !in.empty() || ns != wanted || hash != "sha512") {
         return false;
     }
     if (!takeString(pub, keyType) || !takeString(pub, keyBytes) || !pub.empty() || keyType != "ssh-ed25519" ||
@@ -407,16 +430,20 @@ bool signedBy(const std::string& manifest, const std::string& signature, const s
     Key key{};
     std::memcpy(key.data(), keyBytes.data(), key.size());
     if (std::find(keys.begin(), keys.end(), key) == keys.end()) return false;
-    const std::string data = sshsigData(ns, reserved, signedText(manifest));
+    const std::string data = sshsigData(ns, reserved, message);
     return crypto_ed25519_check(reinterpret_cast<const uint8_t*>(sigBytes.data()), key.data(),
                                 reinterpret_cast<const uint8_t*>(data.data()), data.size()) == 0;
 }
 
 std::string signatureOf(const std::string& manifest, const Key& seed) {
+    return signatureIn(signedText(manifest), seed, SIG_NAMESPACE);
+}
+
+std::string signatureIn(const std::string& message, const Key& seed, std::string_view ns) {
     uint8_t copy[32], secret[64], pub[32], signature[64];
     std::memcpy(copy, seed.data(), sizeof copy);
     crypto_ed25519_key_pair(secret, pub, copy);
-    const std::string data = sshsigData(SIG_NAMESPACE, "", signedText(manifest));
+    const std::string data = sshsigData(ns, "", message);
     crypto_ed25519_sign(signature, secret, reinterpret_cast<const uint8_t*>(data.data()), data.size());
     crypto_wipe(secret, sizeof secret);
     std::string keyBlob, sigBlob, blob = std::string("SSHSIG") + std::string("\0\0\0\1", 4);
@@ -425,7 +452,7 @@ std::string signatureOf(const std::string& manifest, const Key& seed) {
     putString(sigBlob, "ssh-ed25519");
     putString(sigBlob, std::string_view(reinterpret_cast<const char*>(signature), sizeof signature));
     putString(blob, keyBlob);
-    putString(blob, SIG_NAMESPACE);
+    putString(blob, ns);
     putString(blob, "");
     putString(blob, "sha512");
     putString(blob, sigBlob);
