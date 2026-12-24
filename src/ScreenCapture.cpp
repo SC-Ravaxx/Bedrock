@@ -1,6 +1,7 @@
 ﻿#include "ScreenCapture.h"
 #include <cstring>
 #include "DevSwitch.h"
+#include "MaskParts.h"
 #ifndef _WIN32
 #include "GameFiles.h"
 #include "LinuxCapture.h"
@@ -1032,8 +1033,8 @@ std::vector<cv::Rect> ScreenCapture::locateAtReferenceScale(const cv::Mat& image
             std::filesystem::create_directories("debug");
             cv::imwrite(std::string("debug/locate_mask_") + what + ".png", mask);
         }
-        cv::Mat labels, stats, centroids;
-        const int count = cv::connectedComponentsWithStats(mask, labels, stats, centroids);
+        cv::Mat stats;
+        const int count = maskParts(mask, stats);
 
         // Glyph-sized pieces only. The upper bound is the tallest readout seen
         // in game, the lower bound the smallest that still carries readable

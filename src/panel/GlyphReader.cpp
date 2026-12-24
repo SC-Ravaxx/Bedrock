@@ -5,6 +5,7 @@
 
 #include "GlyphReader.h"
 #include "DevSwitch.h"
+#include "MaskParts.h"
 #include "MiningData.h"
 #include "EmbeddedData.h"
 #include <map>
@@ -348,8 +349,8 @@ std::optional<int> GlyphReader::readByGrid(const cv::Mat& bgr, const std::vector
     for (const auto& channel : channels) {
         // The row: the digit-sized shapes right of the pin, taken together
         if (channel.box.empty()) continue;   // nothing set: no shapes, no row
-        cv::Mat labels, stats, centroids;
-        const int count = cv::connectedComponentsWithStats(channel.mask(channel.box), labels, stats, centroids);
+        cv::Mat stats;
+        const int count = maskParts(channel.mask(channel.box), stats);
         std::vector<cv::Rect> pieces;
         int tallest = 0;
         for (int i = 1; i < count; i++) {

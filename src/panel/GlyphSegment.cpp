@@ -5,6 +5,7 @@
 
 #include "GlyphReader.h"
 #include "DevSwitch.h"
+#include "MaskParts.h"
 #include "MiningData.h"
 #include "EmbeddedData.h"
 #include <map>
@@ -278,12 +279,12 @@ std::vector<GlyphReader::Glyph> segmentChannel(const cv::Mat& channel, const cv:
     }
     // The components are labelled inside the box round the set pixels
     // only; the rest of the crop is blank and labels nothing. The box
-    // starts on an even row and an even column so that OpenCV's 2 x 2
-    // block grid - and with it the order it hands the components back in,
-    // which is the order of their first block - is the whole crop's.
+    // starts on an even row and an even column so that the 2 x 2 block
+    // grid - and with it the order the components come back in, which is
+    // the order of their first block (MaskParts.h) - is the whole crop's.
     const cv::Rect sub(minX & ~1, minY & ~1, maxX - (minX & ~1) + 1, maxY - (minY & ~1) + 1);
-    cv::Mat labels, stats, centroids;
-    const int count = cv::connectedComponentsWithStats(digitMask(sub), labels, stats, centroids);
+    cv::Mat labels, stats;
+    const int count = maskParts(digitMask(sub), stats, &labels);
     delete maskClock;
     // The labels of one crop row, and a label at crop coordinates - 0
     // outside the labelled box
