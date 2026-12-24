@@ -6,6 +6,7 @@
 #include <cwctype>
 #include <filesystem>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 #ifdef _WIN32
@@ -107,6 +108,25 @@ bool opensNow(bool launcherUp, bool launcherWasUp, bool bedrockUp) {
 
 #ifdef _WIN32
 
+HeldProgram::HeldProgram(std::function<unsigned long()> find) : find_(std::move(find)) {}
+
+HeldProgram::~HeldProgram() {
+    if (held_) CloseHandle(held_);
+}
+
+bool HeldProgram::up() {
+    if (held_) {
+        if (WaitForSingleObject(held_, 0) == WAIT_TIMEOUT) return true;
+        CloseHandle(held_);
+        held_ = nullptr;
+    }
+    const unsigned long id = find_();
+    if (!id) return false;
+    // (one that does not let itself be held is looked for again next time)
+    held_ = OpenProcess(SYNCHRONIZE, FALSE, id);
+    return true;
+}
+
 bool available() { return true; }
 
 std::wstring entry(const std::wstring& key) {
@@ -202,10 +222,11 @@ int wait() {
     if (quit) ResetEvent(quit);
     const std::wstring exe = ownExe();
     bool was = false;
+    HeldProgram launcher([] { return GameFiles::processId({LAUNCHER_EXE}); });
     for (;;) {
         // unticked, or ticked in another folder's Bedrock: this one is done
         if (!sameText(exeOf(entry()), exe)) break;
-        const bool up = GameFiles::processId({LAUNCHER_EXE}) != 0;
+        const bool up = launcher.up();
         if (opensNow(up, was, FindWindowW(MAIN_WINDOW, nullptr) != nullptr)) start(exe, std::wstring());
         was = up;
         if (quit ? WaitForSingleObject(quit, 2000) == WAIT_OBJECT_0 : (Sleep(2000), false)) break;

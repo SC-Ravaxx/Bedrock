@@ -194,6 +194,41 @@ void checkGameTelemetry(bool& allPassed) {
     }
 }
 
+// The launcher held once found (LauncherStart::HeldProgram), with a program of
+// the test's own that is never let run: a command prompt started suspended
+static void checkHeldProgram(bool& allPassed) {
+#ifdef _WIN32
+    wchar_t shell[MAX_PATH] = {};
+    GetSystemDirectoryW(shell, MAX_PATH);
+    const std::wstring exe = std::wstring(shell) + L"\\cmd.exe";
+    STARTUPINFOW si{};
+    si.cb = sizeof si;
+    PROCESS_INFORMATION pi{};
+    const bool started = CreateProcessW(exe.c_str(), nullptr, nullptr, nullptr, FALSE,
+                                        CREATE_SUSPENDED | CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi) != 0;
+    int walks = 0;
+    DWORD running = pi.dwProcessId;
+    SCMiner::LauncherStart::HeldProgram program([&] { walks++; return running; });
+    const bool held = started && program.up() && program.up() && walks == 1;
+    running = 0;
+    const bool stays = program.up() && walks == 1;
+    if (started) {
+        TerminateProcess(pi.hProcess, 0);
+        WaitForSingleObject(pi.hProcess, 5000);
+    }
+    const bool gone = !program.up() && walks == 2 && !program.up() && walks == 3;
+    if (started) {
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+    }
+    allPassed &= check(held && stays && gone,
+                       "RSI Launcher: the launcher found is held and the process list not walked again while it "
+                       "runs; once it ends the list is walked at once, and at every look while there is none");
+#else
+    (void)allPassed;
+#endif
+}
+
 void checkLauncherStart(bool& allPassed) {
     namespace L = SCMiner::LauncherStart;
     const std::wstring exe = L"C:\\Games\\Bedrock\\Bedrock.exe";
@@ -210,6 +245,7 @@ void checkLauncherStart(bool& allPassed) {
                            !L::opensNow(true, false, true) && !L::opensNow(false, false, false) &&
                            !L::opensNow(false, true, false),
                        "RSI Launcher: Bedrock opened as the launcher starts, not while it runs on, nor a second time");
+    checkHeldProgram(allPassed);
 #ifdef _WIN32
     // Windows' list, in a key of the test's own
     const std::wstring key = L"Software\\Bedrock-SelfTest\\Run";

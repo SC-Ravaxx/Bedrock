@@ -9,6 +9,7 @@
 // every two seconds. It holds the exe, so it is let go of before an update
 // writes over it (stopWaiter), and the Bedrock the update starts brings it
 // back (keep).
+#include <functional>
 #include <string>
 
 namespace SCMiner {
@@ -28,6 +29,24 @@ std::wstring exeOf(const std::wstring& command);
 // Whether the waiter opens Bedrock: the launcher up now and not at its last
 // look, and no Bedrock open
 bool opensNow(bool launcherUp, bool launcherWasUp, bool bedrockUp);
+
+#ifdef _WIN32
+// Whether the program `find` looks for runs, asked at each look: the process
+// found is held and only asked whether it still runs (0.003 ms); `find` walks
+// the process list again once that one has ended (up to 5 ms a walk)
+class HeldProgram {
+public:
+    explicit HeldProgram(std::function<unsigned long()> find);
+    ~HeldProgram();
+    HeldProgram(const HeldProgram&) = delete;
+    HeldProgram& operator=(const HeldProgram&) = delete;
+    bool up();
+
+private:
+    std::function<unsigned long()> find_;
+    void* held_ = nullptr;
+};
+#endif
 
 // Whether this system has such a list (Windows)
 bool available();

@@ -27,6 +27,34 @@
 
 namespace selftest_detail {
 
+// Both of Windows' process lists (GameFiles::listedIds), asked for this very
+// program by its name: processIds reads the basic one, else the full one
+static void checkProcessLists(bool& allPassed) {
+#ifdef _WIN32
+    namespace Files = SCMiner::GameFiles;
+    wchar_t exe[MAX_PATH] = {};
+    GetModuleFileNameW(nullptr, exe, MAX_PATH);
+    std::wstring name = std::filesystem::path(exe).filename().wstring();
+    CharUpperW(&name[0]);
+    const std::initializer_list<const wchar_t*> asked = {L"no-such-program-of-bedrock.exe", name.c_str()};
+    const auto holdsThis = [](const std::vector<unsigned long>& ids) {
+        return std::find(ids.begin(), ids.end(), GetCurrentProcessId()) != ids.end();
+    };
+    std::vector<unsigned long> full, basic, none = {1};
+    const bool gotFull = Files::listedIds(Files::ProcessList::Full, asked, full);
+    const bool noneLeft = Files::listedIds(Files::ProcessList::Full, {L"no-such-program-of-bedrock.exe", L""}, none) &&
+                          none.empty();
+    // (no basic list before Windows 11 24H2)
+    const bool gotBasic = Files::listedIds(Files::ProcessList::Basic, asked, basic);
+    allPassed &= check(gotFull && holdsThis(full) && noneLeft && (!gotBasic || basic == full) &&
+                           Files::processIds(asked) == full,
+                       "Processes: the basic list without the threads and the full one give the same ids in the "
+                       "same order, this program's among them, and none for a name nothing runs under");
+#else
+    (void)allPassed;
+#endif
+}
+
 void checkCoreHelpers(bool& allPassed) {
     namespace Text = SCMiner::TextTools;
     // ---- blanks cut off, case, a line's fields ----
@@ -244,6 +272,7 @@ void checkCoreHelpers(bool& allPassed) {
                            "Processes: a running program is found by any of the names asked for, case aside, and "
                            "one that does not run is not");
     }
+    checkProcessLists(allPassed);
     // ---- a part's name without its last words ----
     {
         // the copies all cut only from a longer name: a name that is the
