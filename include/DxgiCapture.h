@@ -38,12 +38,13 @@ public:
     // A region in virtual-screen coordinates, as 8-bit BGR. Empty when
     // duplication is unavailable (no permission, a remote session, a driver
     // that refuses) - the caller then falls back to GDI.
-    cv::Mat grab(const cv::Rect& region) { return grab(region, -1, nullptr, true); }
+    cv::Mat grab(const cv::Rect& region, bool light = true) { return grab(region, -1, nullptr, light); }
     // ...waiting up to waitMs for a new frame (-1: as above) and saying which
     // frame the picture is of - a count that goes up with every new frame
     // copied, whoever asked: the marker label's follower shares this
     // duplication with the scan (one per output and process). `light` false
-    // leaves rawStats to the scan's own pictures.
+    // leaves rawStats to the other pictures: on an HDR desktop it is 9 ms of
+    // the processor for one of 5120x1440 (24 December 2026).
     cv::Mat grab(const cv::Rect& region, int waitMs, std::uint64_t* frame, bool light);
 
     // The marker label's follower takes its box in two halves

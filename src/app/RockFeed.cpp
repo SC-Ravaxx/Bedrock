@@ -194,7 +194,7 @@ static double glanceAtFivePlace(ScreenCapture& capture, const FiveSpot& spot) {
     if (!viewport) return -1;
     const cv::Rect window = fiveGlanceWindow(spot, cv::Size(viewport->width, viewport->height));
     if (window.width <= 20 || window.height <= 20) return -1;
-    const cv::Mat piece = capture.captureRegion(regionOf(window + viewport->tl()));
+    const cv::Mat piece = capture.captureRegion(regionOf(window + viewport->tl()), false);
     setPanelToneMapped(capture.lastSource() == ScreenCapture::Source::DxgiHdr);
     return glanceAtFiveSpot(spot, piece, viewport->height);
 }
@@ -330,7 +330,9 @@ void Application::lookForRock() {
     const auto lookWall = std::chrono::system_clock::now();
     const auto lookGrab = std::chrono::steady_clock::now();
 #endif
-    const cv::Mat frame = screenCapture_.captureRegion(regionOf(*viewport));
+    // (where its light sits is not worked out: a snapshot's note has that of the
+    // snapshot's own picture)
+    const cv::Mat frame = screenCapture_.captureRegion(regionOf(*viewport), false);
 #if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
     const double lookGrabMs =
         std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - lookGrab).count();
