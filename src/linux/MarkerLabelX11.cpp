@@ -147,6 +147,10 @@ bool gameInFront(const std::optional<std::uint32_t>& active, std::uint32_t game,
     return *active != 0 && activePid != 0 && activePid == ownPid;
 }
 
+std::uint32_t programActive(std::uint32_t active, bool overrideRedirect, bool ours) {
+    return overrideRedirect && !ours ? 0 : active;
+}
+
 bool waylandGameInFront(const std::optional<std::uint32_t>& active, std::uint32_t activePid, std::uint32_t ownPid) {
     if (!active || *active == 0) return true;
     return activePid != 0 && activePid == ownPid;
@@ -517,6 +521,11 @@ struct MarkerLabelWindow::X {
                 std::memcpy(&out.activePid, xcb_get_property_value(r), 4);
             }
             free(r);
+            xcb_get_window_attributes_reply_t* a =
+                xcb_get_window_attributes_reply(c, xcb_get_window_attributes(c, *out.active), nullptr);
+            const bool ours = out.activePid == static_cast<std::uint32_t>(getpid());
+            out.active = MarkerLabelX11::programActive(*out.active, a && a->override_redirect, ours);
+            free(a);
         }
         return out;
     }

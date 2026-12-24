@@ -601,6 +601,14 @@ void checkMarkerLabel(bool& allPassed) {
         allPassed &= check(wlNone && wlOwn && wlOther,
                            "marker label (Linux): a game on the Wayland desktop itself counts as in front while "
                            "X11 names no window active, or one of Bedrock's own; not while an X11 program's is");
+        // KWin 6.6 with a program on Wayland itself in front, 24 Dec 2026: _NET_ACTIVE_WINDOW 0x200000, a window of
+        // KWin's own with no process, override-redirect
+        const bool standIn = X::waylandGameInFront(X::programActive(0x200000u, true, false), 0, own);
+        const bool managed = X::programActive(0x1a00003u, false, false) == 0x1a00003u;
+        const bool ownKept = X::programActive(0x3200005u, true, true) == 0x3200005u;
+        allPassed &= check(standIn && managed && ownKept,
+                           "marker label (Linux): ...and while X11 names the window manager's own stand-in active (KWin "
+                           "from 6.5); a program's window and Bedrock's own stay what they are");
         const cv::Size inFrame = X::sizeInFrame(cv::Size(120, 28), cv::Rect(1920, 0, 2560, 1440), cv::Size(3840, 2160));
         const cv::Size same = X::sizeInFrame(cv::Size(120, 28), cv::Rect(0, 0, 1920, 1080), cv::Size(1920, 1080));
         allPassed &= check(inFrame == cv::Size(180, 42) && same == cv::Size(120, 28),

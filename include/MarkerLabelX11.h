@@ -110,6 +110,11 @@ Configure placeAbove(const cv::Rect& at);
 bool gameInFront(const std::optional<std::uint32_t>& active, std::uint32_t game, bool gameViewable,
                  std::uint32_t activePid, std::uint32_t ownPid);
 
+// The window X11 names active as the rules here take it: 0, none, also for one no window manager manages
+// (`overrideRedirect`) and that is not Bedrock's (`ours`). KWin from 6.5 and Mutter 49 name such a window of their own
+// while one on Wayland itself has the keyboard; up to KWin 6.4 and in sway X11 names none then.
+std::uint32_t programActive(std::uint32_t active, bool overrideRedirect, bool ours);
+
 // ...for a game on the Wayland desktop itself, read through the portal:
 // X11's window manager names no window of its own active while a Wayland
 // window has the keyboard (_NET_ACTIVE_WINDOW None, or no window manager
