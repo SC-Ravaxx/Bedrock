@@ -94,9 +94,10 @@ void setNote(const std::string& note);
 const std::string& note();
 
 // What is in front: Bedrock while Qt says it has the keyboard; the game while X11 names `game` active (never a window
-// of Bedrock's own; a portal game as the marker label decides it); another program; None between two
+// of Bedrock's own); another program; None where X11 names no window. So a game on Wayland itself is never said to be
+// in front: X11 names none then, as with the desktop or a browser there, and nothing tells the one from the other.
 OverlayStrip::Front frontOf(bool bedrockActive, const std::optional<std::uint32_t>& active, std::uint32_t activePid,
-                            std::uint32_t ownPid, std::uint32_t game, bool portalGame);
+                            std::uint32_t ownPid, std::uint32_t game);
 // ...as it is now: X11's _NET_ACTIVE_WINDOW kept from the root's PropertyNotify (X11Front.cpp), no round trip per
 // call - asked on every round of the window's loop. None where Qt does not run on X11 and Bedrock is not in front.
 OverlayStrip::Front frontNow();

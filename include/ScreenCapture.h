@@ -126,6 +126,9 @@ public:
     // marker label's thread (MarkerLabelX11.h) - safe from any thread; 0
     // while there is none or the game is read through the portal
     static std::uint32_t x11GameWindow();
+    // ...where its process, title or class says it is the game's; 0 also for the one big window the scan guesses -
+    // another program's, maybe: the overlay lets no clicks through to that (LinuxWindows::frontNow)
+    static std::uint32_t x11NamedGameWindow();
     // ...and whether the screen-cast portal is the way to the game now
     static bool portalWay();
     // ...or why not (PortalCapture::why), for the session file

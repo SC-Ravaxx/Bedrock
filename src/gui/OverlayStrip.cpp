@@ -126,7 +126,7 @@ bool pointerTakesStrip(Front front, bool shows, bool onStrip) {
 
 bool clickThrough(bool overlay, Front front, bool switchOn, bool stripTaken, bool now) {
     if (!overlay || !switchOn || stripTaken) return false;
-    if (front == Front::None) return now;
+    if (front == Front::None) return STAYS_BETWEEN_WINDOWS && now;
     return front == Front::Game;
 }
 

@@ -130,8 +130,15 @@ bool pointerTakesStrip(Front front, bool shows, bool onStrip);
 
 // Whether the overlay lets clicks through to the game: while it is up and the game is in front - over another program
 // it takes them as any window does - unless the player switched that off in Settings > Overlay ("Clicks go through to
-// the game") or the game's pointer takes the strip. Between two windows it stays as it is (`now`).
+// the game") or the game's pointer takes the strip. Between two windows it stays as it is (`now`) - on Windows, where
+// that is a moment. X11 names no window for as long as one on Wayland itself has the keyboard, and the overlay is in
+// no taskbar there and out of Alt-Tab's reach: it takes the clicks, or nothing could move or close it.
 bool clickThrough(bool overlay, Front front, bool switchOn, bool stripTaken, bool now);
+#ifdef _WIN32
+inline constexpr bool STAYS_BETWEEN_WINDOWS = true;
+#else
+inline constexpr bool STAYS_BETWEEN_WINDOWS = false;
+#endif
 
 // Whether a press on the overlay where there is nothing to press drags it (Windows' own drag, by the caption): not
 // with the game in front. Windows brings a window in front as such a press starts the drag, whatever

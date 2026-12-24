@@ -437,7 +437,8 @@ void MinerGUI::setOverlayZoomForShot(float zoom) {
 // program in front, and it takes clicks again - LIVE, Full, Rows and dragging
 // it. Asked again on every round of the window's loop: neither the game's
 // pointer nor another program's window says when it changes. On Linux the
-// shim makes the overlay's X input shape empty for it (Win32Shim.cpp).
+// shim makes the overlay's X input shape empty for it (Win32Shim.cpp), only
+// while X11 names the game's window in front (LinuxWindows::frontOf).
 // Settings > Overlay can switch it off (OverlayStrip.h).
 void MinerGUI::updateClickThrough() {
     if (!hwnd_) return;

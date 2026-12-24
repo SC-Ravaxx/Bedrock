@@ -150,7 +150,7 @@ OverlayStrip::Front frontNow() {
     ActiveWindow* active = activeWindow();
     if (!active) return bedrock ? OverlayStrip::Front::Bedrock : OverlayStrip::Front::None;
     return frontOf(bedrock, active->window(), active->pid(), static_cast<std::uint32_t>(getpid()),
-                   ScreenCapture::x11GameWindow(), ScreenCapture::portalWay());
+                   ScreenCapture::x11NamedGameWindow());
 }
 
 Pointer pointerNow() {

@@ -512,7 +512,7 @@ std::atomic<bool> g_sharedOnce{false};
 std::atomic<bool> g_portalWay{false};
 // ...and the game's X11 window it found last, 0 for none or the portal (x11GameWindow)
 std::atomic<std::uint32_t> g_x11Game{0};
-// ...and whether that window named itself the game's (portalNote)
+// ...and whether that window named itself the game's (portalNote, x11NamedGameWindow)
 std::atomic<bool> g_x11GameNamed{false};
 
 // Whether the game has run long enough to have a window to pick - the
@@ -787,6 +787,10 @@ std::optional<cv::Rect> ScreenCapture::gameViewport() {
 
 std::uint32_t ScreenCapture::x11GameWindow() {
     return g_x11Game;
+}
+
+std::uint32_t ScreenCapture::x11NamedGameWindow() {
+    return g_x11GameNamed ? g_x11Game.load() : 0;
 }
 
 bool ScreenCapture::portalWay() {

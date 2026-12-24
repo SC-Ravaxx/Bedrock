@@ -143,15 +143,17 @@ void checkOverlayStrip(bool& allPassed) {
 
     // The clicks: through to the game only while the overlay is up and the game is in front - not over Bedrock or
     // another program, never switched off, nor while the game's pointer takes the strip; between two windows as before
+    // on Windows, on Linux, where that can last, never
     using F = S::Front;
     const bool through =
         S::clickThrough(true, F::Game, true, false, false) && !S::clickThrough(true, F::Bedrock, true, false, true) &&
         !S::clickThrough(true, F::Other, true, false, true) && !S::clickThrough(false, F::Game, true, false, true) &&
         !S::clickThrough(true, F::Game, false, false, true) && !S::clickThrough(true, F::Game, true, true, true) &&
-        S::clickThrough(true, F::None, true, false, true) && !S::clickThrough(true, F::None, true, false, false);
+        S::clickThrough(true, F::None, true, false, true) == S::STAYS_BETWEEN_WINDOWS &&
+        !S::clickThrough(true, F::None, true, false, false);
     allPassed &= check(through, "Overlay: clicks go through it to the game only while the game is in front - not over "
                                 "Bedrock or another program, never switched off, nor where the game's pointer takes "
-                                "the strip - and between two windows as before");
+                                "the strip - and between two windows as before on Windows, never on Linux");
 
     // The game's pointer takes the strip where it shows on it with the game in front; hidden, beside it or with
     // another window in front it takes nothing
@@ -223,27 +225,34 @@ void checkLinuxOverlay(bool& allPassed) {
     namespace W = SCMiner::LinuxWindows;
     using F = S::Front;
     const std::uint32_t own = 4242, other = 77, game = 0x600003, ours = 0x400010, theirs = 0x800002;
-    allPassed &= check(W::frontOf(true, game, 0, own, game, false) == F::Bedrock &&
-                           W::frontOf(true, std::nullopt, 0, own, 0, true) == F::Bedrock,
+    allPassed &= check(W::frontOf(true, game, 0, own, game) == F::Bedrock &&
+                           W::frontOf(true, std::nullopt, 0, own, 0) == F::Bedrock,
                        "on Linux Bedrock is in front while one of its windows has the keyboard, whatever X11 names");
-    allPassed &= check(W::frontOf(false, game, 0, own, game, false) == F::Game &&
-                           W::frontOf(false, theirs, other, own, game, false) == F::Other &&
-                           W::frontOf(false, theirs, 0, own, game, false) == F::Other,
+    allPassed &= check(W::frontOf(false, game, 0, own, game) == F::Game &&
+                           W::frontOf(false, theirs, other, own, game) == F::Other &&
+                           W::frontOf(false, theirs, 0, own, game) == F::Other &&
+                           W::frontOf(false, theirs, other, own, 0) == F::Other,
                        "...the game while X11 names the game's window active, another program while it names another");
-    allPassed &= check(W::frontOf(false, std::nullopt, 0, own, game, false) == F::None &&
-                           W::frontOf(false, 0u, 0, own, game, false) == F::None &&
-                           W::frontOf(false, ours, own, own, game, false) == F::None &&
-                           W::frontOf(false, 0u, 0, own, 0, false) == F::None,
-                       "...none between two: no window named, or one of Bedrock's while Qt says none has the keys");
-    allPassed &= check(W::frontOf(false, ours, own, own, ours, false) == F::None,
+    allPassed &= check(W::frontOf(false, std::nullopt, 0, own, game) == F::None &&
+                           W::frontOf(false, 0u, 0, own, game) == F::None &&
+                           W::frontOf(false, ours, own, own, game) == F::None &&
+                           W::frontOf(false, 0u, 0, own, 0) == F::None,
+                       "...none where X11 names no window, or one of Bedrock's while Qt says none has the keys");
+    allPassed &= check(W::frontOf(false, ours, own, own, ours) == F::None,
                        "...and a window of Bedrock's the scan took for the game (the one big window with a title) is "
                        "not the game");
-    allPassed &= check(W::frontOf(false, 0u, 0, own, 0, true) == F::Game &&
-                           W::frontOf(false, std::nullopt, 0, own, 0, true) == F::Game &&
-                           W::frontOf(false, ours, own, own, 0, true) == F::Game &&
-                           W::frontOf(false, theirs, other, own, 0, true) == F::Other,
-                       "...a game on Wayland itself, read through the portal, while X11 names no other program's "
-                       "window - as the marker label decides it");
+    // The overlay let clicks through before (the last argument); X11 names no window: a game on Wayland itself, or
+    // the desktop or a browser there after a game under XWayland
+    bool reach = true;
+    for (const std::uint32_t seen : {0u, game}) {
+        for (const F front : {W::frontOf(false, 0u, 0, own, seen), W::frontOf(false, std::nullopt, 0, own, seen),
+                              W::frontOf(false, ours, own, own, seen)}) {
+            reach = reach && !S::clickThrough(true, front, true, false, true) && S::dragsOverlay(front);
+        }
+    }
+    allPassed &= check(reach && S::clickThrough(true, W::frontOf(false, game, 0, own, game), true, false, false),
+                       "...and there the overlay takes the clicks and can be dragged, also right after the game was in "
+                       "front: it lets them through only while X11 names the game's window");
     allPassed &= check(W::activatesOnPress(false, MA_ACTIVATE) && W::activatesOnPress(false, MA_ACTIVATEANDEAT) &&
                            !W::activatesOnPress(false, MA_NOACTIVATE) && !W::activatesOnPress(true, MA_ACTIVATE),
                        "a press gives the overlay the keyboard where it answers MA_ACTIVATE - not with the game in "

@@ -1,7 +1,6 @@
 // Bedrock's own windows on a Linux desktop (LinuxWindows.h): the pure part,
 // which the self-test checks without a desktop.
 #include "LinuxWindows.h"
-#include "MarkerLabelX11.h"
 
 #include <Windows.h>
 
@@ -69,19 +68,14 @@ void setNote(const std::string& note) { kept() = note; }
 const std::string& note() { return kept(); }
 
 OverlayStrip::Front frontOf(bool bedrockActive, const std::optional<std::uint32_t>& active, std::uint32_t activePid,
-                            std::uint32_t ownPid, std::uint32_t game, bool portalGame) {
+                            std::uint32_t ownPid, std::uint32_t game) {
     using Front = OverlayStrip::Front;
     if (bedrockActive) return Front::Bedrock;
     // a window of Bedrock's, also one the scan took for the game (LinuxCapture's fair guess: the one big window with
     // a title, measured: the overlay itself before a game was up)
     const bool ours = activePid != 0 && activePid == ownPid;
-    if (game) {
-        if (active && *active == game && !ours) return Front::Game;
-    } else if (portalGame && MarkerLabelX11::waylandGameInFront(active, activePid, ownPid)) {
-        return Front::Game;
-    }
     if (!active || *active == 0 || ours) return Front::None;
-    return Front::Other;
+    return *active == game ? Front::Game : Front::Other;
 }
 
 bool activatesOnPress(bool noActivate, long answer) {
