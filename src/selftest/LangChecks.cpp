@@ -814,6 +814,10 @@ void checkLangFeedInUse(bool& allPassed) {
     writeFile(data / "lang" / "feed" / "yy.tsv", o.file);
     writeFile(data / "lang" / "feed" / "yy.tsv.sig", o.signature);
     const wchar_t* english = L"Edit ship";
+    // (changed after signing: neither chosen nor offered)
+    writeFile(data / "lang" / "feed" / "zz.tsv", datedFile("2026-12-24 13:38", "changed"));
+    writeFile(data / "lang" / "feed" / "zz.tsv.sig", o.signature);
+    const bool brokenUnused = !Lang::choose("zz", data, program) && SCMiner::tr(english) == english;
 #ifdef BEDROCK_DEV_TOOLS
     const bool used = Lang::choose("yy", data, program) && std::wstring(SCMiner::tr(english)) == L"from the server" &&
                       Lang::available(data, program) == std::vector<std::string>{"yy"} &&
@@ -823,8 +827,9 @@ void checkLangFeedInUse(bool& allPassed) {
                       Lang::available(data, program).empty() && Lang::translatorOf("yy", data, program).empty();
 #endif
     Lang::none();
-    allPassed &= check(used, "Language feed: a taken file is chosen, offered and thanks its translator - one signed "
-                             "with the test key in a developer build alone");
+    allPassed &= check(used && brokenUnused,
+                       "Language feed: a taken file is chosen, offered and thanks its translator - one signed with "
+                       "the test key in a developer build alone, one changed after signing by none");
 }
 
 void checkLangFeedLook(bool& allPassed, const std::vector<SCMiner::Plugins::Key>& keys) {
@@ -907,6 +912,22 @@ void checkLanguageFeed(bool& allPassed) {
                            !Feed::asks(url, true, "en"),
                        "Language feed: asked only with an address beside the update manifest, update checks on and "
                        "a language other than English");
+
+    // Settings' line on the file of the language in use (English words: no language chosen for this check)
+    {
+        using SCMiner::MinerGUI;
+        const void* before = SCMiner::Lang::mark();
+        SCMiner::Lang::none();
+        const bool ok =
+            MinerGUI::languageFileLine("2026-12-24 13:38", false) == L"Language file of 2026-12-24" &&
+            MinerGUI::languageFileLine("2026-12-24 13:38", true) ==
+                L"Language file of 2026-12-24  \u00B7  newer one from the next start" &&
+            MinerGUI::languageFileLine("", false).empty() &&
+            MinerGUI::languageFileLine("", true) == L"Newer language file from the next start";
+        SCMiner::Lang::back(before);
+        allPassed &= check(ok, "Language feed: Settings says the date of the file in use, and after a newer one was "
+                               "taken that it is from the next start");
+    }
 
     // SCMINER_LANG_KEYS: a developer's own key; a release build never reads it
     {
