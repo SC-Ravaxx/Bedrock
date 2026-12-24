@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <cfloat>
+#include <cmath>
 #include <random>
 
 namespace selftest_detail {
@@ -118,6 +119,14 @@ std::vector<float> madeFigures(std::mt19937& made, size_t count) {
     return figures;
 }
 
+// ...and of mixed size, down to a millionth: a double cannot hold the exact sum of their products, so it depends on the
+// order they are added up in
+std::vector<float> unevenFigures(std::mt19937& made, size_t count) {
+    std::vector<float> figures = madeFigures(made, count);
+    for (float& f : figures) f = std::ldexp(f, -static_cast<int>(made() % 21));
+    return figures;
+}
+
 double plainDot(const float* a, const float* b, int length) {
     double sum = 0.0;
     for (int i = 0; i < length; i++) sum += static_cast<double>(a[i]) * b[i];
@@ -140,11 +149,11 @@ void checkLanesOnMadeSets(bool& allPassed) {
             GlyphLanes lanes;
             std::vector<std::vector<float>> each;
             for (int k = 0; k < count; k++) {
-                each.push_back(madeFigures(made, shape.area()));
+                each.push_back(unevenFigures(made, shape.area()));
                 lanes.add(each.back());
             }
             const size_t step = static_cast<size_t>(shape.width) + 4;
-            const std::vector<float> picture = madeFigures(made, step * shape.height);
+            const std::vector<float> picture = unevenFigures(made, step * shape.height);
             // one place more than there are templates, which has to stay as it is
             std::vector<double> dots(count + 1, 7.0), windows(count + 1, 7.0);
             lanes.dots(picture.data(), dots.data());
