@@ -140,6 +140,15 @@ void MinerGUI::drawWhatsNewCard(Gdiplus::Graphics& g, int cw, int ch) {
     // however softly put, turns that into a collection. The jar sits behind the
     // ? button and along the foot of the main window. Plain words, like a patch
     // note.
+    version(L"3.2.1", L"24 December");
+    note(L"Linux: The overlay takes clicks while the game is not in front: Live, Full,");
+    note(L"moving and closing it. Under KDE Plasma it took none at all.");
+    note(L"Thanks to CUP!");
+    gap(6);
+    note(L"Linux: Over a game running on the Wayland desktop itself, clicks no");
+    note(L"longer go through the overlay: Bedrock can\u2019t see there whether the game");
+    note(L"is in front.");
+    gap(10);
     version(L"3.2.0", tr(L"24 December"));
     note(tr(L"Thanks to everyone who gave feedback and to everyone who joined the"));
     note(tr(L"Bedrock Discord to make talking easier! The conversations inspired"));
