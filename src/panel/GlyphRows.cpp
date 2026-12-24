@@ -124,7 +124,7 @@ const std::vector<cv::Mat>& pinsFor(const Scene& scene) {
     return (scene.panel && !GlyphReader::mfdPinTemplates_.empty())
         ? GlyphReader::mfdPinTemplates_ : GlyphReader::pinTemplates_;
 }
-const std::vector<Centred>* pinCacheFor(const Scene& scene) {
+const CentredPins* pinCacheFor(const Scene& scene) {
     return (scene.panel && !GlyphReader::mfdPinTemplates_.empty())
         ? &g_mfdPinCentred : &g_pinCentred;
 }
@@ -133,7 +133,7 @@ const std::vector<Centred>* pinCacheFor(const Scene& scene) {
 
 std::vector<RowCandidate> collectRows(const Scene& scene, bool requirePin, double minPinScore,
                                       const std::vector<cv::Mat>& pinTemplates,
-                                      const std::vector<Centred>* pinCache) {
+                                      const CentredPins* pinCache) {
     std::vector<RowCandidate> rows;
     if (!scene.valid) return rows;
 
@@ -282,7 +282,7 @@ std::vector<RowCandidate> collectRows(const Scene& scene, bool requirePin, doubl
             const std::vector<cv::Mat>& pinsHere =
                 (panelFont && haveMfdPins) ? GlyphReader::mfdPinTemplates_
                                            : (haveFamilyPins ? famPins->second : GlyphReader::pinTemplates_);
-            const std::vector<Centred>* cacheHere =
+            const CentredPins* cacheHere =
                 (panelFont && haveMfdPins) ? &g_mfdPinCentred
                                            : (haveFamilyPins ? &g_familyPinCentred[family] : &g_pinCentred);
             (void)pinTemplates;

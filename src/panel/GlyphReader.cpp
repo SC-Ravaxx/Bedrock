@@ -262,7 +262,7 @@ std::optional<int> GlyphReader::readByGrid(const cv::Mat& bgr, const std::vector
     // 56-63 % against the Drake's pins, under the bar, and never reads.
     const bool usePanel = panelFont && !mfdTemplates_.empty() && !mfdPinTemplates_.empty();
     const std::vector<cv::Mat>& gridPins = usePanel ? mfdPinTemplates_ : pinTemplates_;
-    const std::vector<Centred>* gridPinCache = usePanel ? &g_mfdPinCentred : &g_pinCentred;
+    const CentredPins* gridPinCache = usePanel ? &g_mfdPinCentred : &g_pinCentred;
     struct PoolGuard {
         const std::vector<Template>*& slot;
         const std::vector<Template>* before;

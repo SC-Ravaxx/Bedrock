@@ -114,7 +114,7 @@ bool GlyphReader::addTemplate(const std::string& name, const cv::Mat& gray, cons
         auto& pins = loadingMfd_ ? mfdPinTemplates_ : pinTemplates_;
         auto& cache = loadingMfd_ ? g_mfdPinCentred : g_pinCentred;
         pins.push_back(normalisePin(gray));
-        cache.push_back(centre(pins.back()));
+        cache.add(centre(pins.back()));
         return true;
     }
 
@@ -158,6 +158,7 @@ std::string GlyphReader::sceneFamilyOf(const std::string& token) {
 void GlyphReader::buildFamilyPools() {
     familyPools_.clear();
     familyPairModels_.clear();
+    familyLayouts_.clear();
     g_familyPins.clear();
     g_familyPinCentred.clear();
     for (const auto& [token, raw] : rawFamilies_) {
@@ -179,8 +180,9 @@ void GlyphReader::buildFamilyPools() {
         if (g_familyPins[scene].empty()) g_familyPins[scene] = pinTemplates_;
         auto& cache = g_familyPinCentred[scene];
         cache.clear();
-        for (const auto& pin : g_familyPins[scene]) cache.push_back(centre(pin));
+        for (const auto& pin : g_familyPins[scene]) cache.add(centre(pin));
         buildPairModels(pool, familyPairModels_[scene]);
+        familyLayouts_[scene] = layOut(pool);
     }
 }
 
@@ -217,6 +219,7 @@ int GlyphReader::loadTemplates(const std::string& dir) {
     }
     loadMfdTemplates(dir + "_mfd");
     buildPairModels(templates_, pairModels_);
+    layout_ = layOut(templates_);
     buildFamilyPools();
     return static_cast<int>(templates_.size());
 }
@@ -247,6 +250,7 @@ int GlyphReader::loadMfdTemplates(const std::string& dir) {
     mfdTemplates_ = std::move(templates_);
     templates_ = std::move(canopy);
     buildPairModels(mfdTemplates_, mfdPairModels_);
+    mfdLayout_ = layOut(mfdTemplates_);
     return static_cast<int>(mfdTemplates_.size());
 }
 
@@ -291,6 +295,17 @@ void GlyphReader::prepareTemplate(Template& t) {
     t.norm = std::sqrt(squares);
 }
 
+GlyphReader::PoolLayout GlyphReader::layOut(const std::vector<Template>& pool) {
+    PoolLayout layout;
+    for (const Template& t : pool) {
+        layout.pictures.add(t.centred);
+        const auto at = std::find(layout.aspects.begin(), layout.aspects.end(), t.aspect);
+        layout.aspectOf.push_back(static_cast<int>(at - layout.aspects.begin()));
+        if (at == layout.aspects.end()) layout.aspects.push_back(t.aspect);
+    }
+    return layout;
+}
+
 void GlyphReader::scoreDigits(const Glyph& glyph, double scores[10]) const {
     // A slight blur makes the comparison tolerant to one-pixel shifts and to
     // the stroke width, which varies with the glow; normalised correlation
@@ -301,10 +316,11 @@ void GlyphReader::scoreDigits(const Glyph& glyph, double scores[10]) const {
 
     // The correlation cv::matchTemplate(TM_CCOEFF_NORMED) computes for two
     // pictures of the same size, done by hand: the probe centred once, every
-    // template centred at load, one dot product each. Same numbers - but a
-    // matchTemplate call carries allocation and setup that outweigh 240
-    // multiplications a hundredfold, and this runs 310 times per glyph (with
-    // matchTemplate, 500 ms of a 700 ms frame went into classifying).
+    // template centred at load, one dot product each - eight of them at a
+    // time (GlyphLanes.h). Same numbers - but a matchTemplate call carries
+    // allocation and setup that outweigh 240 multiplications a hundredfold,
+    // and this runs 310 times per glyph (with matchTemplate, 500 ms of a
+    // 700 ms frame went into classifying).
     const int n = probe.rows * probe.cols;
     std::vector<float> centred(static_cast<size_t>(n));
     double mean = 0.0;
@@ -328,25 +344,21 @@ void GlyphReader::scoreDigits(const Glyph& glyph, double scores[10]) const {
     const double probeNorm = std::sqrt(squares);
 
     std::fill(scores, scores + 10, -1.0);
-    for (const auto& t : (pool_ ? *pool_ : templates_)) {
-        double ncc = 0.0;
-        if (static_cast<int>(t.centred.size()) == n) {
-            if (probeNorm > 1e-9 && t.norm > 1e-9) {
-                double dot = 0.0;
-                const float* a = centred.data();
-                const float* b = t.centred.data();
-                for (int i = 0; i < n; i++) dot += static_cast<double>(a[i]) * b[i];
-                ncc = dot / (probeNorm * t.norm);
-            }
-        } else {
-            // A template of another size (none today) still gets the slow path
-            cv::Mat corr;
-            cv::matchTemplate(probe, t.bitmap, corr, cv::TM_CCOEFF_NORMED);
-            ncc = corr.at<float>(0, 0);
-        }
-        // The proportions are what tell a 1 from everything else
-        const double aspectGap = std::abs(std::log((glyph.aspect + 0.05) / (t.aspect + 0.05)));
-        const double score = 0.5 * (ncc + 1.0) - (std::min)(0.3, aspectGap * 0.5);
+    const std::vector<Template>& pool = pool_ ? *pool_ : templates_;
+    const PoolLayout& layout = ofPool(layout_, mfdLayout_, familyLayouts_);
+    CV_Assert(pool.empty() || layout.pictures.length() == n);
+    std::vector<double> dots(pool.size());
+    layout.pictures.dots(centred.data(), dots.data());
+    // The proportions are what tell a 1 from everything else
+    std::vector<double> aspectGaps;
+    aspectGaps.reserve(layout.aspects.size());
+    for (double aspect : layout.aspects) {
+        aspectGaps.push_back(std::abs(std::log((glyph.aspect + 0.05) / (aspect + 0.05))));
+    }
+    for (size_t k = 0; k < pool.size(); k++) {
+        const Template& t = pool[k];
+        const double ncc = probeNorm > 1e-9 && t.norm > 1e-9 ? dots[k] / (probeNorm * t.norm) : 0.0;
+        const double score = 0.5 * (ncc + 1.0) - (std::min)(0.3, aspectGaps[layout.aspectOf[k]] * 0.5);
         scores[t.digit] = (std::max)(scores[t.digit], score);
     }
 
@@ -358,14 +370,7 @@ void GlyphReader::scoreDigits(const Glyph& glyph, double scores[10]) const {
     // PAIR_LEAD of its confidence, so the lead bar downstream sees a
     // decision rather than a coin toss. Without it, 16,840 reads 16,040
     // at 93 to 91 and 68,000 reads 68,080 at 95 to 90.
-    const std::vector<PairModel>* modelsFor = &pairModels_;
-    if (pool_ == &mfdTemplates_) modelsFor = &mfdPairModels_;
-    else if (pool_ && pool_ != &templates_) {
-        for (const auto& [scene, pool] : familyPools_) {
-            if (&pool == pool_) { modelsFor = &familyPairModels_.at(scene); break; }
-        }
-    }
-    const std::vector<PairModel>& models = *modelsFor;
+    const std::vector<PairModel>& models = ofPool(pairModels_, mfdPairModels_, familyPairModels_);
     if (!models.empty()) {
         int first = -1, second = -1;
         for (int d = 0; d < 10; d++) {
@@ -546,6 +551,7 @@ int GlyphReader::pruneTemplates(bool deleteFiles) {
         }
     }
     templates_ = std::move(kept);
+    layout_ = layOut(templates_);
     return removed;
 }
 

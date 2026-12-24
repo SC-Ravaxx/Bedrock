@@ -138,18 +138,28 @@ Centred centre(const cv::Mat& input) {
     return c;
 }
 
+void CentredPins::add(Centred pin) {
+    lanes.add(pin.values);
+    each.push_back(std::move(pin));
+}
+
+void CentredPins::clear() {
+    each.clear();
+    lanes.clear();
+}
+
 // The pin templates, centred once at load - filled by loadTemplates, index
 // for index with GlyphReader::pinTemplates_
-std::vector<Centred> g_pinCentred;
+CentredPins g_pinCentred;
 // ...and the panel pins' own. pinScore takes the cache by index once the
 // sizes agree, so a second set sharing the first's cache would correlate
 // against the wrong vectors without a word - each set carries its own.
-std::vector<Centred> g_mfdPinCentred;
+CentredPins g_mfdPinCentred;
 // ...and per template family: the raw pins as loaded, and per scene family
 // the legacy pins plus the family's own (see GlyphReader::buildFamilyPools)
 std::map<std::string, std::vector<cv::Mat>> g_rawFamilyPins;
 std::map<std::string, std::vector<cv::Mat>> g_familyPins;
-std::map<std::string, std::vector<Centred>> g_familyPinCentred;
+std::map<std::string, CentredPins> g_familyPinCentred;
 
 // "0_MB_124704_1_a70.png" / "pin_MB_124704.png" -> "MB"; "" when the name
 // carries no family token (two capitals between the first two underscores)
@@ -165,71 +175,101 @@ std::string familyToken(const std::string& name) {
     return token;
 }
 
-// `centred`, when given, receives what the score would have been WITHOUT
-// sliding - the one alignment the crop produced. The difference is what
-// says a reading was rescued rather than recognised.
-// The correlation of a centred template with every window of a strip, as
+namespace {
+
+// How one pin template sits on a strip: the strongest of its correlations,
+// its sign kept, and the one at the alignment the crop gave
+struct PinMatch { double strongest = 0.0, middle = 0.0; };
+
+// On a strip of the templates' own size there is one alignment, and the
+// correlation is one dot product a template - the same number
+// cv::matchTemplate(TM_CCOEFF_NORMED) computes, without its setup, which cost
+// more than the arithmetic 36 times per strip.
+void matchInPlace(const cv::Mat& strip, const CentredPins& pins, std::vector<PinMatch>& matches) {
+    const Centred own = centre(strip);
+    std::vector<double> dots(matches.size());
+    pins.lanes.dots(own.values.data(), dots.data());
+    for (size_t k = 0; k < matches.size(); k++) {
+        const double norm = pins.each[k].norm;
+        const double c = own.norm > 1e-9 && norm > 1e-9 ? dots[k] / (own.norm * norm) : 0.0;
+        matches[k] = {c, c};
+    }
+}
+
+// The correlation of every template with every window of a wider strip, as
 // cv::matchTemplate's TM_CCOEFF_NORMED computes it - the same sums, the same
-// rule for a window with no variance - but with the template's centred values
-// and norm taken from the cache and the strip's window sums from two integral
+// rule for a window with no variance - but with the templates' centred values
+// and norms taken from the cache and the strip's window sums from two integral
 // images made once per strip. A pin strip is 20 x 28 and a pin 16 x 24, so
 // there are 25 windows of 384 pixels each; setting up cv::matchTemplate 66
 // times a strip costs 2.6 ms, 161 ms of every signature scan with nothing on
 // screen.
-struct StripSums {
-    cv::Mat sum, sqsum;   // integral images, CV_64F, (rows + 1) x (cols + 1)
-};
-double directCoeffNormed(const cv::Mat& strip, const StripSums& sums, int th, int tw, const Centred& tc, double* mid) {
-    const int rows = strip.rows - th + 1, cols = strip.cols - tw + 1;
-    double extreme = 0.0;
-    double extremeAbs = -1.0;
-    *mid = 0.0;
-    const double area = (double)th * tw;
-    const double normT2 = tc.norm * tc.norm;
+void matchSlid(const cv::Mat& strip, const CentredPins& pins, std::vector<PinMatch>& matches) {
+    constexpr int TH = GlyphReader::PIN_H, TW = GlyphReader::PIN_W;
+    constexpr double AREA = static_cast<double>(TH) * TW;
+    CV_Assert(strip.type() == CV_32F);
+    const int rows = strip.rows - TH + 1, cols = strip.cols - TW + 1;
+    cv::Mat sum, sqsum;   // CV_64F, a row and a column more than the strip
+    cv::integral(strip, sum, sqsum, CV_64F, CV_64F);
+    std::vector<double> products(matches.size());
     for (int y = 0; y < rows; y++) {
-        const double* s0 = sums.sum.ptr<double>(y);
-        const double* s1 = sums.sum.ptr<double>(y + th);
-        const double* q0 = sums.sqsum.ptr<double>(y);
-        const double* q1 = sums.sqsum.ptr<double>(y + th);
+        const double* s0 = sum.ptr<double>(y);
+        const double* s1 = sum.ptr<double>(y + TH);
+        const double* q0 = sqsum.ptr<double>(y);
+        const double* q1 = sqsum.ptr<double>(y + TH);
         for (int x = 0; x < cols; x++) {
             // the window's sum and sum of squares
-            const double wndSum = s1[x + tw] - s1[x] - s0[x + tw] + s0[x];
-            const double wndSum2 = q1[x + tw] - q1[x] - q0[x + tw] + q0[x];
-            const double wndMean2 = wndSum * wndSum / area;
-            // the numerator: the centred template against the raw window -
-            // the template's values add up to nothing, so the window's mean
-            // drops out
-            double num = 0.0;
-            const float* tv = tc.values.data();
-            for (int v = 0; v < th; v++) {
-                const float* row = strip.ptr<float>(y + v) + x;
-                const float* trow = tv + v * tw;
-                double acc = 0.0;
-                for (int u = 0; u < tw; u++) acc += (double)row[u] * trow[u];
-                num += acc;
-            }
+            const double wndSum = s1[x + TW] - s1[x] - s0[x + TW] + s0[x];
+            const double wndSum2 = q1[x + TW] - q1[x] - q0[x + TW] + q0[x];
+            const double wndMean2 = wndSum * wndSum / AREA;
+            const double varWnd = (std::max)(0.0, wndSum2 - wndMean2);
             // as OpenCV: a window with (as good as) no variance scores
             // nothing, and a little over one is one
-            const double varWnd = (std::max)(0.0, wndSum2 - wndMean2);
-            const double t = varWnd <= (std::min)(0.5, 10.0 * FLT_EPSILON * wndSum2) ? 0.0
-                                                                                     : std::sqrt(varWnd * normT2);
-            double c;
-            if (std::fabs(num) < t) c = num / t;
-            else if (std::fabs(num) < t * 1.125) c = num > 0 ? 1.0 : -1.0;
-            else c = 0.0;
-            if (y == rows / 2 && x == cols / 2) *mid = c;
-            if (std::fabs(c) > extremeAbs) {
-                extremeAbs = std::fabs(c);
-                extreme = c;
+            const bool flat = varWnd <= (std::min)(0.5, 10.0 * FLT_EPSILON * wndSum2);
+            // the numerators: the centred templates against the raw window -
+            // a template's values add up to nothing, so the window's mean
+            // drops out
+            pins.lanes.windowDots(strip.ptr<float>(y) + x, strip.step1(), TH, TW, products.data());
+            const bool middle = y == rows / 2 && x == cols / 2;
+            for (size_t k = 0; k < matches.size(); k++) {
+                const double norm = pins.each[k].norm;
+                const double full = flat ? 0.0 : std::sqrt(varWnd * (norm * norm));
+                double c = 0.0;
+                if (std::fabs(products[k]) < full) c = products[k] / full;
+                else if (std::fabs(products[k]) < full * 1.125) c = products[k] > 0 ? 1.0 : -1.0;
+                if (middle) matches[k].middle = c;
+                if (std::fabs(c) > std::fabs(matches[k].strongest)) matches[k].strongest = c;
             }
         }
     }
-    return extreme;
 }
 
+// The same by cv::matchTemplate, a template at a time. Bigger strip than
+// template: the correlation map has one entry per alignment and the BEST of
+// them is the answer. Element (0,0) alone would judge only the one alignment
+// the crop happened to produce: the same map pin, one second apart and
+// indistinguishable by eye, scored 88 % and then 51 % purely on where the
+// strip had been cut. Both polarities count, as everywhere here. The middle of
+// the map is the alignment the crop gave - what the score was before sliding
+// was allowed.
+void matchByOpenCv(const cv::Mat& strip, const std::vector<cv::Mat>& templates, std::vector<PinMatch>& matches) {
+    for (size_t k = 0; k < matches.size(); k++) {
+        cv::Mat corr;
+        cv::matchTemplate(strip, templates[k], corr, cv::TM_CCOEFF_NORMED);
+        double lo = 0.0, hi = 0.0;
+        cv::minMaxLoc(corr, &lo, &hi);
+        matches[k] = {(std::abs(lo) > std::abs(hi)) ? lo : hi, corr.at<float>(corr.rows / 2, corr.cols / 2)};
+    }
+}
+
+}  // namespace
+
+// `centred`, when given, receives what the score would have been WITHOUT
+// sliding - the one alignment the crop produced. The difference is what
+// says a reading was rescued rather than recognised.
 double pinScore(const std::vector<cv::Mat>& strips, const std::vector<cv::Mat>& templates,
                 double* centred /* = nullptr */,
-                const std::vector<Centred>* cache /* = &g_pinCentred */) {
+                const CentredPins* cache /* = &g_pinCentred */) {
     // SCMINER_PIN_OPENCV=1 goes back to cv::matchTemplate for the strips
     // bigger than the template, to measure the direct correlation against it
     static const bool noDirect = DEV_ENV("SCMINER_PIN_OPENCV") != nullptr;
@@ -242,70 +282,28 @@ double pinScore(const std::vector<cv::Mat>& strips, const std::vector<cv::Mat>& 
     // no way to tell a view that does not help from a view that is never
     // reached.
     static const bool traceViews = DEV_ENV("SCMINER_PIN_VIEWS") != nullptr;
-    const bool prepared = cache->size() == templates.size();
+    const bool prepared = cache->each.size() == templates.size();
     double best = -1.0;
     double bestCentred = -1.0;
     int viewIndex = -1;
+    std::vector<PinMatch> matches;
     for (const auto& strip : strips) {
         viewIndex++;
-        double bestHere = -1.0;
-        if (strip.empty()) {
+        if (strip.rows < GlyphReader::PIN_H || strip.cols < GlyphReader::PIN_W) {
             if (traceViews) std::cerr << "  [pin] view " << viewIndex << ": empty" << std::endl;
             continue;
         }
-        // Strip and template are the same size (normalisePin), so the
-        // correlation is one dot product per template - the same number
-        // cv::matchTemplate(TM_CCOEFF_NORMED) computes, without its setup,
-        // which cost more than the arithmetic 36 times per strip.
-        const Centred stripCentred = prepared ? centre(strip) : Centred();
-        StripSums sums;
-        const bool direct = prepared && !noDirect && strip.type() == CV_32F;
-        if (direct) cv::integral(strip, sums.sum, sums.sqsum, CV_64F, CV_64F);
-        for (size_t i = 0; i < templates.size(); i++) {
-            const cv::Mat& t = templates[i];
-            if (strip.rows < t.rows || strip.cols < t.cols) continue;
-            double c = 0.0;
-            if (prepared && strip.rows == t.rows && strip.cols == t.cols &&
-                (*cache)[i].values.size() == stripCentred.values.size()) {
-                const Centred& tc = (*cache)[i];
-                if (stripCentred.norm > 1e-9 && tc.norm > 1e-9) {
-                    double dot = 0.0;
-                    const float* a = stripCentred.values.data();
-                    const float* b = tc.values.data();
-                    const size_t n = tc.values.size();
-                    for (size_t k = 0; k < n; k++) dot += static_cast<double>(a[k]) * b[k];
-                    c = dot / (stripCentred.norm * tc.norm);
-                }
-            } else if (direct && (*cache)[i].values.size() == (size_t)t.rows * t.cols) {
-                double mid = 0.0;
-                c = directCoeffNormed(strip, sums, t.rows, t.cols, (*cache)[i], &mid);
-                bestCentred = (std::max)(bestCentred, signedOnly ? mid : std::abs(mid));
-            } else {
-                // Bigger strip than template: the correlation map has one
-                // entry per alignment and the BEST of them is the answer.
-                // Element (0,0) alone would judge only the one alignment
-                // the crop happened to produce: the same map pin, one
-                // second apart and indistinguishable by eye, scored 88 %
-                // and then 51 % purely on where the strip had been cut.
-                // Both polarities count, as everywhere in this function.
-                cv::Mat corr;
-                cv::matchTemplate(strip, t, corr, cv::TM_CCOEFF_NORMED);
-                double lo = 0.0, hi = 0.0;
-                cv::minMaxLoc(corr, &lo, &hi);
-                c = (std::abs(lo) > std::abs(hi)) ? lo : hi;
-                // The middle of the map is the alignment the crop gave -
-                // what the score was before sliding was allowed
-                const double mid = corr.at<float>(corr.rows / 2, corr.cols / 2);
-                bestCentred = (std::max)(bestCentred, signedOnly ? mid : std::abs(mid));
-            }
-            const double score = signedOnly ? c : std::abs(c);
-            best = (std::max)(best, score);
-            bestHere = (std::max)(bestHere, score);
-            // Same size as the template means there was nothing to slide
-            if (strip.rows == t.rows && strip.cols == t.cols) {
-                bestCentred = (std::max)(bestCentred, score);
-            }
+        matches.assign(templates.size(), PinMatch());
+        const bool inPlace = strip.rows == GlyphReader::PIN_H && strip.cols == GlyphReader::PIN_W;
+        if (prepared && inPlace) matchInPlace(strip, *cache, matches);
+        else if (prepared && !noDirect) matchSlid(strip, *cache, matches);
+        else matchByOpenCv(strip, templates, matches);
+        double bestHere = -1.0;
+        for (const PinMatch& match : matches) {
+            bestHere = (std::max)(bestHere, signedOnly ? match.strongest : std::abs(match.strongest));
+            bestCentred = (std::max)(bestCentred, signedOnly ? match.middle : std::abs(match.middle));
         }
+        best = (std::max)(best, bestHere);
         if (traceViews) {
             std::cerr << "  [pin] view " << viewIndex << ": "
                       << static_cast<int>(bestHere * 100) << " %" << std::endl;

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "GlyphLanes.h"
+
 #include <cstdlib>
 #include <opencv2/opencv.hpp>
 #include <functional>
@@ -485,6 +487,12 @@ private:
     std::vector<Template> templates_;      // the canopy marker, legacy set
     std::vector<Template> mfdTemplates_;   // the instrument panel
 
+public:
+    // A set's digit templates. Public for the self-test.
+    const std::vector<Template>& templates(bool panel) const { return panel ? mfdTemplates_ : templates_; }
+
+private:
+
     // One linear discriminant per pair of digits, learnt from a pool's own
     // templates: every pixel weighted by how consistently the two digits
     // differ there, so the few pixels of the 8's bar count and the outline
@@ -511,6 +519,26 @@ private:
     std::map<std::string, std::vector<Template>> rawFamilies_;   // as loaded, by token
     std::map<std::string, std::vector<Template>> familyPools_;   // per scene family: legacy + its own
     std::map<std::string, std::vector<PairModel>> familyPairModels_;
+    // A pool laid out for scoring a glyph against all of it at once: the
+    // centred pictures side by side, and the proportions that occur, each
+    // once - many templates share one, and each costs a logarithm a glyph
+    struct PoolLayout {
+        GlyphLanes pictures;
+        std::vector<double> aspects;
+        std::vector<int> aspectOf;   // per template, its place in `aspects`
+    };
+    static PoolLayout layOut(const std::vector<Template>& pool);
+    PoolLayout layout_, mfdLayout_;                  // of templates_ and mfdTemplates_
+    std::map<std::string, PoolLayout> familyLayouts_;
+    // Of what is kept beside each pool, that of the pool being scored against
+    template <typename Kept>
+    const Kept& ofPool(const Kept& canopy, const Kept& panel, const std::map<std::string, Kept>& families) const {
+        if (pool_ == &mfdTemplates_) return panel;
+        for (const auto& [scene, pool] : familyPools_) {
+            if (&pool == pool_) return families.at(scene);
+        }
+        return canopy;
+    }
     void buildFamilyPools();
     // The pool a row of a scene family is scored against; nullptr = legacy
     const std::vector<Template>* familyPool(const std::string& family) const;

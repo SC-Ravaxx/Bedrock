@@ -4,6 +4,7 @@
 // the scene, the pin's caches and scores. Internal; the API is
 // include/GlyphReader.h.
 
+#include "GlyphLanes.h"
 #include "GlyphReader.h"
 
 #include <chrono>
@@ -86,17 +87,26 @@ struct Centred {
     double norm = 0.0;
 };
 
+// A set of pin templates with their means taken out, index for index with its
+// pictures: each for itself, and all side by side for a strip's correlations
+struct CentredPins {
+    std::vector<Centred> each;
+    GlyphLanes lanes;
+    void add(Centred pin);
+    void clear();
+};
+
 // GlyphPins.cpp
 Centred centre(const cv::Mat& input);
-extern std::vector<Centred> g_pinCentred;
-extern std::vector<Centred> g_mfdPinCentred;
+extern CentredPins g_pinCentred;
+extern CentredPins g_mfdPinCentred;
 extern std::map<std::string, std::vector<cv::Mat>> g_rawFamilyPins;
 extern std::map<std::string, std::vector<cv::Mat>> g_familyPins;
-extern std::map<std::string, std::vector<Centred>> g_familyPinCentred;
+extern std::map<std::string, CentredPins> g_familyPinCentred;
 std::string familyToken(const std::string& name);
 double pinScore(const std::vector<cv::Mat>& strips, const std::vector<cv::Mat>& templates,
                 double* centred = nullptr,
-                const std::vector<Centred>* cache = &g_pinCentred);
+                const CentredPins* cache = &g_pinCentred);
 
 namespace glyph_detail {
 
@@ -168,13 +178,13 @@ namespace glyph_detail {
 
 // GlyphRows.cpp
 const std::vector<cv::Mat>& pinsFor(const Scene& scene);
-const std::vector<Centred>* pinCacheFor(const Scene& scene);
+const CentredPins* pinCacheFor(const Scene& scene);
 
 }  // namespace glyph_detail
 
 // GlyphRows.cpp
 std::vector<RowCandidate> collectRows(const Scene& scene, bool requirePin, double minPinScore,
                                       const std::vector<cv::Mat>& pinTemplates,
-                                      const std::vector<Centred>* pinCache);
+                                      const CentredPins* pinCache);
 
 }  // namespace SCMiner

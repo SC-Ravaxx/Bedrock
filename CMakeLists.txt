@@ -249,6 +249,7 @@ set(CORE_SOURCES
     src/panel/GlyphScene.cpp
     src/panel/GlyphRows.cpp
     src/panel/GlyphSegment.cpp
+    src/panel/GlyphLanes.cpp
     src/panel/GlyphPins.cpp
     src/panel/GlyphTemplates.cpp
     src/panel/ShipReadouts.cpp
@@ -589,6 +590,7 @@ set(HEADERS
     include/PanelFiveModel.h
     include/PanelFiveShapes.h
     include/PanelKeep.h
+    include/GlyphLanes.h
     include/MaskParts.h
     include/RockScans.h
     include/ScanPace.h
