@@ -437,7 +437,8 @@ std::vector<GlyphReader::Glyph> segmentChannel(const cv::Mat& channel, const cv:
         // The pin sits at the left end of the plate; nothing there is a digit
         if (box.x + box.width / 2 < plate.x + plate.width * PIN_ZONE) continue;
 
-        // The shape's own pixels as a mask, straight from the labels
+        // The shape's own pixels as a mask, straight from the labels - in
+        // memory of its own, the glyphs handed out are views of it
         cv::Mat crop(box.height, box.width, CV_8U);
         for (int y = 0; y < box.height; y++) {
             const int* lab = labels.ptr<int>(box.y - sub.y + y) + (box.x - sub.x);
@@ -519,7 +520,7 @@ std::vector<GlyphReader::Glyph> segmentChannel(const cv::Mat& channel, const cv:
             partCrop = partCrop(tight);
 
             GlyphReader::Glyph glyph;
-            glyph.bitmap = normaliseGlyph(partCrop);
+            glyph.bitmap = partCrop;   // brought to the templates' grid once its row stands (collectRows)
             glyph.box = cv::Rect(box.x + part.x + tight.x, box.y + tight.y,
                                  tight.width, tight.height);
             glyph.aspect = static_cast<double>(tight.width) / tight.height;

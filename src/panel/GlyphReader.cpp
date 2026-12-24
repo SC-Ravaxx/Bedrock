@@ -189,22 +189,6 @@ std::vector<GlyphReader::Glyph> GlyphReader::extractGlyphs(const cv::Mat& input,
     return glyphs;
 }
 
-double GlyphReader::pinScoreForRow(const cv::Mat& chroma, const cv::Mat& bright, const cv::Rect& row) {
-    if (pinTemplates_.empty() || row.height < 4) return 0.0;
-    // The same strip pinStripFor lays beside a row of glyphs, from the box
-    const double h = row.height;
-    cv::Rect strip(static_cast<int>(std::lround(row.x - 2.3 * h)),
-                   static_cast<int>(std::lround(row.y - 0.6 * h)),
-                   static_cast<int>(std::lround(2.15 * h)),
-                   static_cast<int>(std::lround(row.height + 0.95 * h)));
-    strip &= cv::Rect(0, 0, chroma.cols, chroma.rows);
-    if (strip.width < h * 1.6 || strip.height < 6) return 0.0;
-    std::vector<cv::Mat> views;
-    if (!lumaOnly()) views.push_back(normalisePin(chroma(strip)));
-    views.push_back(normalisePin(bright(strip)));
-    return pinScore(views, pinTemplates_);
-}
-
 bool GlyphReader::markerLikely(const cv::Mat& input) {
     if (pinTemplates_.empty()) return false;
     Scene scene = analyseScene(input, false);

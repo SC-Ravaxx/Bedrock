@@ -338,6 +338,9 @@ void checkDigitShapes(bool& allPassed) {
     for (const auto& g : glyphs) got += " " + std::to_string(g.box.x) + "x" + std::to_string(g.box.height);
     allPassed &= check(same, "the digits of a plate are its shapes from three fifths of the tallest on, terrain beside it "
                              "left out (got" + got + ")");
+    bool ownShape = !glyphs.empty();
+    for (const auto& g : glyphs) ownShape &= cv::norm(g.bitmap, values(g.box) > 120, cv::NORM_INF) == 0.0;
+    allPassed &= check(ownShape, "...and each keeps its own shape until its row stands, two of one size among them");
 }
 
 // --- a read that goes on from what is there ---

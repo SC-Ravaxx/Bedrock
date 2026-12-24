@@ -98,7 +98,7 @@ public:
     inline static const double OCR_MIN_PIN = BEDROCK_BAR("SCMINER_OCR_PIN", 0.65);
 
     struct Glyph {
-        cv::Mat bitmap;   // GLYPH_H x GLYPH_W, CV_32F, 0..1
+        cv::Mat bitmap;   // GLYPH_H x GLYPH_W, CV_32F, 0..1 (the shape's own mask until its row stands)
         cv::Rect box;     // where it sat in the input image
         double aspect;    // original width / height
         double fill;      // share of the box the strokes cover
@@ -208,13 +208,6 @@ public:
     // segment, while text and instruments stay silent
     static bool markerLikely(const cv::Mat& bgr);
 
-    // How much the strip left of a digit row - given as its bounding box in
-    // a picture whose colourfulness and brightness are handed in - looks
-    // like the map pin. The locator asks this of every row BEFORE cutting a
-    // crop and running the full reader over it: the answer costs a few
-    // microseconds, the probe a few milliseconds, and most rows are terrain.
-    static double pinScoreForRow(const cv::Mat& chroma, const cv::Mat& bright, const cv::Rect& row);
-
     // The vertical resolution every template, every pixel floor and every
     // ceiling in this reader and in the locator were measured at (a 5120x1440
     // viewport). The game scales its HUD with the height of the picture: on a
@@ -237,14 +230,6 @@ public:
     // at 1.5x (see the setting's definition for the numbers).
     static void setReadAtNativeScale(bool native);
     static bool readAtNativeScale();
-    // The bar that gate applies. Judged from the locator's own row boxes it
-    // is blind: real markers score 31-49 % where the probe then finds 92 %,
-    // and terrain rows score up to 74 % - the locator's boxes are a different
-    // height from the digit boxes the reader finds, and the pin template is
-    // scaled by that height. At 0.45 a night clip drops from 22 to 6
-    // readings. So the gate is OFF (0) and only reports in the trace;
-    // SCMINER_PIN_GATE sets a bar to try.
-    inline static const double PIN_GATE = BEDROCK_BAR("SCMINER_PIN_GATE", 0.0);
     // How many candidate rows a frame gets probed with the full reader.
     // Rows are probed longest and tallest first, and a marker is usually a
     // long, tall row - but a small, distant "25,440" whose 2 had merged

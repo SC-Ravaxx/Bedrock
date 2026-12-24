@@ -1150,8 +1150,6 @@ std::vector<cv::Rect> ScreenCapture::locateAtReferenceScale(const cv::Mat& image
     std::vector<cv::Rect> results;
     struct Candidate { cv::Rect rect; cv::Rect row; bool lump; };
     std::vector<Candidate> candidates;
-    // The frame's colourfulness and brightness, for the pin gate below
-    const cv::Mat chroma = high - low;
 
     // Turns whatever rows have been collected into verified marker rects
     auto verifyRows = [&]() {
@@ -1244,26 +1242,8 @@ std::vector<cv::Rect> ScreenCapture::locateAtReferenceScale(const cv::Mat& image
             if (probesLeft <= 0) break;
             const cv::Rect& r = candidate.rect;
 
-            // The cheap question first: is there anything pin-shaped left
-            // of this row? Judged from the frame's own channels, in
-            // microseconds. Measured on live footage: 35-38 candidate rows
-            // per frame, 3 of them markers; the full reader on all of them
-            // costs 110-125 ms of a 165 ms frame. The bar sits well
-            // under the probe's, which asks the same question again of the
-            // row the reader finds.
-            const double gate = GlyphReader::pinScoreForRow(chroma, high, candidate.row);
-            if (gate < GlyphReader::PIN_GATE) {
-                if (traceLocate) {
-                    std::cerr << "  [locate]   row " << candidate.row.x << "," << candidate.row.y << " "
-                              << candidate.row.width << "x" << candidate.row.height << " gate "
-                              << static_cast<int>(gate * 100) << "% - not probed" << std::endl;
-                }
-                continue;
-            }
-            if (traceLocate) {
-                std::cerr << "  [locate]   row " << candidate.row.x << "," << candidate.row.y << " gate "
-                          << static_cast<int>(gate * 100) << "%" << std::endl;
-            }
+            // (No cheaper look for the pin first: by the locator's own row boxes real markers score 31-49 % where the
+            // probe finds 92 %, terrain up to 74 % - a bar of 45 % took a night clip from 22 readings to 6)
 
             // Verify on a slightly wider crop: sideways generously, downwards
             // hardly at all. The pin stands two digit-heights to the LEFT, and a

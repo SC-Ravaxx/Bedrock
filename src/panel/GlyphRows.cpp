@@ -387,6 +387,7 @@ std::vector<RowCandidate> collectRows(const Scene& scene, bool requirePin, doubl
 
             RowCandidate row;
             row.glyphs = std::move(rowGlyphs);
+            for (GlyphReader::Glyph& glyph : row.glyphs) glyph.bitmap = normaliseGlyph(glyph.bitmap);
             row.sceneScale = scene.scale;
             row.scenePad = scene.pad;
             row.channel = channel.name;
