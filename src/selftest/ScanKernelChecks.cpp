@@ -309,14 +309,16 @@ bool sameReading(const GlyphReader::Reading& a, const GlyphReader::Reading& b) {
     return same;
 }
 
-// The three markers the build carries in one search area: `turned` with the digits mirrored behind the pin, which reads
-// as no value and takes every way the reader has; `light` dims them, as a plate at night
+constexpr std::pair<const char*, const wchar_t*> MARKERS[] = {{"canopy_marker_60000.png", L"SELFTEST_MARKER_CANOPY"},
+                                                              {"lamp_marker_3170.png", L"SELFTEST_MARKER_LAMP"},
+                                                              {"mfd_marker_15420.png", L"SELFTEST_MARKER_MFD"}};
+
+// The markers the build carries in one search area: `turned` with the digits mirrored behind the pin, which reads as no
+// value; `light` dims them, as a plate at night
 cv::Mat areaWithMarkers(bool turned, double light) {
     cv::Mat area(480, 652, CV_8UC3, cv::Scalar(18, 14, 10));
     int top = 40;
-    for (const auto& [file, resource] : {std::pair("canopy_marker_60000.png", L"SELFTEST_MARKER_CANOPY"),
-                                         std::pair("lamp_marker_3170.png", L"SELFTEST_MARKER_LAMP"),
-                                         std::pair("mfd_marker_15420.png", L"SELFTEST_MARKER_MFD")}) {
+    for (const auto& [file, resource] : MARKERS) {
         cv::Mat marker = testPicture(file, resource).clone();
         if (marker.empty() || marker.cols + 200 > area.cols || top + marker.rows > area.rows) continue;
         if (turned) {
@@ -330,46 +332,99 @@ cv::Mat areaWithMarkers(bool turned, double light) {
     return area;
 }
 
-// Each label of such areas read with its row hint and without, as a read's two passes do: afresh, and going on from the
-// probe and from the first pass
+// A read's two passes over a crop - with its row hint, then without - made afresh and going on from the probe and from the
+// first pass, and how often each way the reader has was taken in the first
+class ReadsGoingOn {
+public:
+    explicit ReadsGoingOn(const GlyphReader& reader) : reader_(reader), known_(analyzer_.knownSignatures()) {}
+
+    void add(const cv::Mat& crop, const cv::Rect& hint, const SCMiner::ProbedCrop* probed) {
+        SCMiner::PassShare shared, afresh, afreshAgain;
+        const auto first = pass(crop, &hint, probed, shared), firstAfresh = pass(crop, &hint, nullptr, afresh);
+        withProbe += probed != nullptr;
+        whole += shared.whole.has_value();
+        lifted += shared.lifted.has_value();
+        gridRead += first.second.grid;
+        gridFailed += shared.gridFailed[0] || shared.gridFailed[1];
+        const auto second = pass(crop, nullptr, nullptr, shared), secondAfresh = pass(crop, nullptr, nullptr, afreshAgain);
+        same += first.first == firstAfresh.first && sameReading(first.second, firstAfresh.second) &&
+                second.first == secondAfresh.first && sameReading(second.second, secondAfresh.second);
+        crops++;
+    }
+
+    int crops = 0, same = 0, withProbe = 0, whole = 0, lifted = 0, gridRead = 0, gridFailed = 0;
+
+private:
+    std::pair<std::optional<int>, GlyphReader::Reading> pass(const cv::Mat& crop, const cv::Rect* hint,
+                                                             const SCMiner::ProbedCrop* probed,
+                                                             SCMiner::PassShare& share) {
+        GlyphReader::Reading reading;
+        const auto value = reader_.readOnce(crop, &reading, [this](int v) { return analyzer_.isSingleSignature(v); }, &known_,
+                                            [this](int v) { return analyzer_.isKnownSignature(v); }, hint, probed, share);
+        return {value, reading};
+    }
+
+    const GlyphReader& reader_;
+    SCMiner::SignatureAnalyzer analyzer_;
+    std::vector<int> known_;
+};
+
+// The build's markers changed so that the reader takes its last ways: the gaps between the digits filled, down to the
+// row's foot or not quite, which leaves the lamp's to the grid; and far too dark beside something bright that the row hint
+// caught, which only the lifted look reads
+void readChangedMarkers(ReadsGoingOn& reads) {
+    for (const auto& [file, resource] : MARKERS) {
+        const cv::Mat marker = testPicture(file, resource);
+        if (marker.empty()) continue;
+        GlyphReader::Trace trace;
+        const auto glyphs = GlyphReader::extractGlyphs(marker, &trace);
+        const cv::Point margin(trace.pad, trace.pad);   // the reader works with one, and its boxes carry it
+        cv::Rect row;
+        for (const auto& g : glyphs) row |= g.box - margin;
+        auto add = [&](const cv::Mat& crop, const cv::Rect& hint) {
+            std::shared_ptr<const SCMiner::ProbedCrop> probed;
+            GlyphReader::extractGlyphs(crop, nullptr, true, GlyphReader::PIN_MIN_NCC_STRICT, &hint, &probed);
+            reads.add(crop, hint, probed.get());
+        };
+        for (int open : {0, 1}) {
+            cv::Mat filled = marker.clone();
+            for (size_t i = 1; i < glyphs.size(); i++) {
+                const int from = glyphs[i - 1].box.br().x - margin.x - 2, to = glyphs[i].box.x - margin.x;
+                filled(cv::Rect(from, row.y, to - from, row.height - open)).setTo(cv::Scalar(250, 252, 248));
+            }
+            add(filled, row);
+        }
+        cv::Mat dark;
+        marker.convertTo(dark, -1, 0.13, 0.0);
+        const cv::Rect bright(marker.cols / 4, marker.rows - 14, marker.cols / 2, 14);
+        dark.rowRange(bright.y, bright.br().y).setTo(cv::Scalar(60, 170, 250));
+        add(dark, bright);
+    }
+}
+
+// Every label the locator hands out in areas with those markers, with its own probe, and the changed ones
 void checkReadGoesOn(bool& allPassed, const GlyphReader& reader) {
-    SCMiner::SignatureAnalyzer analyzer;
-    const std::vector<int> known = analyzer.knownSignatures();
-    auto isSignature = [&](int v) { return analyzer.isSingleSignature(v); };
-    auto isSum = [&](int v) { return analyzer.isKnownSignature(v); };
-    int labels = 0, handed = 0, same = 0, wholeKept = 0, gridKept = 0;
+    ReadsGoingOn reads(reader);
     for (bool turned : {false, true}) {
         for (double light : {1.0, 0.45}) {
             const cv::Mat area = areaWithMarkers(turned, light);
             SCMiner::ScreenCapture capture;
             for (const cv::Rect& label : capture.locateSignatureLabels(area, 12)) {
-                const auto row = capture.rowOf(label);
-                if (!row) continue;
-                const cv::Rect hint = *row - label.tl();
-                const cv::Mat crop = area(label).clone();
-                const auto probed = capture.takeProbed(label);
-                auto readOf = [&](const cv::Rect* hinted, const SCMiner::ProbedCrop* from, SCMiner::PassShare& share) {
-                    GlyphReader::Reading reading;
-                    const auto value = reader.readOnce(crop, &reading, isSignature, &known, isSum, hinted, from, share);
-                    return std::make_pair(value, reading);
-                };
-                SCMiner::PassShare shared, afresh, afreshAgain;
-                const auto first = readOf(&hint, probed.get(), shared), firstAfresh = readOf(&hint, nullptr, afresh);
-                wholeKept += shared.whole.has_value();
-                gridKept += shared.gridFailed[0] || shared.gridFailed[1];
-                const auto second = readOf(nullptr, nullptr, shared), secondAfresh = readOf(nullptr, nullptr, afreshAgain);
-                same += first.first == firstAfresh.first && sameReading(first.second, firstAfresh.second) &&
-                        second.first == secondAfresh.first && sameReading(second.second, secondAfresh.second);
-                handed += probed != nullptr;
-                labels++;
+                if (const auto row = capture.rowOf(label)) {
+                    reads.add(area(label).clone(), *row - label.tl(), capture.takeProbed(label).get());
+                }
             }
         }
     }
-    allPassed &= check(labels > 0 && same == labels && handed > 0 && wholeKept > 0 && gridKept > 0,
+    readChangedMarkers(reads);
+    allPassed &= check(reads.crops > 0 && reads.same == reads.crops && reads.withProbe > 0 && reads.whole > 0 &&
+                           reads.lifted > 0 && reads.gridRead > 0 && reads.gridFailed > 0,
                        "a read that goes on from the locator's probe and from its own first pass is the read made "
-                       "afresh: " + std::to_string(same) + " of " + std::to_string(labels) + " labels (" +
-                           std::to_string(handed) + " with a probe, " + std::to_string(wholeKept) +
-                           " with the whole crop looked at, " + std::to_string(gridKept) + " with the grid tried)");
+                       "afresh: " + std::to_string(reads.same) + " of " + std::to_string(reads.crops) + " crops (" +
+                           std::to_string(reads.withProbe) + " with a probe; the whole crop looked at in " +
+                           std::to_string(reads.whole) + ", lifted in " + std::to_string(reads.lifted) +
+                           ", read by the grid in " + std::to_string(reads.gridRead) + ", not even by that in " +
+                           std::to_string(reads.gridFailed) + ")");
 }
 
 }  // namespace
