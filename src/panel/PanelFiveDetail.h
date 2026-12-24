@@ -96,6 +96,20 @@ cv::Rect bandOf(const cv::Size& frame);
 cv::Rect turretBandOf(const cv::Size& frame);
 Column findColumn(const cv::Mat& ink, const cv::Rect& part, const std::vector<double>& scales);
 Column findColumnOf(const cv::Mat& shape, const cv::Mat& ink, const cv::Rect& part, const std::vector<double>& scales);
+// ...its search at half size: each template's best match in the picture, as cv::matchTemplate (TM_CCOEFF_NORMED) and
+// cv::minMaxLoc find it - with `tiles` by matchByTiles, and only what that leaves by them. One not smaller than the
+// picture is not matched (taken[i] false). How many matchByTiles told
+int matchSizes(const cv::Mat& picture, std::vector<cv::Mat> templs, std::vector<double>& scores,
+               std::vector<cv::Point>& at, std::vector<char>& taken, bool tiles);
+
+// TileMatch.cpp: the best match of each shape in a picture of floats, one Fourier transform of the picture for all of
+// them; not found for a shape it cannot tell it of. Only where net::cpuHasAvx()
+struct TileMatch {
+    bool found = false;
+    double score = 0;
+    cv::Point at;
+};
+std::vector<TileMatch> matchByTiles(const cv::Mat& picture, const std::vector<cv::Mat>& shapes);
 // ...and the panel's column beside the reticle: the first labels, or the other ones where the first stand at `bar`
 // under `sureBar` and the line reader reads those; `note` says which
 Column besideColumn(const cv::Mat& bgr, const cv::Mat& ink, const cv::Rect& band, const std::vector<double>& scales,

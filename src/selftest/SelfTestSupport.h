@@ -308,6 +308,8 @@ void checkFiveListToRecord(bool& allPassed);
 void checkBerylRows(bool& allPassed);
 // Bedrock's own inference engine on the three nets the program carries (src/net/; NetChecks.cpp)
 void checkNet(bool& allPassed);
+// what a look for the 5.0 panel does to spare the processor, against the plain way (LookCostChecks.cpp)
+void checkLookCost(bool& allPassed);
 void checkBreakModel(bool& allPassed);
 void checkFivePanel(bool& allPassed);
 void checkQualitySlider(bool& allPassed);

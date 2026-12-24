@@ -34,6 +34,7 @@
 #include <vector>
 
 #include "PanelFiveDetail.h"
+#include "../net/NetKernels.h"
 
 namespace SCMiner {
 
@@ -289,6 +290,11 @@ cv::Mat sized(const cv::Mat& shape, double s) {
     return out;
 }
 
+// Whether a template is matched in a part of the ink: one smaller than the part
+bool smallerThan(const cv::Mat& part, const cv::Mat& templ) {
+    return !templ.empty() && templ.cols < part.cols && templ.rows < part.rows;
+}
+
 // findColumn's matches side by side (speed round 1, 8 December 2026): each
 // template matched in its own part of the ink on a thread of its own - an
 // OpenCV loop met inside another runs on the thread it is met on - its best
@@ -305,7 +311,7 @@ void matchSideBySide(const std::vector<cv::Mat>& parts, const std::vector<cv::Ma
         for (int i = range.start; i < range.end; i++) {
             const cv::Mat& part = parts[(size_t)i];
             const cv::Mat& templ = templs[(size_t)i];
-            if (templ.empty() || templ.cols >= part.cols || templ.rows >= part.rows) continue;
+            if (!smallerThan(part, templ)) continue;
             cv::Mat result;
             cv::matchTemplate(part, templ, result, cv::TM_CCOEFF_NORMED);
             cv::minMaxLoc(result, nullptr, &scores[(size_t)i], nullptr, &at[(size_t)i]);
@@ -337,6 +343,33 @@ cv::Rect turretBandOf(const cv::Size& frame) {
     return part & cv::Rect(0, 0, frame.width, frame.height);
 }
 
+int matchSizes(const cv::Mat& picture, std::vector<cv::Mat> templs, std::vector<double>& scores,
+               std::vector<cv::Point>& at, std::vector<char>& taken, bool tiles) {
+    const size_t n = templs.size();
+    std::vector<TileMatch> found(n);
+    if (tiles) found = matchByTiles(picture, templs);
+    int told = 0;
+    bool left = false;   // whether one is still to be matched
+    for (size_t i = 0; i < n; i++) {
+        if (found[i].found) {
+            templs[i] = cv::Mat();
+            told++;
+        }
+        left = left || smallerThan(picture, templs[i]);
+    }
+    scores.assign(n, 0);
+    at.assign(n, cv::Point());
+    taken.assign(n, 0);
+    if (left) matchSideBySide(std::vector<cv::Mat>(n, picture), templs, scores, at, taken);
+    for (size_t i = 0; i < n; i++) {
+        if (!found[i].found) continue;
+        scores[i] = found[i].score;
+        at[i] = found[i].at;
+        taken[i] = 1;
+    }
+    return told;
+}
+
 // The label column over a part of the frame's ink, at the sizes given:
 // coarse at half size, then about the best place at full size
 Column findColumn(const cv::Mat& ink, const cv::Rect& part, const std::vector<double>& scales) {
@@ -353,16 +386,14 @@ Column findColumnOf(const cv::Mat& shape, const cv::Mat& ink, const cv::Rect& pa
     double coarseScale = 0;
     cv::Point coarseAt;
     double coarseScore = -1;
-    // every size side by side, then taken in turn (matchSideBySide)
+    // every size matched, then taken in turn (matchSizes)
+    static const bool tiles = net::cpuHasAvx();
     std::vector<cv::Mat> templs, parts;
-    for (double s : scales) {
-        templs.push_back(sized(shape, s * COARSE));
-        parts.push_back(half);
-    }
+    for (double s : scales) templs.push_back(sized(shape, s * COARSE));
     std::vector<double> scores;
     std::vector<cv::Point> places;
     std::vector<char> taken;
-    matchSideBySide(parts, templs, scores, places, taken);
+    matchSizes(half, templs, scores, places, taken, tiles);
     for (size_t i = 0; i < scales.size(); i++) {
         const double s = scales[i];
         if (!taken[i]) continue;
