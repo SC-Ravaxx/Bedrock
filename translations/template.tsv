@@ -1,4 +1,4 @@
-# Bedrock - the file to start a translation from (Bedrock 3.2.0, 2,727 texts)
+# Bedrock - the file to start a translation from (Bedrock 3.2.1, 2,733 texts)
 #
 # Translated by:
 #
@@ -5158,6 +5158,24 @@ Version {0}  ·  Changes since your previous version
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 24 December	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Linux: The overlay takes clicks while the game is not in front: Live, Full,	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+moving and closing it. Under KDE Plasma it took none at all.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Thanks to CUP!	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Linux: Over a game running on the Wayland desktop itself, clicks no	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+longer go through the overlay: Bedrock can’t see there whether the game	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+is in front.	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 Thanks to everyone who gave feedback and to everyone who joined the	
