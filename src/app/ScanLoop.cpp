@@ -1,9 +1,26 @@
 // The live scan's round (processScanWithGUI): capture, find, read and show a
 // signature, the second reader's looks, and logScan's line in debug/scan_log.csv.
 #include "AppInternal.h"
+#include "ProcessCpu.h"
 #include "ShipReadouts.h"
 
 namespace SCMiner {
+
+namespace app_detail {
+
+const DebugCsv SCAN_LOG{
+    "scan_log",
+    "time,slot,result,value,confidence,agreement,scan_ms,capture_ms,record_ms,track_ms,"
+    "locate_ms,pin_slid,interval_ms,found,best_pin,off_x,off_y,outside,second,second_ms,ship,font,place,cpu_ms",
+    SCAN_LOG_MAX_BYTES};
+
+std::string scanLogEnd(double cpuMs, int replayFrame) {
+    std::string end = "," + std::to_string(std::lround(cpuMs));
+    if (replayFrame >= 0) end += "," + std::to_string(replayFrame);
+    return end;
+}
+
+}  // namespace app_detail
 
 // Appends one line per live scan to debug/scan_log.csv. The image ring
 // buffer only holds the last 40 captures, so this log is the durable
@@ -19,13 +36,8 @@ void Application::logScan(int slot, const std::string& result, int value,
     // from an older build has fewer columns; appending to it would leave both
     // halves unreadable, so it is put aside and started over too. Both are
     // looked at every 500 lines, not on every one.
-    static const DebugCsv LOG{
-        "scan_log",
-        "time,slot,result,value,confidence,agreement,scan_ms,capture_ms,record_ms,track_ms,"
-        "locate_ms,pin_slid,interval_ms,found,best_pin,off_x,off_y,outside,second,second_ms,ship,font,place",
-        SCAN_LOG_MAX_BYTES};
     std::ofstream log;
-    if (!openDebugCsv(log, LOG, scanLogLines_++ % 500 == 0)) return;
+    if (!openDebugCsv(log, SCAN_LOG, scanLogLines_++ % 500 == 0)) return;
 
     log << timeStamp("%H:%M:%S") << "," << slot << "," << result << "," << value << ","
         << static_cast<int>(confidence) << "," << agreement << ","
@@ -39,11 +51,12 @@ void Application::logScan(int slot, const std::string& result, int value,
     else log << ",,";
     log << "," << scanLine_.line << "," << static_cast<int>(scanLine_.lineMs);
     log << "," << shipModel_ << "," << scanLine_.font << "," << placeLine_;
+    int replayFrame = -1;
 #ifdef BEDROCK_DEV_TOOLS
     // the recording's frame on show, while one is replayed (SCMINER_REPLAY)
-    if (ScreenCapture::replayFrame() >= 0) log << "," << ScreenCapture::replayFrame();
+    replayFrame = ScreenCapture::replayFrame();
 #endif
-    log << "\n";
+    log << scanLogEnd(scanLine_.cpuMs, replayFrame) << "\n";
 
     // Anything but a blank screen counts as the player being at work,
     // and puts the scan back to full speed on the very next round.
@@ -113,6 +126,7 @@ void Application::processScanWithGUI() {
     // zero because not every scan runs all of them, and carrying the last
     // scan's figure into a stage that never ran is how a log starts lying.
     const auto scanStart = std::chrono::steady_clock::now();
+    const double cpuAtStart = processCpuMs();
     scanLine_ = ScanLogLine{};
     auto msSince = [](std::chrono::steady_clock::time_point t) {
         return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t).count();
@@ -188,6 +202,7 @@ void Application::processScanWithGUI() {
     // A line of scan_log.csv with the scan's time up to it: every way out of the scan logs through here
     auto logLine = [&](const std::string& result, int value, double conf, int agree) {
         scanLine_.scanMs = msSince(scanStart);
+        scanLine_.cpuMs = processCpuMs() - cpuAtStart;
         logScan(debugSlot, result, value, conf, agree);
     };
 

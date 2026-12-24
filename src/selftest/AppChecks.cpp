@@ -674,6 +674,19 @@ void checkAppServices(bool& allPassed) {
                            "App: rock_readings.csv past 20 MB is put aside as rock_readings.old.csv and starts "
                            "over, at 20 MB it is kept");
     }
+    // ---- scan_log.csv: the scan's processor time is its last column ----
+    {
+        const std::string header = App::SCAN_LOG.header;
+        allPassed &= check(header == "time,slot,result,value,confidence,agreement,scan_ms,capture_ms,record_ms,"
+                                     "track_ms,locate_ms,pin_slid,interval_ms,found,best_pin,off_x,off_y,outside,"
+                                     "second,second_ms,ship,font,place,cpu_ms" &&
+                               std::count(header.begin(), header.end(), ',') == 23,
+                           "App: scan_log.csv has 24 columns, those it had in their order and cpu_ms behind them");
+        allPassed &= check(App::scanLogEnd(151.6, -1) == ",152" && App::scanLogEnd(0.0, -1) == ",0" &&
+                               App::scanLogEnd(151.6, 57) == ",152,57" && App::scanLogEnd(31.2, 0) == ",31,0",
+                           "App: a scan's line ends with its processor time in whole milliseconds, a replayed "
+                           "recording's frame only behind it");
+    }
     // ---- a refinery quote as it is sent: the app's and the dev tool's ----
     [&] {
         SCMiner::RefineryPanel panel;

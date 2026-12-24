@@ -1177,6 +1177,7 @@ private:
         double recordMs = 0.0;    // handing the frame to ffmpeg
         double trackMs = 0.0;     // camera motion + following the lock
         double locateMs = 0.0;    // finding the marker in the picture
+        double cpuMs = 0.0;       // the whole scan's processor time, every thread of the process (processCpuMs)
         // Where the marker that was read sat, against the aim box the player
         // marked. off_x/off_y is its centre against the box's centre; outside is
         // how far it reached past the box's edge, 0 while it is inside.

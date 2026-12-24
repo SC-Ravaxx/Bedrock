@@ -251,6 +251,12 @@ constexpr int LIST_TRIES_RUNNING = 8;
 // RockFeed.cpp
 extern const DebugCsv ROCK_READINGS_LOG;
 
+// ScanLoop.cpp
+extern const DebugCsv SCAN_LOG;
+// The end of a line of it: the last column, cpu_ms, and behind it the replayed
+// recording's frame, which the header does not name (-1: none)
+std::string scanLogEnd(double cpuMs, int replayFrame);
+
 // ContentsJob.cpp
 // (rock_lists.csv is a developer build's: a release has nothing to write)
 #ifdef BEDROCK_DEV_TOOLS
