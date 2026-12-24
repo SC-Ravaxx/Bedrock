@@ -102,6 +102,14 @@ bool gameRunning();
 // The game's exe - and under Wine its process's name: the exe's, cut to the
 // kernel's 15 letters, which leave it whole
 inline constexpr const char* GAME_EXE = "StarCitizen.exe";
+#ifdef _WIN32
+// Windows' two process lists: the basic one (names and ids, from Windows 11
+// 24H2) and the full one every Windows has, each process with its threads
+enum class ProcessList { Basic, Full };
+// The ids of the processes of `list` named as one of `exes`, case aside, in
+// the list's order; false where Windows does not give that list
+bool listedIds(ProcessList list, std::initializer_list<const wchar_t*> exes, std::vector<unsigned long>& ids);
+#endif
 // The ids of the running processes whose exe is one of `exes`, case aside:
 // one walk of Windows' process list. None outside Windows (gameRunning asks
 // /proc there)
