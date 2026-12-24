@@ -78,6 +78,9 @@ struct LastEdge {
     int looks = 0;
 };
 LastEdge g_lastEdge;
+// A look's ink: the whole search's, that at the last column's place and that
+// in the labels' colour
+five_detail::InkCanvas g_wholeInk, g_inkAtLast, g_colouredInk;
 
 }  // namespace
 
@@ -86,6 +89,25 @@ namespace five_detail {
 double envOr(const char* name, double fallback) {
     const char* set = DEV_ENV(name);
     return set ? std::atof(set) : fallback;
+}
+
+// Made anew for every look, 29.5 MB at 5120x1440, they were 5 ms of one with
+// no panel, 15 once the run had seen one (24 December 2026). calloc's memory
+// costs nothing where nobody writes.
+cv::Mat InkCanvas::blackBut(const cv::Size& size, const std::vector<cv::Rect>& parts) {
+    if (size != size_) {
+        size_ = cv::Size();
+        written_.clear();
+        floats_.reset(static_cast<float*>(std::calloc((size_t)size.width * size.height, sizeof(float))));
+        if (!floats_) CV_Error(cv::Error::StsNoMem, "no memory for a look's ink");
+        size_ = size;
+    }
+    cv::Mat ink(size, CV_32F, floats_.get());
+    for (const cv::Rect& part : written_) {
+        if (std::find(parts.begin(), parts.end(), part) == parts.end()) ink(part).setTo(0);
+    }
+    written_ = parts;
+    return ink;
 }
 
 }  // namespace five_detail
@@ -134,7 +156,7 @@ cv::Mat inkAtLastColumn(const cv::Mat& bgr, double screen, const cv::Rect& band,
                                            (int)std::lround((firstLabels().shape.cols + 2 * ROOM) * s),
                                            (int)std::lround((COLUMN_H + 2 * ROOM) * s)));
     if (part.area() <= 0 || where.area() <= 0) return cv::Mat();
-    cv::Mat ink = cv::Mat::zeros(bgr.size(), CV_32F);
+    cv::Mat ink = g_inkAtLast.blackBut(bgr.size(), {part});
     inkOf(bgr(part), screen).copyTo(ink(part));
     const Column found = findColumn(ink, where, scales);
     if (found.score < sure) return cv::Mat();
@@ -183,7 +205,7 @@ Column columnByColour(const cv::Mat& bgr, const cv::Mat& ink, const Column& foun
     const cv::Rect part =
         onBand(cv::Rect(where.x - reach, where.y - reach, where.width + 2 * reach, where.height + 2 * reach));
     if (where.area() <= 0 || part.area() <= 0 || (part & cv::Rect(0, 0, ink.cols, ink.rows)) != part) return found;
-    cv::Mat coloured = cv::Mat::zeros(bgr.size(), CV_32F);
+    cv::Mat coloured = g_colouredInk.blackBut(bgr.size(), {part});
     colourInkOf(bgr(part), ink(part), g_labelColour.bgr).copyTo(coloured(part));
     const Column there = findColumn(coloured, where, scales);
     // From 0.65 on (reader round 12): on his session of 2 December 2026
@@ -394,7 +416,7 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
     const cv::Mat inkThere = inkAtLastColumn(bgr, screen, band, scales, sureColumn, atLast);
     const bool there = !inkThere.empty();
     const cv::Mat ink = there ? inkThere : [&] {
-        cv::Mat all = cv::Mat::zeros(bgr.size(), CV_32F);
+        cv::Mat all = g_wholeInk.blackBut(bgr.size(), {turretBand, band});
         if (turretBand.area() > 0) inkOf(bgr(turretBand), screen).copyTo(all(turretBand));
         inkOf(bgr(band), screen).copyTo(all(band));
         return all;

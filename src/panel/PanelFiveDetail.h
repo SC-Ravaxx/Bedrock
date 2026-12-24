@@ -10,8 +10,10 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdlib>
 #include <fstream>
 #include <map>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -251,6 +253,21 @@ void drawRead(const Line& line, const Reading& read);
 void writeCells(const char* field, const Reading& read, int words);
 // PanelFive.cpp
 double envOr(const char* name, double fallback);
+// A picture of floats as large as the frame for a look's ink, its memory kept from look to look
+class InkCanvas {
+public:
+    // Black but for the parts given, which the caller writes whole: what was written before and is not among them is
+    // made black again
+    cv::Mat blackBut(const cv::Size& size, const std::vector<cv::Rect>& parts);
+
+private:
+    struct Freed {
+        void operator()(float* floats) const { std::free(floats); }
+    };
+    std::unique_ptr<float[], Freed> floats_;
+    cv::Size size_;                    // of the picture in floats_
+    std::vector<cv::Rect> written_;    // its parts that may not be black
+};
 // FiveBench.cpp
 std::string wordsOf(const char* name, const Line& line, double labelsX, double s);
 // FiveLineText.cpp

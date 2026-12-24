@@ -3,7 +3,8 @@
 // size's best match on ink made in code - the sizes, bands and column shapes of a look at three heights of the screen -
 // against cv::matchTemplate and cv::minMaxLoc, score and place alike; on pictures whose sizes the tiles leave to those
 // two; and without the tiles, as on a CPU that has no AVX. The look's own thread: what a look and the finder's net
-// deal out to OpenCV's threads, and the ink's half size in pieces against cv::resize.
+// deal out to OpenCV's threads, and the ink's half size in pieces against cv::resize. The ink's pictures kept from look
+// to look (InkCanvas in src/panel/PanelFive.cpp).
 #include "SelfTestSupport.h"
 
 #include "EmbeddedData.h"
@@ -239,12 +240,40 @@ void checkLookOnItsThread(bool& allPassed) {
                            std::to_string(alone) + " loops, " + std::to_string(dealt) + " with no thread count)");
 }
 
+// A look's ink picture, written in one part after another: black outside the last one, in the memory of the first; and
+// black all over in another size
+void checkInkCanvas(bool& allPassed) {
+    five::InkCanvas canvas;
+    const cv::Size size(640, 360), other(320, 200);
+    const cv::Rect first(20, 30, 200, 100), second(150, 90, 300, 200), third(500, 10, 40, 40);
+    const float* memory = nullptr;
+    bool black = true, kept = true;
+    float ink = 1;
+    for (const std::vector<cv::Rect>& parts : std::vector<std::vector<cv::Rect>>{{first, third}, {second}, {second}, {first, third}, {}}) {
+        cv::Mat picture = canvas.blackBut(size, parts), expected = cv::Mat::zeros(size, CV_32F);
+        for (const cv::Rect& part : parts) {
+            picture(part).setTo(ink);
+            expected(part).setTo(ink++);
+        }
+        black = black && sameFloats(picture, expected);
+        kept = kept && (!memory || picture.ptr<float>() == memory);
+        memory = picture.ptr<float>();
+    }
+    canvas.blackBut(size, {second})(second).setTo(ink);
+    const bool anew = sameFloats(canvas.blackBut(other, {}), cv::Mat::zeros(other, CV_32F)) &&
+                      sameFloats(canvas.blackBut(size, {}), cv::Mat::zeros(size, CV_32F));
+    allPassed &= check(black && kept && anew,
+                       "a look's ink picture is black outside the parts the look wrote, whatever the looks before wrote, in "
+                       "the same memory" + std::string(black ? "" : " (got ink left over)") + (kept ? "" : " (got new memory)"));
+}
+
 }  // namespace
 
 void checkLookCost(bool& allPassed) {
     checkLabelColumnTiles(allPassed);
     checkHalfSize(allPassed);
     checkLookOnItsThread(allPassed);
+    checkInkCanvas(allPassed);
 }
 
 }  // namespace selftest_detail
