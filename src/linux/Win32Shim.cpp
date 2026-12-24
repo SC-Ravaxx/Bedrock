@@ -264,6 +264,16 @@ protected:
         if (e->type() == QEvent::WinIdChange && internalWinId() && h_->alive()) applyInputTransparency(h_);
         return QWidget::event(e);
     }
+    // A window out of the window manager's hands goes to the top of X11's stack each time X maps it. Qt 6.2 (the
+    // AppImage's) maps a once managed window only after the manager's WM_STATE (ICCCM 4.1.4), so SetWindowPos' raise
+    // came first and was lost - under KWin the overlay then lay below KWin's window over the whole desktop.
+    bool nativeEvent(const QByteArray& type, void* message, qintptr* result) override {
+        if (type == "xcb_generic_event_t" && h_->alive() && bypassesWm(h_) &&
+            (static_cast<const xcb_generic_event_t*>(message)->response_type & ~0x80) == XCB_MAP_NOTIFY) {
+            raise();
+        }
+        return QWidget::nativeEvent(type, message, result);
+    }
     void closeEvent(QCloseEvent* e) override {
         // The procedure decides: Bedrock's windows hide or destroy
         // themselves in WM_CLOSE, so Qt is never the one to close them
