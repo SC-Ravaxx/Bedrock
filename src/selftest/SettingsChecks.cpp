@@ -209,14 +209,20 @@ static void checkHeldProgram(bool& allPassed) {
     int walks = 0;
     DWORD running = pi.dwProcessId;
     SCMiner::LauncherStart::HeldProgram program([&] { walks++; return running; });
-    const bool held = started && program.up() && program.up() && walks == 1;
+    const bool found = started && program.up();
+    const int first = walks;   // the walks of the look that found it
+    const bool held = found && program.up() && walks == first;
     running = 0;
-    const bool stays = program.up() && walks == 1;
+    const bool stays = program.up() && walks == first;
+    // a stand-in whose second walk names nothing: a launcher gone between the walk and the open
+    int movedWalks = 0;
+    SCMiner::LauncherStart::HeldProgram moved([&] { return ++movedWalks == 1 ? pi.dwProcessId : DWORD{0}; });
+    const bool notHeld = started && moved.up() && movedWalks == 2 && !moved.up() && movedWalks == 3;
     if (started) {
         TerminateProcess(pi.hProcess, 0);
         WaitForSingleObject(pi.hProcess, 5000);
     }
-    const bool gone = !program.up() && walks == 2 && !program.up() && walks == 3;
+    const bool gone = !program.up() && walks == first + 1 && !program.up() && walks == first + 2;
     if (started) {
         CloseHandle(pi.hThread);
         CloseHandle(pi.hProcess);
@@ -224,6 +230,9 @@ static void checkHeldProgram(bool& allPassed) {
     allPassed &= check(held && stays && gone,
                        "RSI Launcher: the launcher found is held and the process list not walked again while it "
                        "runs; once it ends the list is walked at once, and at every look while there is none");
+    allPassed &= check(notHeld,
+                       "RSI Launcher: the launcher is held only once a second walk after the open names its id "
+                       "again; otherwise it is looked for again at the next look");
 #else
     (void)allPassed;
 #endif

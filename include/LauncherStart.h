@@ -32,7 +32,8 @@ bool opensNow(bool launcherUp, bool launcherWasUp, bool bedrockUp);
 
 #ifdef _WIN32
 // Whether the program `find` looks for runs, asked at each look: the process
-// found is held and only asked whether it still runs (0.003 ms); `find` walks
+// found is held - once `find` names its id a second time after the open - and
+// only asked whether it still runs (0.003 ms); `find` walks
 // the process list again once that one has ended (up to 5 ms a walk)
 class HeldProgram {
 public:

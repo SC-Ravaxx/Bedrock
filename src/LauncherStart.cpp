@@ -124,6 +124,12 @@ bool HeldProgram::up() {
     if (!id) return false;
     // (one that does not let itself be held is looked for again next time)
     held_ = OpenProcess(SYNCHRONIZE, FALSE, id);
+    // the id once more under its name: while a handle is open Windows gives the id to no other process, so a launcher
+    // that ended between the walk and the open is not held in a stranger's place (it is looked for again next time)
+    if (held_ && find_() != id) {
+        CloseHandle(held_);
+        held_ = nullptr;
+    }
     return true;
 }
 
