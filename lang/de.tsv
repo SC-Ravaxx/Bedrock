@@ -4977,6 +4977,15 @@ Version {0}  ·  Changes since your previous version	Version {0}  ·  Änderunge
 24 December	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Raw ice: Rocks of raw ice show again. The game gives them 0 % resistance	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+and 0.00 instability, like any rock while its scan runs, so since 3.1 Bedrock	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+waited for the scan to end. Now it also reads the ore’s name.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 Linux: The overlay takes clicks while the game is not in front: Live, Full,	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
