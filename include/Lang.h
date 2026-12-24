@@ -8,6 +8,8 @@
 #include <cstddef>
 #include <filesystem>
 #include <initializer_list>
+#include <cstdint>
+#include <istream>
 #include <string>
 #include <vector>
 
@@ -66,10 +68,22 @@ struct Read {
 
 // The language of a file's bytes (UTF-8, with or without a BOM) from now on
 Read use(const std::string& fileBytes, const std::string& code);
+// ...what use() would find in them, the language in use left as it is
+Read inspect(const std::string& fileBytes);
+
+// A language file is at most this
+inline constexpr std::uintmax_t FILE_LIMIT = 4u << 20;
+// Whether a code may name a language file ("zh-CN", "de": letters, digits, - and _)
+bool isCode(const std::string& code);
+// The value of the "# <tag> <value>" line among the comments at the head of a
+// file (up to its first text), `tag` in lower case and matched in any case;
+// "" where there is none
+std::string headValue(std::istream& file, const char* tag);
 
 // lang/<code>.tsv from the data folder (a translator's own file: read alone when
-// it is there), else from beside the program. False, and English, when there is
-// neither or the code is not a file name ("zh-CN", "de": letters, digits, - and _).
+// it is there), else the newer of the server's (data folder, lang/feed) and the
+// one beside the program (LangFeed::fileFor). False, and English, when there is
+// none or the code is not a file name ("zh-CN", "de": letters, digits, - and _).
 bool choose(const std::string& code);
 bool choose(const std::string& code, const std::filesystem::path& dataFolder,
             const std::filesystem::path& programFolder, Read* read = nullptr);
@@ -89,7 +103,8 @@ std::string configured();
 void remember(const std::string& code);
 
 // The languages there are files for: every lang/<code>.tsv in the data
-// folder and beside the program whose code is a file name, sorted, each once
+// folder and beside the program whose code is a file name, and every one of the
+// server's that choose() would read, sorted, each once
 std::vector<std::string> available();
 std::vector<std::string> available(const std::filesystem::path& dataFolder, const std::filesystem::path& programFolder);
 

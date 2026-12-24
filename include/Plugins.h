@@ -108,6 +108,7 @@
 #include <filesystem>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -141,6 +142,16 @@ std::string signedText(const std::string& manifest);
 bool signedBy(const std::string& manifest, const std::string& signature, const std::vector<Key>& keys);
 // The same signature made with a seed (test key, self-test)
 std::string signatureOf(const std::string& manifest, const Key& seed);
+// An SSHSIG (ssh-ed25519, sha512) of `message` in namespace `ns` by one of
+// `keys`, and one made with a seed: what signedBy() and signatureOf() do for a
+// manifest, for whatever else Bedrock signs (LangFeed.h)
+bool signedMessage(const std::string& message, const std::string& signature, std::string_view ns,
+                   const std::vector<Key>& keys);
+std::string signatureIn(const std::string& message, const Key& seed, std::string_view ns);
+// The key of an OpenSSH public key line ("ssh-ed25519 AAAA... name")
+std::optional<Key> keyOfLine(const std::string& line);
+// The SHA-512 of bytes in hex
+std::string sha512Hex(std::string_view bytes);
 
 // A plugin folder, as Bedrock finds it
 struct Info {

@@ -253,6 +253,13 @@ void MinerGUI::setLanguages(const std::vector<std::string>& codes, const std::st
     if (settings_) InvalidateRect(settings_, nullptr, FALSE);
 }
 
+std::wstring MinerGUI::languageFileLine(const std::string& date, bool newerTaken) {
+    const std::wstring day(date.begin(), date.begin() + (std::min)(date.size(), size_t{10}));
+    if (day.empty()) return newerTaken ? tr(L"Newer language file from the next start") : L"";
+    if (newerTaken) return fill(tr(L"Language file of {0}  \u00B7  newer one from the next start"), {day});
+    return fill(tr(L"Language file of {0}"), {day});
+}
+
 void MinerGUI::settingsRoleChosen(int role) {
     if (role < 0 || role >= Colours::ROLE_COUNT) return;
     endSettingsTyping(false);
@@ -1244,11 +1251,13 @@ void MinerGUI::paintSettings(HDC hdc) {
                                               {Lang::nameOf(languagesOffered_[i]), languagesBy_[i]}));
                     }
                 }
+                // the file of the language in use (a new choice has its own line)
+                const bool dated = !later && !languageAtStart_.empty() && !languageFileLine_.empty();
                 // ...and last the way to a language Bedrock does not have yet
                 const std::wstring translate = tr(L"Translate Bedrock into your language");
                 const float translateW = (std::min)(lineWidth(g, translate, noteFont), colW - scaleF(32));
                 const LanguageCard laid = languageCard(leftX, y, colW, scaleF(1), chipWidths,
-                                                       (int)thanks.size() + (later ? 1 : 0), translateW);
+                                                       (int)thanks.size() + (later || dated ? 1 : 0), translateW);
                 card(Gdiplus::RectF(leftX, y, colW, laid.height));
                 cardHead(leftX, y, colW, tr(L"LANGUAGE"), nullptr);
                 for (size_t i = 0; i < codes.size(); i++) {
@@ -1270,6 +1279,11 @@ void MinerGUI::paintSettings(HDC hdc) {
                     g.DrawString(tr(L"Takes effect the next time Bedrock starts"), -1, &noteFont,
                                  Gdiplus::RectF(leftX + scaleF(16), ty, colW - scaleF(32), scaleF(16)),
                                  &oneLine, &faintBrush);
+                }
+                if (dated) {
+                    g.DrawString(languageFileLine_.c_str(), -1, &noteFont,
+                                 Gdiplus::RectF(leftX + scaleF(16), ty, colW - scaleF(32), scaleF(16)), &oneLine,
+                                 &faintBrush);
                 }
                 // faint like the lines above, underlined under its letters as
                 // a link is; lit under the pointer

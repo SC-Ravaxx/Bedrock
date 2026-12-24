@@ -60,6 +60,7 @@
 #include "RefineryShare.h"
 #include "UexMarket.h"
 #include "PluginHost.h"
+#include "LangFeed.h"
 #include <memory>
 
 namespace SCMiner {
@@ -121,7 +122,7 @@ public:
     template <class Jobs>
     static int closeRequests(Jobs& jobs, std::chrono::steady_clock::time_point deadline) {
         jobs.feedbackJob_.finish();
-        return leaveJobsBehindAfter(deadline, jobs.pluginJob_, jobs.crewListJob_, jobs.crewJob_, jobs.linkJob_,
+        return leaveJobsBehindAfter(deadline, jobs.pluginJob_, jobs.langFeedJob_, jobs.crewListJob_, jobs.crewJob_, jobs.linkJob_,
                                     jobs.linkAskJob_, jobs.rockShareJob_, jobs.shareJob_, jobs.stationsJob_,
                                     jobs.uexJob_, jobs.uexShopsJob_, jobs.goalShipsJob_, jobs.uexSendJob_,
                                     jobs.uexDirectoryJob_, jobs.uexMarketJob_, jobs.uexThreadsJob_,
@@ -213,6 +214,14 @@ private:
     std::unique_ptr<MinerGUI> gui_;
     // What the player owns, off the game's log - see BlueprintLibrary
     BlueprintLibrary library_;
+
+    // ---- language files from the server (LangFeed.h; LangFeedService.cpp) ----
+    std::string langFeedUrl_;                       // where the index is; "" nowhere
+    AppJob<LangFeed::Outcome> langFeedJob_;         // a look at it, off the window's thread
+    std::chrono::steady_clock::time_point langFeedDue_{};
+    std::string langAtStart_, langDateAtStart_;     // the language Bedrock started in and its file's date
+    void setUpLangFeed();
+    void serviceLangFeed();
 
     // ---- plugins (PluginHost.h) ----
     std::unique_ptr<Plugins::Host> plugins_;

@@ -185,6 +185,7 @@ int runSelfTest() {
     checkLanguage(allPassed);
     checkLineBreaks(allPassed);
     checkLanguageFaces(allPassed);
+    checkLanguageFeed(allPassed);
     const std::string left = changedSwitches(atStart, switchesNow());
     allPassed &= check(left.empty(), "every area put back the switches it changed: the data folder, the fits generation, "
                                      "the panel's Hyun and tone mapping" +

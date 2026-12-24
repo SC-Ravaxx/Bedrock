@@ -760,7 +760,7 @@ void checkAppServices(bool& allPassed) {
         const std::shared_future<void> answered = answers.get_future().share();
         // stand-ins by the Application's job names
         struct Jobs {
-            SCMiner::AppJob<std::string> feedbackJob_, pluginJob_, crewListJob_, crewJob_, linkJob_, linkAskJob_,
+            SCMiner::AppJob<std::string> feedbackJob_, pluginJob_, langFeedJob_, crewListJob_, crewJob_, linkJob_, linkAskJob_,
                 rockShareJob_, shareJob_, stationsJob_, uexJob_, uexShopsJob_, goalShipsJob_, uexSendJob_,
                 uexDirectoryJob_, uexMarketJob_, uexThreadsJob_, uexVersionsJob_;
         };
@@ -772,7 +772,7 @@ void checkAppServices(bool& allPassed) {
             return std::string("arrived");
         });
         for (SCMiner::AppJob<std::string>* request :
-             {&jobs.pluginJob_, &jobs.crewListJob_, &jobs.crewJob_, &jobs.linkJob_, &jobs.linkAskJob_,
+             {&jobs.pluginJob_, &jobs.langFeedJob_, &jobs.crewListJob_, &jobs.crewJob_, &jobs.linkJob_, &jobs.linkAskJob_,
               &jobs.rockShareJob_, &jobs.shareJob_, &jobs.stationsJob_, &jobs.uexJob_, &jobs.uexShopsJob_,
               &jobs.goalShipsJob_, &jobs.uexSendJob_, &jobs.uexDirectoryJob_, &jobs.uexMarketJob_,
               &jobs.uexThreadsJob_, &jobs.uexVersionsJob_}) {
@@ -786,9 +786,9 @@ void checkAppServices(bool& allPassed) {
         const bool waited = jobs.feedbackJob_.ready();
         const std::optional<std::string> upload = jobs.feedbackJob_.take("[self-test] the feedback message");
         answers.set_value();   // (the requests left behind end now, on their own threads)
-        allPassed &= check(started && left == 16 && waited && upload == std::string("arrived"),
+        allPassed &= check(started && left == 17 && waited && upload == std::string("arrived"),
                            "App: at the close a feedback message the player sent is waited for to its end, past the "
-                           "time limit, and the 16 other requests are left behind at it");
+                           "time limit, and the 17 other requests are left behind at it");
     }();
     // ---- the capture's rectangle back from its region ----
     {

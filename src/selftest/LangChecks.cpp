@@ -5,6 +5,7 @@
 #include "SelfTestSupport.h"
 
 #include "Lang.h"
+#include "LangFeed.h"
 #include "LineBreak.h"
 #include "OrePlaces.h"
 #include "RefineryTerminal.h"
@@ -17,6 +18,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cwchar>
+#include <map>
 #ifndef _WIN32
 #include <sys/stat.h>
 #endif
@@ -593,6 +595,337 @@ void checkDecimalPoint(bool& allPassed) {
                                std::string(text) == "64.16",
                            "figures go with a decimal point, whatever the system's language (got " + std::string(text) +
                                ")");
+    }
+}
+
+// ---- language files from the server (LangFeed.h) ----
+namespace {
+
+namespace Feed = SCMiner::LangFeed;
+
+// A language file as the server would offer it, signed with the test key
+struct Offered {
+    std::string file, signature;
+    Feed::Entry entry;
+};
+
+Offered offered(const std::string& code, const std::string& date, const std::string& file,
+                const char* signNamespace = Feed::SIG_NAMESPACE) {
+    Offered o;
+    o.file = file;
+    o.signature = SCMiner::Plugins::signatureIn(Feed::signedText(code, date, file),
+                                                SCMiner::Plugins::testSeed(), signNamespace);
+    o.entry = Feed::Entry{code, date, code + ".tsv", code + ".tsv.sig", file.size(), SCMiner::GameFiles::sha256(file)};
+    return o;
+}
+
+std::string datedFile(const std::string& date, const std::string& text) {
+    return "# Date: " + date + "\nEdit ship\t" + text + "\n";
+}
+
+std::string indexOf(const Offered& o) {
+    return "{\"languages\": [{\"code\": \"" + o.entry.code + "\", \"date\": \"" + o.entry.date + "\", \"file\": \"" +
+           o.entry.file + "\", \"sig\": \"" + o.entry.sig + "\", \"size\": " + std::to_string(o.entry.size) +
+           ", \"sha256\": \"" + o.entry.sha256 + "\"}]}";
+}
+
+// A server folder held in memory, https://x/lang/; what was asked for noted
+struct Server {
+    std::map<std::string, std::string> files;
+    std::vector<std::string> asked;
+    void offer(const Offered& o) {
+        files["https://x/lang/index.json"] = indexOf(o);
+        files["https://x/lang/" + o.entry.file] = o.file;
+        files["https://x/lang/" + o.entry.sig] = o.signature;
+    }
+    Feed::Fetch fetch() {
+        return [this](const std::string& url, std::size_t cap, std::string& body, std::string& why) {
+            asked.push_back(url);
+            const auto found = files.find(url);
+            if (found == files.end() || found->second.size() > cap) {
+                why = "not there";
+                return false;
+            }
+            body = found->second;
+            return true;
+        };
+    }
+};
+
+void setVariable(const char* name, const char* value) {
+#ifdef _WIN32
+    _putenv_s(name, value != nullptr ? value : "");
+#else
+    if (value != nullptr) ::setenv(name, value, 1);
+    else ::unsetenv(name);
+#endif
+}
+
+void checkLangFeedSignature(bool& allPassed, const std::vector<SCMiner::Plugins::Key>& keys) {
+    namespace P = SCMiner::Plugins;
+    const std::string date = "2026-12-24 13:38";
+    const std::string body = datedFile(date, "Schiff bearbeiten");
+    const Offered good = offered("de", date, body);
+    const auto refused = [&](const Feed::Entry& entry, const std::string& file, const std::string& signature) {
+        return !Feed::refusal(entry, file, signature, keys).empty();
+    };
+    allPassed &= check(Feed::signedText("zh-CN", date, "abc") ==
+                           "Bedrock language 1\ncode zh-CN\ndate 2026-12-24 13:38\nsha512 "
+                           "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a"
+                           "2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f\n",
+                       "Language feed: the signed text is the four lines of the contract, byte for byte");
+    // ...and one made by ssh-keygen -Y sign -n bedrock-language -O hashalg=sha512 (a throwaway key)
+    const P::Key sshKey = {0xab, 0x81, 0xd2, 0xef, 0x7a, 0xf0, 0xa1, 0xc4, 0x1f, 0xee, 0x0a, 0x29, 0x8b, 0x62, 0xae,
+                           0xc9, 0x32, 0xa7, 0xd9, 0x03, 0xe8, 0xd7, 0x8c, 0xa0, 0x95, 0x53, 0x55, 0xe5, 0xe2, 0x51,
+                           0x57, 0xe3};
+    const std::string sshSignature =
+        "-----BEGIN SSH SIGNATURE-----\n"
+        "U1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgq4HS73rwocQf7gopi2KuyTKn2Q\n"
+        "Po14yglVNV5eJRV+MAAAAQYmVkcm9jay1sYW5ndWFnZQAAAAAAAAAGc2hhNTEyAAAAUwAA\n"
+        "AAtzc2gtZWQyNTUxOQAAAEDkAqAv4ynXJIqXZc7/s1IyBpYBexcA2P8wjN9qIcgMrASIe7\n"
+        "8huG+wf6yGGasH91V5CkBPSG6LfXg823oPvmoD\n"
+        "-----END SSH SIGNATURE-----\n";
+    allPassed &= check(Feed::refusal(good.entry, good.file, good.signature, keys).empty() &&
+                           Feed::refusal(good.entry, good.file, sshSignature, {sshKey}).empty() &&
+                           refused(good.entry, good.file, sshSignature) && refused(good.entry, good.file, ""),
+                       "Language feed: a file signed with a trusted key is taken, one by ssh-keygen too; an unknown "
+                       "key or no signature is refused");
+    {
+        std::string changed = body;
+        changed[changed.size() - 2] ^= 1;
+        Feed::Entry asSent = good.entry;
+        asSent.sha256 = SCMiner::GameFiles::sha256(changed);
+        allPassed &= check(refused(asSent, changed, good.signature),
+                           "Language feed: one changed byte is refused by the signature, the index matching it or not");
+    }
+    {
+        Feed::Entry size = good.entry, hash = good.entry;
+        size.size += 1;
+        hash.sha256 = SCMiner::GameFiles::sha256("another");
+        allPassed &= check(refused(size, good.file, good.signature) && refused(hash, good.file, good.signature),
+                           "Language feed: a file whose size or sha256 is not the index's is refused");
+    }
+    {
+        const Offered plugin = offered("de", date, body, "bedrock-plugin");
+        allPassed &= check(refused(plugin.entry, plugin.file, plugin.signature) &&
+                               !P::signedBy("0123abcd  main.lua\n", good.signature, keys),
+                           "Language feed: a signature of another namespace is refused, and a language file's passes "
+                           "for no plugin");
+    }
+    {
+        Feed::Entry french = good.entry;
+        french.code = "fr";
+        allPassed &= check(refused(french, good.file, good.signature),
+                           "Language feed: a file signed for another language is refused");
+    }
+    {
+        const Offered later = offered("de", "2026-12-24 13:39", body);
+        allPassed &= check(refused(later.entry, later.file, later.signature),
+                           "Language feed: a file whose # Date: line is not the signed date is refused");
+    }
+    {
+        const Offered row = offered("de", date, body + "%d files\t%s Dateien\n");
+        allPassed &= check(refused(row.entry, row.file, row.signature),
+                           "Language feed: one row Bedrock cannot use refuses the whole file");
+    }
+}
+
+void checkLangFeedIndex(bool& allPassed) {
+    const std::string one =
+        "{\"code\": \"zh-CN\", \"date\": \"2026-12-24 13:38\", \"file\": \"zh-CN.tsv\", \"sig\": \"zh-CN.tsv.sig\", "
+        "\"size\": 12, \"sha256\": \"" + std::string(64, 'a') + "\", \"new\": [1]}";
+    const auto with = [&one](const std::string& from, const std::string& to) {
+        std::string other = one;
+        other.replace(other.find(from), from.size(), to);
+        return other;
+    };
+    const auto read = [](const std::string& list, std::size_t* count) {
+        std::vector<Feed::Entry> entries;
+        std::string why;
+        const bool ok = Feed::readIndex("{\"languages\": [" + list + "], \"more\": 1}", entries, why);
+        if (count != nullptr) *count = entries.size();
+        return ok;
+    };
+    std::size_t count = 0;
+    const std::string mixed = one + "," + with("zh-CN\"", "../x\"") + "," + with("13:38", "13.38") + "," +
+                              with("\"zh-CN.tsv\"", "\"../zh-CN.tsv\"") + "," +
+                              with("\"zh-CN.tsv.sig\"", "\"https://y/s\"") + "," + with("12,", "5000000,") + ",7";
+    const bool passed = read(mixed, &count) && count == 1;
+    std::string many = one;
+    for (int i = 1; i < 64; i++) many += "," + one;
+    const bool entries = read(many, &count) && count == 64 && !read(many + "," + one, nullptr);
+    const bool bytes = !read(one + std::string(64u << 10, ' '), nullptr);
+    std::vector<Feed::Entry> none;
+    std::string why;
+    const bool notIndex = !Feed::readIndex("{\"plugins\": []}", none, why) && !Feed::readIndex("<html>", none, why);
+    allPassed &= check(passed && entries && bytes && notIndex,
+                       "Language feed: the index - unknown keys and entries out of form passed over; more than 64 "
+                       "entries or 64 KB, or no list of languages, refused" +
+                           std::string(passed ? "" : " (form)") + (entries ? "" : " (entries)") +
+                           (bytes ? "" : " (bytes)") + (notIndex ? "" : " (no index)"));
+}
+
+void checkLangFeedChoice(bool& allPassed, const std::vector<SCMiner::Plugins::Key>& keys) {
+    using From = Feed::File::From;
+    TempFolder folder("lang_feed_choice");
+    const std::filesystem::path data = folder.path() / "data", program = folder.path() / "program";
+    const std::filesystem::path own = data / "lang" / "xx.tsv", shipped = program / "lang" / "xx.tsv",
+                                feed = data / "lang" / "feed" / "xx.tsv";
+    const auto put = [&](const std::string& date, const char* text) {
+        const Offered o = offered("xx", date, datedFile(date, text));
+        writeFile(feed, o.file);
+        writeFile(feed.string() + ".sig", o.signature);
+    };
+    const auto from = [&](std::string* why = nullptr) { return Feed::fileFor("xx", data, program, keys, why).from; };
+    const bool none = from() == From::None;
+    put("2026-12-24 13:38", "feed");
+    const bool feedAlone = from() == From::Feed;
+    writeFile(shipped, datedFile("2026-12-24 13:37", "program"));
+    const bool newerFeed = from() == From::Feed;
+    writeFile(shipped, datedFile("2026-12-24 13:39", "program"));
+    const bool newerProgram = from() == From::Program;
+    writeFile(shipped, datedFile("2026-12-24 13:38", "program"));
+    const bool tie = from() == From::Program;
+    writeFile(shipped, "Edit ship\tprogram\n");
+    const bool undated = from() == From::Feed;
+    allPassed &= check(none && feedAlone && newerFeed && newerProgram && tie && undated,
+                       "Language feed: the newer of the taken file and the program's by their # Date: lines - no "
+                       "line is the oldest, a tie the program's" +
+                           std::string(newerFeed && feedAlone ? "" : " (feed)") + (newerProgram ? "" : " (program)") +
+                           (tie ? "" : " (tie)") + (undated ? "" : " (undated)"));
+    writeFile(own, "Edit ship\town\n");
+    const bool ownWins = from() == From::Own;
+    std::filesystem::remove(own);
+    allPassed &= check(ownWins, "Language feed: the player's own lang/<code>.tsv wins over both, dated or not");
+    writeFile(feed, datedFile("2026-12-24 13:38", "changed"));
+    std::string why;
+    const bool broken = from(&why) == From::Program && !why.empty();
+    allPassed &= check(broken, "Language feed: a taken file whose signature no longer holds is passed over, and why "
+                               "is said");
+}
+
+// Lang's own calls (the app's trusted keys: the test key in developer builds alone)
+void checkLangFeedInUse(bool& allPassed) {
+    namespace Lang = SCMiner::Lang;
+    TempFolder folder("lang_feed_use");
+    const std::filesystem::path data = folder.path() / "data", program = folder.path() / "program";
+    const Offered o = offered("yy", "2026-12-24 13:38",
+                              "# Translated by: Feed\n" + datedFile("2026-12-24 13:38", "from the server"));
+    writeFile(data / "lang" / "feed" / "yy.tsv", o.file);
+    writeFile(data / "lang" / "feed" / "yy.tsv.sig", o.signature);
+    const wchar_t* english = L"Edit ship";
+#ifdef BEDROCK_DEV_TOOLS
+    const bool used = Lang::choose("yy", data, program) && std::wstring(SCMiner::tr(english)) == L"from the server" &&
+                      Lang::available(data, program) == std::vector<std::string>{"yy"} &&
+                      Lang::translatorOf("yy", data, program) == L"Feed";
+#else
+    const bool used = !Lang::choose("yy", data, program) && SCMiner::tr(english) == english &&
+                      Lang::available(data, program).empty() && Lang::translatorOf("yy", data, program).empty();
+#endif
+    Lang::none();
+    allPassed &= check(used, "Language feed: a taken file is chosen, offered and thanks its translator - one signed "
+                             "with the test key in a developer build alone");
+}
+
+void checkLangFeedLook(bool& allPassed, const std::vector<SCMiner::Plugins::Key>& keys) {
+    TempFolder folder("lang_feed_look");
+    const std::filesystem::path data = folder.path() / "data", program = folder.path() / "program";
+    const std::filesystem::path feed = data / "lang" / "feed" / "de.tsv";
+    const std::string date = "2026-12-24 13:38";
+    writeFile(program / "lang" / "de.tsv", datedFile(date, "program"));
+    Server server;
+    const auto look = [&](const char* code = "de") {
+        server.asked.clear();
+        return Feed::look("https://x/lang/index.json", code, data, program, keys, server.fetch());
+    };
+    const auto says = [](const Feed::Outcome& out, const char* part) {
+        return out.lines.size() == 1 && out.lines[0].find(part) != std::string::npos;
+    };
+    bool notNewer = true;
+    for (const char* stale : {"2026-12-24 13:38", "2026-12-23 09:00"}) {
+        server.offer(offered("de", stale, datedFile(stale, "server")));
+        const Feed::Outcome out = look();
+        notNewer = notNewer && out.taken.empty() && says(out, "up to date") && server.asked.size() == 1 &&
+                   !std::filesystem::exists(feed);
+    }
+    allPassed &= check(notNewer, "Language feed: a file of an older or the same date is not fetched");
+    const Offered newer = offered("de", "2026-12-25 08:00", datedFile("2026-12-25 08:00", "server"));
+    server.offer(newer);
+    const Feed::Outcome taken = look();
+    const Feed::Outcome again = look();
+    allPassed &= check(taken.taken == "2026-12-25 08:00" && taken.inUseNextStart &&
+                           says(taken, "de 2026-12-25 08:00: taken, in use from the next start") &&
+                           readFile(feed) == newer.file && readFile(feed.string() + ".sig") == newer.signature &&
+                           again.taken.empty() && says(again, "up to date") &&
+                           readFile(program / "lang" / "de.tsv") == datedFile(date, "program") &&
+                           !std::filesystem::exists(data / "lang" / "de.tsv"),
+                       "Language feed: a newer file is written to lang/feed with its signature, once; no other file "
+                       "is touched");
+    // what fails changes nothing
+    Offered bad = offered("de", "2026-12-26 08:00", datedFile("2026-12-26 08:00", "bad"));
+    bad.signature = newer.signature;
+    server.offer(bad);
+    const Feed::Outcome refused = look();
+    server.files.erase("https://x/lang/de.tsv");
+    const Feed::Outcome missing = look();
+    server.files.clear();
+    const Feed::Outcome noList = look();
+    const Feed::Outcome noCode = (server.offer(newer), look("fr"));
+    allPassed &= check(says(refused, "de 2026-12-26 08:00: refused - ") && says(missing, "not fetched") &&
+                           says(noList, "list not available") && says(noCode, "fr: the server has no file") &&
+                           readFile(feed) == newer.file && readFile(feed.string() + ".sig") == newer.signature,
+                       "Language feed: a refused file, a failed request or a language the server lacks says so and "
+                       "changes nothing");
+    // the player's own file stays in use, and the taken one is not asked for again
+    writeFile(data / "lang" / "de.tsv", "Edit ship\tmine\n");
+    server.offer(offered("de", "2026-12-27 08:00", datedFile("2026-12-27 08:00", "server")));
+    const Feed::Outcome besides = look();
+    const Feed::Outcome nothing = look();
+    allPassed &= check(besides.taken == "2026-12-27 08:00" && !besides.inUseNextStart &&
+                           says(besides, "your own lang/de.tsv stays in use") && nothing.taken.empty() &&
+                           server.asked.size() == 1 && readFile(data / "lang" / "de.tsv") == "Edit ship\tmine\n",
+                       "Language feed: beside the player's own file a newer one is taken once and said not to be in "
+                       "use");
+}
+
+}  // namespace
+
+void checkLanguageFeed(bool& allPassed) {
+    const std::vector<SCMiner::Plugins::Key> keys = {SCMiner::Plugins::publicKeyOf(SCMiner::Plugins::testSeed())};
+    checkLangFeedSignature(allPassed, keys);
+    checkLangFeedIndex(allPassed);
+    checkLangFeedChoice(allPassed, keys);
+    checkLangFeedInUse(allPassed);
+    checkLangFeedLook(allPassed, keys);
+
+    const std::string url = "https://x/lang/index.json";
+    allPassed &= check(Feed::indexUrlBeside("https://x/bedrock/bedrock-latest.txt") ==
+                               "https://x/bedrock/lang/index.json" &&
+                           Feed::indexUrlBeside("").empty() && Feed::indexUrlBeside("http://x/a.txt").empty() &&
+                           Feed::asks(url, true, "zh-CN") && !Feed::asks("", true, "zh-CN") &&
+                           !Feed::asks(url, false, "zh-CN") && !Feed::asks(url, true, "") &&
+                           !Feed::asks(url, true, "en"),
+                       "Language feed: asked only with an address beside the update manifest, update checks on and "
+                       "a language other than English");
+
+    // SCMINER_LANG_KEYS: a developer's own key; a release build never reads it
+    {
+        TempFolder folder("lang_feed_keys");
+        const std::filesystem::path file = folder.path() / "throwaway.pub";
+        writeFile(file, "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKuB0u968KHEH+4KKYtirskyp9kD6NeMoJVTVeXiUVfj throwaway\n");
+        const char* before = std::getenv("SCMINER_LANG_KEYS");
+        const std::string kept = before != nullptr ? before : "";
+        setVariable("SCMINER_LANG_KEYS", file.string().c_str());
+        const std::vector<SCMiner::Plugins::Key> with = Feed::trustedKeys();
+        setVariable("SCMINER_LANG_KEYS", before != nullptr ? kept.c_str() : nullptr);
+        const std::size_t plugins = SCMiner::Plugins::trustedKeys().size();
+#ifdef BEDROCK_DEV_TOOLS
+        const bool ok = with.size() == plugins + 1 && with.back()[0] == 0xab && with.back()[31] == 0xe3;
+#else
+        const bool ok = with.size() == plugins && plugins == 1;
+#endif
+        allPassed &= check(ok, "Language feed: the plugins' keys are trusted, and SCMINER_LANG_KEYS in a developer "
+                               "build alone");
     }
 }
 
