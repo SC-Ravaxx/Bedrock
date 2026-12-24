@@ -4,7 +4,7 @@
 // against cv::matchTemplate and cv::minMaxLoc, score and place alike; on pictures whose sizes the tiles leave to those
 // two; and without the tiles, as on a CPU that has no AVX. The look's own thread: what a look and the finder's net
 // deal out to OpenCV's threads, and the ink's half size in pieces against cv::resize. The ink's pictures kept from look
-// to look (InkCanvas in src/panel/PanelFive.cpp).
+// to look (InkCanvas in src/panel/PanelFive.cpp), and the ink worked out in strips (inkInto) against the whole picture's.
 #include "SelfTestSupport.h"
 
 #include "EmbeddedData.h"
@@ -19,6 +19,7 @@
 #include <opencv2/core/parallel/parallel_backend.hpp>
 #include <opencv2/imgproc.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -267,6 +268,38 @@ void checkInkCanvas(bool& allPassed) {
                        "the same memory" + std::string(black ? "" : " (got ink left over)") + (kept ? "" : " (got new memory)"));
 }
 
+// The ink as it was worked out before the strips: every step over the whole picture
+cv::Mat inkOfTheWhole(const cv::Mat& bgr, double s) {
+    std::vector<cv::Mat> planes;
+    cv::split(bgr, planes);
+    const cv::Mat high = cv::max(cv::max(planes[0], planes[1]), planes[2]);
+    const int k = (std::max)(9, (int)std::lround(15 * s) | 1);
+    cv::Mat ground, ink, floats;
+    cv::morphologyEx(high, ground, cv::MORPH_OPEN, cv::getStructuringElement(cv::MORPH_RECT, cv::Size(k, k)));
+    cv::subtract(high, ground, ink);
+    ink.convertTo(floats, CV_32F);
+    return floats;
+}
+
+void checkInkInStrips(bool& allPassed) {
+    bool same = true;
+    Made made(7);
+    for (const cv::Size& size : {cv::Size(1512, 1224), cv::Size(431, 433), cv::Size(300, 32), cv::Size(97, 65), cv::Size(64, 7)}) {
+        cv::Mat bgr(size, CV_8UC3);
+        for (int y = 0; y < bgr.rows; y++) {
+            for (int x = 0; x < 3 * bgr.cols; x++) bgr.ptr(y)[x] = (unsigned char)(made.below(16) ? made.below(60) : made.below(256));
+        }
+        for (const double lines : {720.0, 1440.0, 2160.0}) {
+            cv::Mat canvas(size.height + 9, size.width + 11, CV_32F, cv::Scalar(-1));
+            const cv::Rect part({5, 4}, size);
+            five::inkInto(bgr, lines / 1440, canvas(part));
+            const cv::Mat whole = inkOfTheWhole(bgr, lines / 1440);
+            same = same && sameFloats(canvas(part), whole) && sameFloats(five::inkOf(bgr, lines / 1440), whole);
+        }
+    }
+    allPassed &= check(same, "a look's ink worked out a strip of rows at a time is the whole picture's");
+}
+
 }  // namespace
 
 void checkLookCost(bool& allPassed) {
@@ -274,6 +307,7 @@ void checkLookCost(bool& allPassed) {
     checkHalfSize(allPassed);
     checkLookOnItsThread(allPassed);
     checkInkCanvas(allPassed);
+    checkInkInStrips(allPassed);
 }
 
 }  // namespace selftest_detail

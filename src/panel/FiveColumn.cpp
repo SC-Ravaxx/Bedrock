@@ -97,16 +97,34 @@ cv::Mat bgrOf(const cv::Mat& frame) {
 // the lettering in any of its colours, white, yellow, red or green. The
 // ground is an opening over a square wider than a numeral, so a numeral's
 // body is kept whole, and a filled bar goes with the ground.
-cv::Mat inkOf(const cv::Mat& bgr, double s) {
+// Before and after the opening a strip of rows at a time, so that what the
+// steps hand on stays in the processor's cache: whole pictures of it were more
+// than half of the ink's 6.3 ms at 1440 lines (24 December 2026).
+void inkInto(const cv::Mat& bgr, double s, cv::Mat ink) {
+    constexpr int STRIP = 32;
+    cv::Mat high(bgr.size(), bgr.depth()), ground, over;
     std::vector<cv::Mat> planes;
-    cv::split(bgr, planes);
-    const cv::Mat high = cv::max(cv::max(planes[0], planes[1]), planes[2]);
+    for (int y = 0; y < bgr.rows; y += STRIP) {
+        const cv::Range rows(y, (std::min)(y + STRIP, bgr.rows));
+        cv::Mat brightest = high.rowRange(rows);
+        cv::split(bgr.rowRange(rows), planes);
+        cv::max(planes[0], planes[1], brightest);
+        cv::max(brightest, planes[2], brightest);
+    }
     const int k = (std::max)(9, (int)std::lround(15 * s) | 1);
-    cv::Mat ground, ink, out;
     cv::morphologyEx(high, ground, cv::MORPH_OPEN, cv::getStructuringElement(cv::MORPH_RECT, cv::Size(k, k)));
-    cv::subtract(high, ground, ink);
-    ink.convertTo(out, CV_32F);
-    return out;
+    for (int y = 0; y < bgr.rows; y += STRIP) {
+        const cv::Range rows(y, (std::min)(y + STRIP, bgr.rows));
+        cv::Mat floats = ink.rowRange(rows);
+        cv::subtract(high.rowRange(rows), ground.rowRange(rows), over);
+        over.convertTo(floats, CV_32F);
+    }
+}
+
+cv::Mat inkOf(const cv::Mat& bgr, double s) {
+    cv::Mat ink(bgr.size(), CV_32F);
+    inkInto(bgr, s, ink);
+    return ink;
 }
 
 }  // namespace five_detail

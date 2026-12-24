@@ -67,6 +67,8 @@ bool turretRow(const cv::Point& labels, const cv::Size& frame);
 const Layout& layoutOf(const cv::Point& labels, const cv::Size& frame);
 cv::Mat bgrOf(const cv::Mat& frame);
 cv::Mat inkOf(const cv::Mat& bgr, double s);
+// ...into a picture of floats of its size
+void inkInto(const cv::Mat& bgr, double s, cv::Mat ink);
 
 // FiveColumn.cpp: a label column the panel is known by, its three words as a
 // picture at size 1

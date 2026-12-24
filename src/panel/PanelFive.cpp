@@ -157,7 +157,7 @@ cv::Mat inkAtLastColumn(const cv::Mat& bgr, double screen, const cv::Rect& band,
                                            (int)std::lround((COLUMN_H + 2 * ROOM) * s)));
     if (part.area() <= 0 || where.area() <= 0) return cv::Mat();
     cv::Mat ink = g_inkAtLast.blackBut(bgr.size(), {part});
-    inkOf(bgr(part), screen).copyTo(ink(part));
+    inkInto(bgr(part), screen, ink(part));
     const Column found = findColumn(ink, where, scales);
     if (found.score < sure) return cv::Mat();
     column = found;
@@ -417,8 +417,8 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
     const bool there = !inkThere.empty();
     const cv::Mat ink = there ? inkThere : [&] {
         cv::Mat all = g_wholeInk.blackBut(bgr.size(), {turretBand, band});
-        if (turretBand.area() > 0) inkOf(bgr(turretBand), screen).copyTo(all(turretBand));
-        inkOf(bgr(band), screen).copyTo(all(band));
+        if (turretBand.area() > 0) inkInto(bgr(turretBand), screen, all(turretBand));
+        inkInto(bgr(band), screen, all(band));
         return all;
     }();
     // the panel beside the reticle, or the MOLE turret's row under it. The
