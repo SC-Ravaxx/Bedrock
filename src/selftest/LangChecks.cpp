@@ -804,6 +804,71 @@ void checkLangFeedChoice(bool& allPassed, const std::vector<SCMiner::Plugins::Ke
                                "is said");
 }
 
+// The rows of the taken file and the program's together, as choose() reads what fileFor gives it
+void checkLangFeedRows(bool& allPassed, const std::vector<SCMiner::Plugins::Key>& keys) {
+    namespace Lang = SCMiner::Lang;
+    using SCMiner::tr;
+    TempFolder folder("lang_feed_rows");
+    const std::filesystem::path data = folder.path() / "data", program = folder.path() / "program";
+    const std::string earlier = "2026-12-24 13:38", later = "2026-12-25 08:00";
+    const auto put = [&](const std::string& feedDate, const std::string& feedRows, const std::string& programDate,
+                         const std::string& programRows) {
+        const Offered o = offered("xx", feedDate, "# Date: " + feedDate + "\n" + feedRows);
+        writeFile(data / "lang" / "feed" / "xx.tsv", o.file);
+        writeFile(data / "lang" / "feed" / "xx.tsv.sig", o.signature);
+        writeFile(program / "lang" / "xx.tsv", "# Date: " + programDate + "\n" + programRows);
+    };
+    const auto read = [&] {
+        const Feed::File file = Feed::fileFor("xx", data, program, keys);
+        Lang::use(file.bytes, "xx", file.under);
+        return file;
+    };
+    const auto is = [](const wchar_t* english, const wchar_t* shown) { return std::wstring(tr(english)) == shown; };
+
+    put(later, "Edit ship\tfeed\n", earlier, "Edit ship\tprogram\nSettings\tprogram's alone\n");
+    read();
+    const bool programKept = is(L"Settings", L"program's alone");
+    put(earlier, "Edit ship\tfeed\nSettings\tfeed's alone\n", later, "Edit ship\tprogram\n");
+    read();
+    allPassed &= check(programKept && is(L"Settings", L"feed's alone"),
+                       "Language feed: a text only the older of the two files has a row for is taken from it, the "
+                       "program's or the server's");
+    put(later, "Edit ship\tfeed\n", earlier, "Edit ship\tprogram\n");
+    const Feed::File newerFeed = read();
+    const bool feedRow = is(L"Edit ship", L"feed") && newerFeed.date == later;
+    put(earlier, "Edit ship\tfeed\n", later, "Edit ship\tprogram\n");
+    const Feed::File newerProgram = read();
+    allPassed &= check(feedRow && is(L"Edit ship", L"program") && newerProgram.date == later,
+                       "Language feed: a text both files have takes the newer file's row, and the date is the newer's");
+    put(earlier, "Edit ship\tfeed\n", earlier, "Edit ship\tprogram\n");
+    read();
+    allPassed &= check(is(L"Edit ship", L"program"),
+                       "Language feed: of two files of the same date the program's rows are taken");
+    put(earlier, "Edit ship\tfeed\n%d files\t%d Dateien\n", later, "Edit ship\t\n%d files\t%s Dateien\n");
+    read();
+    allPassed &= check(is(L"Edit ship", L"feed") && is(L"%d files", L"%d Dateien"),
+                       "Language feed: an empty row or one that cannot be used in the newer file leaves the older's "
+                       "translation");
+    put(later, "Edit ship\tfeed\nSettings\tfeed's\n", earlier, "Edit ship\tprogram\nSettings\tprogram's\n");
+    writeFile(data / "lang" / "xx.tsv", "Edit ship\town\n");
+    read();
+    const wchar_t* settings = L"Settings";
+    allPassed &= check(is(L"Edit ship", L"own") && tr(settings) == settings,
+                       "Language feed: the player's own file is read alone - no row of the other two");
+    {
+        // 15,000 texts each, none in both
+        std::string first, second;
+        for (int i = 0; i < 15000; i++) {
+            first += "a" + std::to_string(i) + "\tx\n";
+            second += "b" + std::to_string(i) + "\tx\n";
+        }
+        const Lang::Read both = Lang::use(first, "xx", second);
+        allPassed &= check(both.texts == 20000 && is(L"b4999", L"x") && is(L"b5000", L"b5000"),
+                           "Language feed: no more texts are read of two files together than of one");
+    }
+    Lang::none();
+}
+
 // Lang's own calls (the app's trusted keys: the test key in developer builds alone)
 void checkLangFeedInUse(bool& allPassed) {
     namespace Lang = SCMiner::Lang;
@@ -811,25 +876,32 @@ void checkLangFeedInUse(bool& allPassed) {
     const std::filesystem::path data = folder.path() / "data", program = folder.path() / "program";
     const Offered o = offered("yy", "2026-12-24 13:38",
                               "# Translated by: Feed\n" + datedFile("2026-12-24 13:38", "from the server"));
-    writeFile(data / "lang" / "feed" / "yy.tsv", o.file);
-    writeFile(data / "lang" / "feed" / "yy.tsv.sig", o.signature);
     const wchar_t* english = L"Edit ship";
     // (changed after signing: neither chosen nor offered)
     writeFile(data / "lang" / "feed" / "zz.tsv", datedFile("2026-12-24 13:38", "changed"));
     writeFile(data / "lang" / "feed" / "zz.tsv.sig", o.signature);
     const bool brokenUnused = !Lang::choose("zz", data, program) && SCMiner::tr(english) == english;
+    writeFile(data / "lang" / "feed" / "yy.tsv", o.file);
+    writeFile(data / "lang" / "feed" / "yy.tsv.sig", o.signature);
 #ifdef BEDROCK_DEV_TOOLS
-    const bool used = Lang::choose("yy", data, program) && std::wstring(SCMiner::tr(english)) == L"from the server" &&
-                      Lang::available(data, program) == std::vector<std::string>{"yy"} &&
-                      Lang::translatorOf("yy", data, program) == L"Feed";
+    bool used = Lang::choose("yy", data, program) && std::wstring(SCMiner::tr(english)) == L"from the server" &&
+                Lang::available(data, program) == std::vector<std::string>{"yy"} &&
+                Lang::translatorOf("yy", data, program) == L"Feed";
+    // ...over an older one beside the program: its own rows stay, the translator is the newer file's
+    writeFile(program / "lang" / "yy.tsv",
+              "# Translated by: Program\n" + datedFile("2026-12-23 09:00", "shipped") + "Settings\tshipped\n");
+    used = used && Lang::choose("yy", data, program) && std::wstring(SCMiner::tr(english)) == L"from the server" &&
+           std::wstring(SCMiner::tr(L"Settings")) == L"shipped" &&
+           Lang::translatorOf("yy", data, program) == L"Feed";
 #else
     const bool used = !Lang::choose("yy", data, program) && SCMiner::tr(english) == english &&
                       Lang::available(data, program).empty() && Lang::translatorOf("yy", data, program).empty();
 #endif
     Lang::none();
     allPassed &= check(used && brokenUnused,
-                       "Language feed: a taken file is chosen, offered and thanks its translator - one signed with "
-                       "the test key in a developer build alone, one changed after signing by none");
+                       "Language feed: a taken file is chosen with the program's rows under it, offered, and thanks "
+                       "its translator - one signed with the test key in a developer build alone, one changed after "
+                       "signing by none");
 }
 
 void checkLangFeedLook(bool& allPassed, const std::vector<SCMiner::Plugins::Key>& keys) {
@@ -900,6 +972,7 @@ void checkLanguageFeed(bool& allPassed) {
     checkLangFeedSignature(allPassed, keys);
     checkLangFeedIndex(allPassed);
     checkLangFeedChoice(allPassed, keys);
+    checkLangFeedRows(allPassed, keys);
     checkLangFeedInUse(allPassed);
     checkLangFeedLook(allPassed, keys);
 

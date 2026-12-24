@@ -153,10 +153,14 @@ File fileFor(const std::string& code, const std::filesystem::path& dataFolder,
     }
     File feed = feedOf(code, dataFolder, keys, passedOver);
     if (!WholeFile::readUpTo(programFolder / "lang" / name, Lang::FILE_LIMIT, bytes)) return feed;
-    const std::string date = dateIn(bytes);
+    File shipped{File::From::Program, std::move(bytes), {}};
+    shipped.date = dateIn(shipped.bytes);
+    if (feed.from != File::From::Feed) return shipped;
     // (dates as text: "" is before every date, and a tie keeps the program's)
-    if (feed.from == File::From::Feed && feed.date > date) return feed;
-    return File{File::From::Program, std::move(bytes), date};
+    const bool feedNewer = feed.date > shipped.date;
+    File& newer = feedNewer ? feed : shipped;
+    newer.under = std::move(feedNewer ? shipped.bytes : feed.bytes);
+    return std::move(newer);
 }
 
 bool asks(const std::string& indexUrl, bool updateCheck, const std::string& code) {

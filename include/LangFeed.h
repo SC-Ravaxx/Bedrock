@@ -57,11 +57,13 @@ struct File {
     From from = From::None;
     std::string bytes;
     std::string date;   // its "# Date:" line, "" where it has none
+    std::string under;  // the older one's bytes, whose rows fill what this one lacks; "" none
 };
-// The player's own <data>/lang/<code>.tsv where there is one; else the newer of
-// <data>/lang/feed/<code>.tsv and <program>/lang/<code>.tsv by their dates (no
-// date is the oldest, a tie the program's). A feed file counts only while its
-// signature holds; `passedOver` gets why one did not.
+// The player's own <data>/lang/<code>.tsv alone where there is one; else
+// <data>/lang/feed/<code>.tsv and <program>/lang/<code>.tsv, the newer by their
+// dates first and the older under it (no date is the oldest, a tie the
+// program's). A feed file counts only while its signature holds; `passedOver`
+// gets why one did not.
 File fileFor(const std::string& code, const std::filesystem::path& dataFolder,
              const std::filesystem::path& programFolder, const std::vector<Plugins::Key>& keys,
              std::string* passedOver = nullptr);

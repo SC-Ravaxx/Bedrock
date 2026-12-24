@@ -21,6 +21,7 @@
 #include <mutex>
 #include <sstream>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace SCMiner {
 
@@ -127,13 +128,16 @@ int printArgs(wchar_t* buffer, size_t count, const wchar_t* format, std::va_list
 #endif
 }
 
+// A file's rows that can be used: the English text and its translation
+using Texts = std::vector<std::pair<std::wstring, std::wstring>>;
+
 // The rows of a file's bytes that can be used, the rest counted into `read`
-std::vector<std::pair<std::wstring, std::wstring>> textsOf(const std::string& fileBytes, Lang::Read& read) {
+Texts textsOf(const std::string& fileBytes, Lang::Read& read) {
     std::string bytes = fileBytes;
     if (bytes.size() >= 3 && bytes.compare(0, 3, "\xEF\xBB\xBF") == 0) bytes.erase(0, 3);
     const std::wstring all = Chars::toWide(Chars::fromUtf8(bytes));
 
-    std::vector<std::pair<std::wstring, std::wstring>> texts;
+    Texts texts;
     std::unordered_map<std::wstring, size_t> seen;
     size_t start = 0;
     while (start <= all.size()) {
@@ -191,6 +195,17 @@ std::vector<std::pair<std::wstring, std::wstring>> textsOf(const std::string& fi
     }
     read.texts = static_cast<int>(texts.size());
     return texts;
+}
+
+// An older file's rows under a newer's: each of a text the newer has no usable
+// row for is added, up to KEY_LIMIT texts of both together
+void addOlder(Texts& newer, Texts older) {
+    std::unordered_set<std::wstring> had;
+    for (const auto& text : newer) had.insert(text.first);
+    for (auto& text : older) {
+        if (newer.size() >= KEY_LIMIT) break;
+        if (had.count(text.first) == 0) newer.push_back(std::move(text));
+    }
 }
 
 }  // namespace
@@ -410,9 +425,11 @@ Read inspect(const std::string& fileBytes) {
     return read;
 }
 
-Read use(const std::string& fileBytes, const std::string& code) {
-    Read read;
-    const auto texts = textsOf(fileBytes, read);
+Read use(const std::string& fileBytes, const std::string& code, const std::string& olderBytes) {
+    Read read, older;
+    Texts texts = textsOf(fileBytes, read);
+    addOlder(texts, textsOf(olderBytes, older));
+    read.texts = static_cast<int>(texts.size());
 
     Table* table = new Table;
     table->code = code;
@@ -462,7 +479,7 @@ bool choose(const std::string& code, const std::filesystem::path& dataFolder,
         none();
         return false;
     }
-    const Read got = use(file.bytes, code);
+    const Read got = use(file.bytes, code, file.under);
     if (read != nullptr) *read = got;
     return true;
 }
