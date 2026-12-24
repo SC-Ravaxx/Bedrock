@@ -32,8 +32,9 @@ size_t stepCount(const Model& model);
 
 // One forward pass at a time on a model, with its own working memory. Its loops run on OpenCV's thread pool
 // (cv::parallel_for_), so the app's thread count holds; while that pool is busy with another loop - the readers'
-// rows side by side, or a pass on another thread - a runner's loops run on the thread that called it. A run's answer
-// does not depend on the number of threads, on the thread, or on how the pool cut a loop up.
+// rows side by side, or a pass on another thread - a runner's loops run on the thread that called it, as they do where
+// run() is given one thread. A run's answer does not depend on the number of threads, on the thread, or on how the
+// pool cut a loop up.
 class Runner {
 public:
     explicit Runner(std::shared_ptr<const Model> model, Isa isa = Isa::Best);
@@ -41,8 +42,8 @@ public:
     Runner(const Runner&) = delete;
     Runner& operator=(const Runner&) = delete;
     // The input in the model's input shape, row-major floats (NCHW); the output in outputShape(), valid until the
-    // next run
-    const float* run(const float* input);
+    // next run. `threads`: on so many of the pool at most, 1 the caller's own; 0 on as many as the pool has
+    const float* run(const float* input, int threads = 0);
     const char* kernels() const;   // "avx2", "avx" or "plain"
 
 private:

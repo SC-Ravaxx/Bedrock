@@ -9,7 +9,6 @@
 #include "PanelFiveDetail.h"
 #include "TileSums.h"
 
-#include <opencv2/core/utility.hpp>
 #include <opencv2/imgproc.hpp>
 
 #include <algorithm>
@@ -257,11 +256,9 @@ std::vector<TileMatch> matchByTiles(const cv::Mat& picture, const std::vector<cv
                 keptMat(mine.squares, picture.rows + 1, picture.cols + 1), 0};
     cv::integral(picture, in.sums, in.squares, CV_64F);
     in.length = std::sqrt(in.squares.at<double>(picture.rows, picture.cols));
-    cv::parallel_for_(cv::Range(0, (int)shapes.size()), [&](const cv::Range& range) {
-        for (int i = range.start; i < range.end; i++) {
-            if (fits(shapes[(size_t)i], picture)) found[(size_t)i] = bestMatch(in, shapes[(size_t)i]);
-        }
-    }, (double)shapes.size());
+    for (size_t i = 0; i < shapes.size(); i++) {
+        if (fits(shapes[i], picture)) found[i] = bestMatch(in, shapes[i]);
+    }
     return found;
 }
 

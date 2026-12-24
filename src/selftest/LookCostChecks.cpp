@@ -2,18 +2,27 @@
 // The label column's search by tiles (matchSizes in src/panel/FiveColumn.cpp; TileMatch.cpp, TileSumsAvx.cpp): each
 // size's best match on ink made in code - the sizes, bands and column shapes of a look at three heights of the screen -
 // against cv::matchTemplate and cv::minMaxLoc, score and place alike; on pictures whose sizes the tiles leave to those
-// two; and without the tiles, as on a CPU that has no AVX.
+// two; and without the tiles, as on a CPU that has no AVX. The look's own thread: what a look and the finder's net
+// deal out to OpenCV's threads, and the ink's half size in pieces against cv::resize.
 #include "SelfTestSupport.h"
 
+#include "EmbeddedData.h"
+#include "PanelFiveModel.h"
+#include "ScanPanel.h"
+
+#include "../net/NetAsDnn.h"
 #include "../net/NetKernels.h"
 #include "../panel/PanelFiveDetail.h"
 
 #include <opencv2/core.hpp>
+#include <opencv2/core/parallel/parallel_backend.hpp>
 #include <opencv2/imgproc.hpp>
 
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <cstring>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -135,10 +144,107 @@ void checkLabelColumnTiles(bool& allPassed) {
                        "...and with no AVX every size is cv::matchTemplate's");
 }
 
+// The loops OpenCV would deal out to four threads while this lives, counted; each runs here, on the caller's thread
+class LoopsDealt {
+public:
+    LoopsDealt() : before_(cv::getNumThreads()), counting_(std::make_shared<Counting>()) {
+        cv::setNumThreads(THREADS);
+        cv::parallel::setParallelForBackend(counting_, false);
+    }
+    ~LoopsDealt() {
+        cv::parallel::setParallelForBackend(std::shared_ptr<cv::parallel::ParallelForAPI>(), false);
+        cv::setNumThreads(before_);
+    }
+    LoopsDealt(const LoopsDealt&) = delete;
+    LoopsDealt& operator=(const LoopsDealt&) = delete;
+    int count() const { return counting_->loops; }
+
+private:
+    static constexpr int THREADS = 4;
+    struct Counting final : cv::parallel::ParallelForAPI {
+        int loops = 0;
+        void parallel_for(int tasks, FN_parallel_for_body_cb_t body, void* data) override {
+            loops++;
+            body(0, tasks, data);
+        }
+        int getThreadNum() const override { return 0; }
+        int getNumThreads() const override { return THREADS; }
+        int setNumThreads(int) override { return THREADS; }
+        const char* getName() const override { return "counting"; }
+    };
+    int before_;
+    std::shared_ptr<Counting> counting_;
+};
+
+bool sameFloats(const cv::Mat& a, const cv::Mat& b) {
+    bool same = a.size() == b.size() && a.type() == CV_32F && b.type() == CV_32F;
+    for (int y = 0; same && y < a.rows; y++) same = std::memcmp(a.ptr(y), b.ptr(y), a.cols * sizeof(float)) == 0;
+    return same;
+}
+
+// The half size of ink of many sides, some of them odd, against cv::resize over the whole of it
+void checkHalfSize(bool& allPassed) {
+    bool same = true;
+    std::uint32_t seed = 60;
+    for (const cv::Size& size : {cv::Size(1512, 1224), cv::Size(1513, 1225), cv::Size(1511, 1227), cv::Size(1134, 918),
+                                 cv::Size(2268, 1835), cv::Size(431, 433), cv::Size(61, 60)}) {
+        cv::Mat ink = madeInk(size, cv::Mat::zeros(1, 1, CV_32F), seed++), whole;
+        ink += 0.1f;   // (so that a sum's order would show)
+        cv::resize(ink, whole, cv::Size(), 0.5, 0.5, cv::INTER_AREA);
+        same = same && sameFloats(five::halfSize(ink), whole);
+    }
+    allPassed &= check(same, "a look's ink at half size, made in pieces, is cv::resize's of the whole, odd sides and all");
+}
+
+// A look at a screen with no panel, the finder's look at it, and the finder's net with a thread count and without
+void checkLookOnItsThread(bool& allPassed) {
+    const bool avx = SCMiner::net::cpuHasAvx(), ready = SCMiner::fiveModelReady();
+    cv::Mat grey, screen;
+    madeInk({2560, 1440}, cv::Mat::zeros(1, 1, CV_32F), 90).convertTo(grey, CV_8U);
+    cv::cvtColor(grey, screen, cv::COLOR_GRAY2BGR);
+    int look = 0, finder = 0, alone = 0, dealt = 0;
+    {
+        const LoopsDealt loops;
+        SCMiner::ScanPanel none;
+        SCMiner::readPanelFive(screen, none, nullptr);
+        look = loops.count();
+        SCMiner::FiveModelFind found;
+        SCMiner::fiveModelFind(screen, found);
+        finder = loops.count() - look;
+    }
+    // (the finder's picture is cv::resize's, in two pieces)
+    allPassed &= check(ready && (avx ? look == 0 : look > 0) && finder <= 1,
+                       "a look with no panel keeps to its own thread, but for the finder's picture" +
+                           std::string(avx ? "" : " and, on this CPU without AVX, the column's sizes") + " (got " +
+                           std::to_string(look) + " loops dealt out, the finder " + std::to_string(finder) + ")");
+    const unsigned char* bytes = nullptr;
+    size_t size = 0;
+    cv::Mat one, all;
+    if (SCMiner::embeddedResource("PANEL_FINDER_MODEL", &bytes, &size)) {
+        SCMiner::net::as_dnn::Net finder = SCMiner::net::as_dnn::readNetFromONNX(reinterpret_cast<const char*>(bytes), size);
+        cv::Mat band(320, 384, CV_8UC3);
+        Made made(5);
+        for (int k = 0; k < (int)band.total() * 3; k++) band.data[k] = (unsigned char)made.below(256);
+        finder.setInput(SCMiner::net::as_dnn::blobFromImage(band));
+        const LoopsDealt loops;
+        one = finder.forward(1).clone();
+        alone = loops.count();
+        all = finder.forward().clone();
+        dealt = loops.count() - alone;
+    }
+    const bool same = !one.empty() && one.total() == all.total() && one.isContinuous() && all.isContinuous() &&
+                      std::memcmp(one.data, all.data, one.total() * sizeof(float)) == 0;
+    allPassed &= check(same && alone == 0 && dealt > 0,
+                       "the finder's net on one thread deals no loop out and answers with the same bits (got " +
+                           std::to_string(alone) + " loops, " + std::to_string(dealt) + " with no thread count)");
+}
+
 }  // namespace
 
 void checkLookCost(bool& allPassed) {
     checkLabelColumnTiles(allPassed);
+    checkHalfSize(allPassed);
+    checkLookOnItsThread(allPassed);
 }
 
 }  // namespace selftest_detail

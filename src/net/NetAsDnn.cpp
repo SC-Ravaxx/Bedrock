@@ -55,7 +55,7 @@ void Net::setInput(const cv::Mat& blob) {
     loaded_->input = blob;
 }
 
-cv::Mat Net::forward() {
+cv::Mat Net::forward(int threads) {
     if (!loaded_) CV_Error(cv::Error::StsNullPtr, "a pass through a net that was not read from a file");
     const std::vector<int>& in = inputShape(*loaded_->model);
     const cv::Mat& blob = loaded_->input;
@@ -65,7 +65,7 @@ cv::Mat Net::forward() {
                      (blob.empty() ? std::string("nothing") : shapeText(blob.size.p, blob.dims) + " of type " +
                                                                   std::to_string(blob.type())));
     }
-    const float* answer = loaded_->runner.run(blob.ptr<float>());
+    const float* answer = loaded_->runner.run(blob.ptr<float>(), threads);
     const std::vector<int>& out = outputShape(*loaded_->model);
     return cv::Mat(static_cast<int>(out.size()), out.data(), CV_32F, const_cast<float*>(answer));
 }

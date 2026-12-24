@@ -96,6 +96,8 @@ cv::Rect bandOf(const cv::Size& frame);
 cv::Rect turretBandOf(const cv::Size& frame);
 Column findColumn(const cv::Mat& ink, const cv::Rect& part, const std::vector<double>& scales);
 Column findColumnOf(const cv::Mat& shape, const cv::Mat& ink, const cv::Rect& part, const std::vector<double>& scales);
+// ...the ink at half size, as cv::resize (INTER_AREA) has it
+cv::Mat halfSize(const cv::Mat& ink);
 // ...its search at half size: each template's best match in the picture, as cv::matchTemplate (TM_CCOEFF_NORMED) and
 // cv::minMaxLoc find it - with `tiles` by matchByTiles, and only what that leaves by them. One not smaller than the
 // picture is not matched (taken[i] false). How many matchByTiles told

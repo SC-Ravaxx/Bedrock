@@ -30,8 +30,9 @@ public:
     // The blob the next forward() runs on: floats in the shape of the net's input. Held, not copied.
     void setInput(const cv::Mat& blob);
     // The net's answer to that blob, in the shape of the net's output: the net's own memory, good until this net's
-    // next forward(). Throws where there is no net or the blob is not what the net takes.
-    cv::Mat forward();
+    // next forward(). Throws where there is no net or the blob is not what the net takes. `threads` as Runner::run's
+    // (NetModel.h).
+    cv::Mat forward(int threads = 0);
 
 private:
     struct Loaded;
