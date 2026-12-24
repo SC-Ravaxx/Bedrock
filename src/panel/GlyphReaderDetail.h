@@ -11,6 +11,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace SCMiner {
@@ -62,6 +63,7 @@ constexpr double PIN_ZONE = 0.20;
 // GlyphSegment.cpp
 cv::Mat normaliseGlyph(const cv::Mat& crop);
 bool greaterLevel8u(double t, int* level, bool* all);
+std::pair<int, int> cutDigitRow(const uchar* values, const uchar* plate, int from, int to, int level, uchar* mask);
 double otsuLevel(const int* h, int count);
 double learnThreshold(const cv::Mat& channel, const cv::Mat& mask, const cv::Rect& within, double above = -1.0);
 std::vector<GlyphReader::Glyph> segmentChannel(const cv::Mat& channel, const cv::Mat& roi,

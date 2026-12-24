@@ -1,7 +1,8 @@
 // The self-test of the signature scan's own loops against what they stand for: the connected parts of a mask against
 // OpenCV's labelling (MaskParts.h), and many templates scored at once against the plain loops, one template at a time
-// (GlyphLanes.h, GlyphReader's scoreDigits and pinScore) - every sum the same to the last bit. And the reader going on
-// from what the locator's probe and its own first pass made of a crop against the same read made afresh.
+// (GlyphLanes.h, GlyphReader's scoreDigits and pinScore) - every sum the same to the last bit; the digit mask cut
+// sixteen pixels at a time, and which shapes of it are digits. And the reader going on from what the locator's probe and
+// its own first pass made of a crop against the same read made afresh.
 #include "SelfTestSupport.h"
 
 #include "../panel/GlyphReaderDetail.h"
@@ -288,6 +289,57 @@ void checkLanesOnPins(bool& allPassed) {
                                                          " strips, every pin among them");
 }
 
+// --- the digit mask and its shapes ---
+
+// Rows of 1 to 70 pixels at every level, against the rule pixel by pixel
+void checkDigitRows(bool& allPassed) {
+    std::mt19937 made(20261227);
+    int rows = 0, same = 0;
+    for (int level = -1; level <= 255; level++) {
+        const int length = 1 + rows % 70, from = rows % 3;
+        std::vector<uchar> values(from + length + 1), plate(from + length + 1), mask(from + length + 1, 7);
+        for (uchar& v : values) v = static_cast<uchar>(made() % 4 == 0 ? (std::max)(level, 0) : made() >> 24);
+        for (uchar& p : plate) p = made() % 3 == 0 ? 0 : 255;
+        const auto ends = SCMiner::cutDigitRow(values.data(), plate.data(), from, from + length, level, mask.data());
+        std::pair<int, int> expected{-1, -1};
+        bool rowSame = mask[from + length] == 7;   // nothing written past the end
+        for (int x = from; x < from + length; x++) {
+            const bool on = plate[x] != 0 && values[x] > level;
+            rowSame &= mask[x] == (on ? 255 : 0);
+            if (!on) continue;
+            if (expected.first < 0) expected.first = x;
+            expected.second = x;
+        }
+        same += rowSame && ends == expected;
+        rows++;
+    }
+    allPassed &= check(same == rows, "the digit mask is cut as pixel by pixel, at every level: " + std::to_string(same) +
+                                         " of " + std::to_string(rows) + " made rows");
+}
+
+// Which shapes of a mask are digits: a shape as tall as three fifths of the tallest one on the coloured plate, whatever
+// stands beside the plate - terrain twice as tall, without colour round it, does not raise the bar
+void checkDigitShapes(bool& allPassed) {
+    const cv::Size size(240, 60);
+    cv::Mat values(size, CV_8U, cv::Scalar(60)), chroma(size, CV_8U, cv::Scalar(80)), plate(size, CV_8U, cv::Scalar(255));
+    chroma(cv::Rect(190, 0, 50, 60)).setTo(0);
+    const cv::Rect terrain(205, 12, 12, 36), low(80, 24, 6, 8), comma(130, 34, 3, 6);
+    const std::vector<cv::Rect> digits = {{100, 20, 8, 14}, {115, 20, 8, 14}, {140, 22, 7, 12}, {155, 24, 6, 9}};
+    int holeAt = 2;   // a hole a digit, each at another height
+    for (const cv::Rect& shape : digits) {
+        values(shape).setTo(220);
+        values(cv::Rect(shape.x + 2, shape.y + holeAt++, 3, 2)).setTo(60);
+    }
+    for (const cv::Rect& shape : {terrain, low, comma}) values(shape).setTo(220);
+    const auto glyphs = SCMiner::segmentChannel(values, plate, cv::Rect(10, 2, 220, 56), 120.0, chroma);
+    bool same = glyphs.size() == digits.size();
+    for (size_t i = 0; same && i < digits.size(); i++) same = glyphs[i].box == digits[i];
+    std::string got;
+    for (const auto& g : glyphs) got += " " + std::to_string(g.box.x) + "x" + std::to_string(g.box.height);
+    allPassed &= check(same, "the digits of a plate are its shapes from three fifths of the tallest on, terrain beside it "
+                             "left out (got" + got + ")");
+}
+
 // --- a read that goes on from what is there ---
 
 bool samePicture(const cv::Mat& a, const cv::Mat& b) {
@@ -436,6 +488,8 @@ void checkScanKernels(bool& allPassed) {
     checkLanesOnMadeSets(allPassed);
     checkLanesOnDigits(allPassed, reader);
     checkLanesOnPins(allPassed);
+    checkDigitRows(allPassed);
+    checkDigitShapes(allPassed);
     checkReadGoesOn(allPassed, reader);
 }
 

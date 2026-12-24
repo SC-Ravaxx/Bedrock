@@ -31,6 +31,10 @@
 
 #include "GlyphReaderDetail.h"
 
+#include <emmintrin.h>
+
+#include <bit>
+
 namespace SCMiner {
 
 namespace {
@@ -171,6 +175,35 @@ bool greaterLevel8u(double t, int* level, bool* all) {
     return true;
 }
 
+// One row of the digit mask from pixel `from` to before `to`: 255 where the
+// plate's own mask is set and the value is over `level` (-1: whatever it is),
+// 0 elsewhere, sixteen pixels at a time. Returns the first and the last pixel
+// set, -1 and -1 where none is.
+std::pair<int, int> cutDigitRow(const uchar* values, const uchar* plate, int from, int to, int level, uchar* mask) {
+    int first = -1, last = -1, x = from;
+    if (level < 255) {   // no value is over 255
+        const __m128i zero = _mm_setzero_si128(), least = _mm_set1_epi8(static_cast<char>(level + 1));
+        for (; x + 16 <= to; x += 16) {
+            const __m128i value = _mm_loadu_si128(reinterpret_cast<const __m128i*>(values + x));
+            const __m128i ground = _mm_cmpeq_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i*>(plate + x)), zero);
+            const __m128i on = _mm_andnot_si128(ground, _mm_cmpeq_epi8(_mm_max_epu8(value, least), value));
+            _mm_storeu_si128(reinterpret_cast<__m128i*>(mask + x), on);
+            const unsigned set = static_cast<unsigned>(_mm_movemask_epi8(on));
+            if (set == 0) continue;
+            if (first < 0) first = x + std::countr_zero(set);
+            last = x + std::bit_width(set) - 1;
+        }
+    }
+    for (; x < to; x++) {
+        const bool on = plate[x] != 0 && values[x] > level;
+        mask[x] = on ? 255 : 0;
+        if (!on) continue;
+        if (first < 0) first = x;
+        last = x;
+    }
+    return {first, last};
+}
+
 // Otsu's threshold over a histogram of `count` 8-bit values, step for step
 // as OpenCV 4.12's getThreshVal_Otsu computes it (the same sums in the
 // same order, so the same level comes out of it), without the copy of the
@@ -250,20 +283,11 @@ std::vector<GlyphReader::Glyph> segmentChannel(const cv::Mat& channel, const cv:
     const cv::Rect picture(0, 0, channel.cols, channel.rows);
     const cv::Rect plateBox = plate & picture;
     const cv::Rect within = cv::Rect(plateBox.x - 1, plateBox.y - 1, plateBox.width + 1, plateBox.height + 1) & picture;
+    const int over = varies ? level : all ? -1 : 255;
     int minX = channel.cols, maxX = -1, minY = channel.rows, maxY = -1;
     for (int y = within.y; y < within.br().y; y++) {
-        const uchar* c = channel.ptr<uchar>(y);
-        const uchar* r = roi.ptr<uchar>(y);
-        uchar* m = digitMask.ptr<uchar>(y);
-        int first = -1, last = -1;
-        for (int x = within.x; x < within.br().x; x++) {
-            const bool on = r[x] != 0 && (varies ? c[x] > level : all);
-            m[x] = on ? 255 : 0;
-            if (on) {
-                if (first < 0) first = x;
-                last = x;
-            }
-        }
+        const auto [first, last] = cutDigitRow(channel.ptr<uchar>(y), roi.ptr<uchar>(y), within.x, within.br().x,
+                                               over, digitMask.ptr<uchar>(y));
         if (first < 0) continue;
         minX = (std::min)(minX, first);
         maxX = (std::max)(maxX, last);
@@ -296,16 +320,26 @@ std::vector<GlyphReader::Glyph> segmentChannel(const cv::Mat& channel, const cv:
     };
     ReaderClock* ringClock = new ReaderClock("    seg: ring tests");
 
+    // The tallest shape first: once one has passed its ring, a shape under
+    // MIN_RELATIVE_HEIGHT of it is no glyph whatever its own ring says
+    std::vector<int> byHeight;
+    for (int i = 1; i < count; i++) {
+        if (stats.at<int>(i, cv::CC_STAT_HEIGHT) >= MIN_GLYPH_HEIGHT) byHeight.push_back(i);
+    }
+    std::stable_sort(byHeight.begin(), byHeight.end(), [&](int a, int b) {
+        return stats.at<int>(a, cv::CC_STAT_HEIGHT) > stats.at<int>(b, cv::CC_STAT_HEIGHT);
+    });
+
     struct Piece { cv::Rect box; int index; };
     std::vector<Piece> pieces;
     int tallest = 0;
-    for (int i = 1; i < count; i++) {
+    for (int i : byHeight) {
+        if (stats.at<int>(i, cv::CC_STAT_HEIGHT) < tallest * MIN_RELATIVE_HEIGHT) break;
         cv::Rect box(stats.at<int>(i, cv::CC_STAT_LEFT) + sub.x, stats.at<int>(i, cv::CC_STAT_TOP) + sub.y,
                      stats.at<int>(i, cv::CC_STAT_WIDTH), stats.at<int>(i, cv::CC_STAT_HEIGHT));
         // Shapes running into the edge of the capture are the scene leaking in
         if (box.x <= 0 || box.y <= 0 ||
             box.br().x >= channel.cols || box.br().y >= channel.rows) continue;
-        if (box.height < MIN_GLYPH_HEIGHT) continue;
 
         // A digit is a neutral shape embedded in the coloured plate, so the
         // pixels immediately around it must be coloured. Bright terrain or
@@ -384,6 +418,8 @@ std::vector<GlyphReader::Glyph> segmentChannel(const cv::Mat& channel, const cv:
         pieces.push_back({box, i});
         tallest = (std::max)(tallest, box.height);
     }
+    // ...and back in the order of their labels
+    std::sort(pieces.begin(), pieces.end(), [](const Piece& a, const Piece& b) { return a.index < b.index; });
     delete ringClock;
     ReaderClock piecesClock("    seg: pieces + cuts");
     if (tracePieces) {
@@ -398,7 +434,6 @@ std::vector<GlyphReader::Glyph> segmentChannel(const cv::Mat& channel, const cv:
 
     for (const auto& piece : pieces) {
         const cv::Rect& box = piece.box;
-        if (box.height < tallest * MIN_RELATIVE_HEIGHT) continue;
         // The pin sits at the left end of the plate; nothing there is a digit
         if (box.x + box.width / 2 < plate.x + plate.width * PIN_ZONE) continue;
 
