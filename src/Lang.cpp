@@ -15,8 +15,8 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
-#include <cwchar>
 #include <cstring>
+#include <cwchar>
 #include <iostream>
 #include <mutex>
 #include <sstream>
@@ -93,7 +93,7 @@ bool fileName(const std::string& code) {
 // A language file is a plain file of a few hundred kilobytes with one line per
 // text. What stands under its name and is something else is no language file:
 // a folder, a pipe (to open one would wait for ever), a device, a file of many
-// megabytes. And more keys than any catalogue has are not read: a file made so
+// megabytes (Lang::FILE_LIMIT). And more keys than any catalogue has are not read: a file made so
 // that every key falls on the same place of the table would hold the start for
 // minutes.
 constexpr size_t KEY_LIMIT = 20000;

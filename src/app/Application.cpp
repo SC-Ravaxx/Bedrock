@@ -125,8 +125,8 @@ Application::~Application() {
 // Each request on its way gets until CLOSE_REQUESTS_MS from now, and one with no answer by then is left behind
 // (AppJob::leaveBehindAfter); a feedback message the player sent is waited for to its end first, the others' time
 // running meanwhile (closeRequests). None of them uses the Application - each works on copies of its own -, and the
-// only files they write are UEX's lists and a language file, each written beside it and moved into place: one cut by
-// the program's end leaves the one kept before. The jobs on the player's own computer are waited for, as before.
+// only files they write are UEX's lists and a language file, each written beside it and moved into place: a file cut
+// short by the program's end leaves the one kept before. The jobs on the player's own computer are waited for, as before.
 void Application::leaveRequestsAtClose() {
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(CLOSE_REQUESTS_MS);
     // what the close waits for to its end, said before it waits: the time it takes is theirs

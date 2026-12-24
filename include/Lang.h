@@ -7,8 +7,8 @@
 
 #include <cstddef>
 #include <filesystem>
-#include <initializer_list>
 #include <cstdint>
+#include <initializer_list>
 #include <istream>
 #include <string>
 #include <vector>

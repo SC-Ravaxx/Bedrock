@@ -171,7 +171,7 @@ Outcome look(const std::string& indexUrl, const std::string& code, const std::fi
     std::string body, why;
     std::vector<Entry> entries;
     if (!fetch(indexUrl, INDEX_LIMIT, body, why) || !readIndex(body, entries, why)) {
-        say("list not available - " + why);
+        say(code + ": list not available - " + why);
         return out;
     }
     const Entry* entry = nullptr;
@@ -203,7 +203,7 @@ Outcome look(const std::string& indexUrl, const std::string& code, const std::fi
         return out;
     }
     std::error_code error;
-    std::filesystem::create_directories(feedFile(dataFolder, ""), error);
+    std::filesystem::create_directories(feedFile(dataFolder, code + ".tsv").parent_path(), error);
     if (!WholeFile::replace(feedFile(dataFolder, code + ".tsv"), file) ||
         !WholeFile::replace(feedFile(dataFolder, code + ".tsv.sig"), signature)) {
         say(what + "not written");

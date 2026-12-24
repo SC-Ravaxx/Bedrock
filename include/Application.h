@@ -122,8 +122,8 @@ public:
     template <class Jobs>
     static int closeRequests(Jobs& jobs, std::chrono::steady_clock::time_point deadline) {
         jobs.feedbackJob_.finish();
-        return leaveJobsBehindAfter(deadline, jobs.pluginJob_, jobs.langFeedJob_, jobs.crewListJob_, jobs.crewJob_, jobs.linkJob_,
-                                    jobs.linkAskJob_, jobs.rockShareJob_, jobs.shareJob_, jobs.stationsJob_,
+        return leaveJobsBehindAfter(deadline, jobs.pluginJob_, jobs.langFeedJob_, jobs.crewListJob_,
+                                    jobs.crewJob_, jobs.linkJob_, jobs.linkAskJob_, jobs.rockShareJob_, jobs.shareJob_, jobs.stationsJob_,
                                     jobs.uexJob_, jobs.uexShopsJob_, jobs.goalShipsJob_, jobs.uexSendJob_,
                                     jobs.uexDirectoryJob_, jobs.uexMarketJob_, jobs.uexThreadsJob_,
                                     jobs.uexVersionsJob_);
