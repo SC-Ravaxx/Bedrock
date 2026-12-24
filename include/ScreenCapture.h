@@ -58,6 +58,10 @@ public:
     // returned (same coordinates), for the reader's row hint - or nothing
     // for a rect it did not hand out.
     std::optional<cv::Rect> rowOf(const cv::Rect& label) const;
+    // ...and what the locator's probe made of it, for the reader to go on
+    // from (GlyphReader::read), handed over once; null where the reader has
+    // to look for itself
+    std::shared_ptr<const ProbedCrop> takeProbed(const cv::Rect& label);
 
     // The game's drawing surface, in virtual-screen coordinates. Everything
     // worth looking at lives inside it, so the search is pinned to this rather
@@ -215,10 +219,15 @@ private:
     // locateSignatureLabels on a picture already at the reader's reference
     // scale - the whole search, with every pixel bar as it was measured
     std::vector<cv::Rect> locateAtReferenceScale(const cv::Mat& image, int maxResults);
-    // Every rect the last search handed out with the row it grew from: at
-    // the reference scale as found, and in the caller's pixels for rowOf
-    std::vector<std::pair<cv::Rect, cv::Rect>> referenceLabels_;
-    std::vector<std::pair<cv::Rect, cv::Rect>> lastLabels_;
+    // Every rect the last search handed out with the row it grew from and
+    // what its probe made of it: at the reference scale as found, and in the
+    // caller's pixels for rowOf and takeProbed
+    struct Located {
+        cv::Rect rect, row;
+        std::shared_ptr<const ProbedCrop> probed;
+    };
+    std::vector<Located> referenceLabels_;
+    std::vector<Located> lastLabels_;
 };
 
 } // namespace SCMiner

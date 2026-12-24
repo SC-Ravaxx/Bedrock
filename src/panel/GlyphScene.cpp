@@ -4,6 +4,7 @@
 
 #include "GlyphReader.h"
 #include "DevSwitch.h"
+#include "MaskParts.h"
 #include "MiningData.h"
 #include "EmbeddedData.h"
 #include <map>
@@ -409,8 +410,8 @@ Scene analyseScene(const cv::Mat& input, bool wholePlate, bool forceLift /* = fa
     cv::morphologyEx(plateMask, plateMask, cv::MORPH_CLOSE,
                      cv::getStructuringElement(cv::MORPH_RECT, cv::Size(closeW, closeH)));
 
-    cv::Mat labels, stats, centroids;
-    const int count = cv::connectedComponentsWithStats(plateMask, labels, stats, centroids);
+    cv::Mat labels, stats;
+    const int count = maskParts(plateMask, stats, &labels);
     int plateIndex = -1;
     int plateArea = 0;
     for (int i = 1; i < count; i++) {

@@ -1,9 +1,12 @@
 #pragma once
 
+#include "GlyphLanes.h"
+
 #include <cstdlib>
 #include <opencv2/opencv.hpp>
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <ostream>
 #include <string>
@@ -15,6 +18,10 @@ namespace SCMiner {
 // per frame (SCMINER_READER_STAGES=1)
 void reportReaderStages(std::ostream& out, int frames);
 
+// What a probe made of its crop, for the read of the same crop to go on from,
+// and what a read's first pass leaves to its second (src/panel/GlyphReaderDetail.h)
+struct ProbedCrop;
+struct PassShare;
 
 // Reads the digits of a signature marker without OCR.
 //
@@ -91,7 +98,7 @@ public:
     inline static const double OCR_MIN_PIN = BEDROCK_BAR("SCMINER_OCR_PIN", 0.65);
 
     struct Glyph {
-        cv::Mat bitmap;   // GLYPH_H x GLYPH_W, CV_32F, 0..1
+        cv::Mat bitmap;   // GLYPH_H x GLYPH_W, CV_32F, 0..1 (the shape's own mask until its row stands)
         cv::Rect box;     // where it sat in the input image
         double aspect;    // original width / height
         double fill;      // share of the box the strokes cover
@@ -187,23 +194,19 @@ public:
 
     // The digit shapes on the plate, left to right. Empty when there is no
     // plate, nothing on it segments into a plausible row of digits, or (with
-    // requirePin) no pin stands beside the row.
+    // requirePin) no pin stands beside the row. `probed`, when given with a
+    // row hint, receives what was made of the crop where a pinned row came
+    // out, null otherwise - for read()
     static std::vector<Glyph> extractGlyphs(const cv::Mat& bgr, Trace* trace = nullptr,
                                             bool requirePin = true,
                                             double minPinScore = PIN_MIN_NCC,
-                                            const cv::Rect* rowHint = nullptr);
+                                            const cv::Rect* rowHint = nullptr,
+                                            std::shared_ptr<const ProbedCrop>* probed = nullptr);
 
     // True when the capture shows the pin at the left end of its plate -
     // used to allow the OCR fallback on markers whose digits did not
     // segment, while text and instruments stay silent
     static bool markerLikely(const cv::Mat& bgr);
-
-    // How much the strip left of a digit row - given as its bounding box in
-    // a picture whose colourfulness and brightness are handed in - looks
-    // like the map pin. The locator asks this of every row BEFORE cutting a
-    // crop and running the full reader over it: the answer costs a few
-    // microseconds, the probe a few milliseconds, and most rows are terrain.
-    static double pinScoreForRow(const cv::Mat& chroma, const cv::Mat& bright, const cv::Rect& row);
 
     // The vertical resolution every template, every pixel floor and every
     // ceiling in this reader and in the locator were measured at (a 5120x1440
@@ -227,14 +230,6 @@ public:
     // at 1.5x (see the setting's definition for the numbers).
     static void setReadAtNativeScale(bool native);
     static bool readAtNativeScale();
-    // The bar that gate applies. Judged from the locator's own row boxes it
-    // is blind: real markers score 31-49 % where the probe then finds 92 %,
-    // and terrain rows score up to 74 % - the locator's boxes are a different
-    // height from the digit boxes the reader finds, and the pin template is
-    // scaled by that height. At 0.45 a night clip drops from 22 to 6
-    // readings. So the gate is OFF (0) and only reports in the trace;
-    // SCMINER_PIN_GATE sets a bar to try.
-    inline static const double PIN_GATE = BEDROCK_BAR("SCMINER_PIN_GATE", 0.0);
     // How many candidate rows a frame gets probed with the full reader.
     // Rows are probed longest and tallest first, and a marker is usually a
     // long, tall row - but a small, distant "25,440" whose 2 had merged
@@ -399,19 +394,24 @@ public:
     // to be inside `bgr` - the locator's row. The thresholds are then learnt
     // over that row and the plate around it rather than over whatever else
     // the crop holds (an asteroid, the instrument panel's own text).
+    // `probed`: what the locator's probe made of this very crop with this
+    // hint (ScreenCapture::takeProbed); null, and the read makes it itself.
     // One pass of the read, with the row hint as given. read() puts a retry
-    // around it - see the definition.
+    // around it - see the definition; `share` carries what does not depend on
+    // the hint from the one to the other.
     std::optional<int> readOnce(const cv::Mat& input, Reading* reading,
                                 const std::function<bool(int)>& accept,
                                 const std::vector<int>* candidates,
                                 const std::function<bool(int)>& acceptPlain,
-                                const cv::Rect* rowHint) const;
+                                const cv::Rect* rowHint, const ProbedCrop* probed,
+                                PassShare& share) const;
     std::optional<int> read(const cv::Mat& bgr, Reading* reading = nullptr,
                             const std::function<bool(int)>& accept = {},
                             const std::vector<int>* candidates = nullptr,
                             const std::function<bool(int)>& acceptPlain = {},
                             const cv::Rect* rowHint = nullptr,
-                            bool secondChance = false) const;
+                            bool secondChance = false,
+                            const ProbedCrop* probed = nullptr) const;
 
     // Best digit for one glyph, how similar it is (0..1) and how far ahead of
     // the runner-up digit it is (margin, 0..1)
@@ -485,6 +485,12 @@ private:
     std::vector<Template> templates_;      // the canopy marker, legacy set
     std::vector<Template> mfdTemplates_;   // the instrument panel
 
+public:
+    // A set's digit templates. Public for the self-test.
+    const std::vector<Template>& templates(bool panel) const { return panel ? mfdTemplates_ : templates_; }
+
+private:
+
     // One linear discriminant per pair of digits, learnt from a pool's own
     // templates: every pixel weighted by how consistently the two digits
     // differ there, so the few pixels of the 8's bar count and the outline
@@ -511,6 +517,26 @@ private:
     std::map<std::string, std::vector<Template>> rawFamilies_;   // as loaded, by token
     std::map<std::string, std::vector<Template>> familyPools_;   // per scene family: legacy + its own
     std::map<std::string, std::vector<PairModel>> familyPairModels_;
+    // A pool laid out for scoring a glyph against all of it at once: the
+    // centred pictures side by side, and the proportions that occur, each
+    // once - many templates share one, and each costs a logarithm a glyph
+    struct PoolLayout {
+        GlyphLanes pictures;
+        std::vector<double> aspects;
+        std::vector<int> aspectOf;   // per template, its place in `aspects`
+    };
+    static PoolLayout layOut(const std::vector<Template>& pool);
+    PoolLayout layout_, mfdLayout_;                  // of templates_ and mfdTemplates_
+    std::map<std::string, PoolLayout> familyLayouts_;
+    // Of what is kept beside each pool, that of the pool being scored against
+    template <typename Kept>
+    const Kept& ofPool(const Kept& canopy, const Kept& panel, const std::map<std::string, Kept>& families) const {
+        if (pool_ == &mfdTemplates_) return panel;
+        for (const auto& [scene, pool] : familyPools_) {
+            if (&pool == pool_) return families.at(scene);
+        }
+        return canopy;
+    }
     void buildFamilyPools();
     // The pool a row of a scene family is scored against; nullptr = legacy
     const std::vector<Template>* familyPool(const std::string& family) const;

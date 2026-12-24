@@ -450,7 +450,8 @@ std::vector<Application::LabelCandidate> Application::captureSignatureCandidates
         if (auto r = screenCapture_.rowOf(label)) {
             row = cv::Rect(r->x - label.x, r->y - label.y, r->width, r->height);
         }
-        candidates.push_back({lookImage(label).clone(), onScreen, row, lookImage, label.tl()});
+        candidates.push_back({lookImage(label).clone(), onScreen, row, lookImage, label.tl(),
+                              screenCapture_.takeProbed(label)});
     }
 
     lastScanTracked_ = !candidates.empty();

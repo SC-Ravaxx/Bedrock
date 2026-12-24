@@ -4,11 +4,14 @@
 // the scene, the pin's caches and scores. Internal; the API is
 // include/GlyphReader.h.
 
+#include "GlyphLanes.h"
 #include "GlyphReader.h"
 
 #include <chrono>
 #include <map>
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace SCMiner {
@@ -60,6 +63,7 @@ constexpr double PIN_ZONE = 0.20;
 // GlyphSegment.cpp
 cv::Mat normaliseGlyph(const cv::Mat& crop);
 bool greaterLevel8u(double t, int* level, bool* all);
+std::pair<int, int> cutDigitRow(const uchar* values, const uchar* plate, int from, int to, int level, uchar* mask);
 double otsuLevel(const int* h, int count);
 double learnThreshold(const cv::Mat& channel, const cv::Mat& mask, const cv::Rect& within, double above = -1.0);
 std::vector<GlyphReader::Glyph> segmentChannel(const cv::Mat& channel, const cv::Mat& roi,
@@ -86,17 +90,26 @@ struct Centred {
     double norm = 0.0;
 };
 
+// A set of pin templates with their means taken out, index for index with its
+// pictures: each for itself, and all side by side for a strip's correlations
+struct CentredPins {
+    std::vector<Centred> each;
+    GlyphLanes lanes;
+    void add(Centred pin);
+    void clear();
+};
+
 // GlyphPins.cpp
 Centred centre(const cv::Mat& input);
-extern std::vector<Centred> g_pinCentred;
-extern std::vector<Centred> g_mfdPinCentred;
+extern CentredPins g_pinCentred;
+extern CentredPins g_mfdPinCentred;
 extern std::map<std::string, std::vector<cv::Mat>> g_rawFamilyPins;
 extern std::map<std::string, std::vector<cv::Mat>> g_familyPins;
-extern std::map<std::string, std::vector<Centred>> g_familyPinCentred;
+extern std::map<std::string, CentredPins> g_familyPinCentred;
 std::string familyToken(const std::string& name);
 double pinScore(const std::vector<cv::Mat>& strips, const std::vector<cv::Mat>& templates,
                 double* centred = nullptr,
-                const std::vector<Centred>* cache = &g_pinCentred);
+                const CentredPins* cache = &g_pinCentred);
 
 namespace glyph_detail {
 
@@ -164,17 +177,46 @@ struct RowCandidate {
     double sceneOuter = 1.0;
 };
 
+// One look at a crop: the scene made of it and the pinned rows found in that
+struct Look {
+    Scene scene;
+    std::vector<RowCandidate> rows;
+};
+
+// What a probe made of its crop (extractGlyphs with a row hint), look by look
+// as it took them. A read of the same crop with the same hint and the same bar
+// for the pin would make the same again, so it goes on from here.
+struct ProbedCrop {
+    cv::Size size;
+    cv::Rect hint;
+    double pinBar = 0.0;
+    Look plate;                  // the plate round the hinted row
+    std::optional<Look> whole;   // the whole crop, where that gave no row
+    std::optional<Look> panel;   // the crop lifted as a panel, where neither did
+};
+
+// What the first pass of a read leaves to the second: all that does not depend
+// on the row hint
+struct PassShare {
+    std::optional<Scene> seen;      // the crop's channels, under the first pass's plate
+    std::optional<Scene> lifted;    // ...those of the crop lifted as a panel
+    cv::Mat doubledImage;           // the crop at double size
+    std::optional<Scene> doubled;   // ...and its channels
+    std::optional<Look> whole;      // the whole crop as the plate, with its rows at both sizes
+    bool gridFailed[2] = {false, false};   // the grid gave no value in the canopy's font, in the panel's
+};
+
 namespace glyph_detail {
 
 // GlyphRows.cpp
 const std::vector<cv::Mat>& pinsFor(const Scene& scene);
-const std::vector<Centred>* pinCacheFor(const Scene& scene);
+const CentredPins* pinCacheFor(const Scene& scene);
 
 }  // namespace glyph_detail
 
 // GlyphRows.cpp
 std::vector<RowCandidate> collectRows(const Scene& scene, bool requirePin, double minPinScore,
                                       const std::vector<cv::Mat>& pinTemplates,
-                                      const std::vector<Centred>* pinCache);
+                                      const CentredPins* pinCache);
 
 }  // namespace SCMiner

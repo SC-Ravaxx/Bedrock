@@ -249,9 +249,11 @@ set(CORE_SOURCES
     src/panel/GlyphScene.cpp
     src/panel/GlyphRows.cpp
     src/panel/GlyphSegment.cpp
+    src/panel/GlyphLanes.cpp
     src/panel/GlyphPins.cpp
     src/panel/GlyphTemplates.cpp
     src/panel/ShipReadouts.cpp
+    src/MaskParts.cpp
     src/EmbeddedData.cpp
     src/TextLineReader.cpp
     src/SignatureAnalyzer.cpp
@@ -509,6 +511,7 @@ set(SOURCES
     src/selftest/RefineryChecks.cpp
     src/selftest/FabricatorChecks.cpp
     src/selftest/SignatureChecks.cpp
+    src/selftest/ScanKernelChecks.cpp
     src/selftest/TradeChecks.cpp
     src/selftest/CoreHelperChecks.cpp
     src/selftest/AppChecks.cpp
@@ -600,6 +603,8 @@ set(HEADERS
     include/PanelFiveModel.h
     include/PanelFiveShapes.h
     include/PanelKeep.h
+    include/GlyphLanes.h
+    include/MaskParts.h
     include/RockScans.h
     include/ScanPace.h
     include/MissionBook.h
@@ -946,6 +951,7 @@ else()
             src/selftest/RefineryChecks.cpp
             src/selftest/FabricatorChecks.cpp
             src/selftest/SignatureChecks.cpp
+            src/selftest/ScanKernelChecks.cpp
             src/selftest/TradeChecks.cpp
             src/selftest/CoreHelperChecks.cpp
             src/selftest/AppChecks.cpp

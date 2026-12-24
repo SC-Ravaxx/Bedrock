@@ -126,6 +126,7 @@ int runSelfTest() {
     checkSignatureRepairs(allPassed, analyzer);
     checkOcr(allPassed);
     checkSignatureTable(allPassed, analyzer);
+    checkScanKernels(allPassed);
     checkLabelLocator(allPassed);
     checkMarkerLabel(allPassed);
     checkMarkerLabelWindowShare(allPassed);

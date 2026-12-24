@@ -1,5 +1,6 @@
 // The ship's own emission readouts are no signature (ShipReadouts.h).
 #include "ShipReadouts.h"
+#include "MaskParts.h"
 
 #include <algorithm>
 #include <cmath>
@@ -120,8 +121,8 @@ bool amongShipReadouts(const cv::Mat& picture, const cv::Rect& digits) {
             }
         }
     }
-    cv::Mat labels, stats, centroids;
-    const int n = cv::connectedComponentsWithStats(band, labels, stats, centroids, 8, CV_32S);
+    cv::Mat labels, stats;
+    const int n = maskParts(band, stats, &labels);
     // each piece's colourfulness: the mean of its pixels' greatest less least channel
     cv::Mat most, chroma;
     cv::max(planes[0], planes[1], most);

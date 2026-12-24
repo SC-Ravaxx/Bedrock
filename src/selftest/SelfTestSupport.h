@@ -323,6 +323,8 @@ void checkLinuxCaptureOwnWindows(bool& allPassed);
 void checkSignatureRepairs(bool& allPassed, SCMiner::SignatureAnalyzer& analyzer);
 void checkOcr(bool& allPassed);
 void checkSignatureTable(bool& allPassed, SCMiner::SignatureAnalyzer& analyzer);
+// the signature scan's own loops against what they stand for (MaskParts.h, GlyphLanes.h; ScanKernelChecks.cpp)
+void checkScanKernels(bool& allPassed);
 void checkLabelLocator(bool& allPassed);
 void checkMarkerLabel(bool& allPassed);
 void checkMarkerLabelWindowShare(bool& allPassed);

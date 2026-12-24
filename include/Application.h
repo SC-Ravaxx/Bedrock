@@ -1186,6 +1186,7 @@ private:
         double recordMs = 0.0;    // handing the frame to ffmpeg
         double trackMs = 0.0;     // camera motion + following the lock
         double locateMs = 0.0;    // finding the marker in the picture
+        double cpuMs = 0.0;       // the whole scan's processor time, every thread of the process (processCpuMs)
         // Where the marker that was read sat, against the aim box the player
         // marked. off_x/off_y is its centre against the box's centre; outside is
         // how far it reached past the box's edge, 0 while it is inside.
@@ -1432,6 +1433,7 @@ private:
         // the room around the digits does not stop at the candidate's edge.
         cv::Mat source;
         cv::Point origin;
+        std::shared_ptr<const ProbedCrop> probed;   // the locator's probe of `image`, for the reader (takeProbed); or null
     };
 
     // Grabs everything that could be the signature label, best guess first.
