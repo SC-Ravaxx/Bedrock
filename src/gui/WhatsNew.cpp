@@ -140,11 +140,11 @@ void MinerGUI::drawWhatsNewCard(Gdiplus::Graphics& g, int cw, int ch) {
     // however softly put, turns that into a collection. The jar sits behind the
     // ? button and along the foot of the main window. Plain words, like a patch
     // note.
-    version(L"3.2.2", L"24 December");
-    note(L"Raw ice: Rocks of raw ice show again. The game gives them 0 % resistance");
-    note(L"and 0.00 instability, like any rock while its scan runs, so since 3.1 Bedrock");
-    note(L"waited for the scan to end. Now it also reads the ore\u2019s name.");
-    note(L"Thanks to CUP!");
+    version(L"3.2.2", tr(L"24 December"));
+    note(tr(L"Raw ice: Rocks of raw ice show again. The game gives them 0 % resistance"));
+    note(tr(L"and 0.00 instability, like any rock while its scan runs, so since 3.1 Bedrock"));
+    note(tr(L"waited for the scan to end. Now it also reads the ore\u2019s name."));
+    note(tr(L"Thanks to CUP!"));
     gap(10);
     version(L"3.2.1", tr(L"24 December"));
     note(tr(L"Linux: The overlay takes clicks while the game is not in front: Live, Full,"));
