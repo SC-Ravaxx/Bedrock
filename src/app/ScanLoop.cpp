@@ -97,7 +97,7 @@ bool Application::inSignatureRange(int value) {
     return value >= 1500 && value <= MAX_VALID_SIGNATURE + 5000;
 }
 
-void Application::processScanWithGUI() {
+void Application::processScanWithGUI(bool signatures) {
     // Messages are pumped between the candidates below, so a click on SCAN
     // or a hotkey can arrive while a scan runs - it must not start another
     // one inside this one
@@ -120,6 +120,14 @@ void Application::processScanWithGUI() {
     // ...and a 5.0 panel whose rock is not given yet ends the round there:
     // its next look comes at once, not after the signature's scan
     if (rockLookAgain_) return;
+    // ...as does a mode whose signatures are not wanted (signatureScanLooks).
+    // The round owes a snapshot asked for either way, and session.txt once
+    // the rock's look has captured: the capture path is only known then
+    if (!signatures) {
+        takeSnapshotAsked();
+        if (screenCapture_.lastSource() != ScreenCapture::Source::None) noteSession();
+        return;
+    }
 
     // Clocked from here to the log line: a scan slower than the interval is
     // what the player experiences as a slow reading. The stages start at
@@ -163,25 +171,13 @@ void Application::processScanWithGUI() {
     // scale follows the picture
     if (refreshAutoAim(false)) updateOverlayPosition();
     refreshHudScale();
-    if (snapshotPending_) {
-        snapshotPending_ = false;
-        saveSnapshot();
-    }
+    takeSnapshotAsked();
 
     auto labelCandidates = captureSignatureCandidates(SCAN_CANDIDATES);
     scanLine_.found = static_cast<int>(labelCandidates.size());
     scanLine_.scanMs = msSince(scanStart);
-    // The capture path is only known once something was captured; the
-    // settings are written out here too, so debug/ carries them from the
-    // first scan on, not only from the first orderly exit
-    if (!sessionNoted_) {
-        sessionNoted_ = true;
-        saveRegionConfig();
-        writeSessionInfo();
-    }
-    // ...and again with a line when the capture path changed (the duplication
-    // refused for a while, and back)
-    if (noteCapturePath()) writeSessionInfo();
+    // The capture path is only known once something was captured
+    noteSession();
 
 
     // Show the overlay again outside of live mode

@@ -278,7 +278,8 @@ void Application::lookForRock() {
     // 216 ms of the whole viewport every second and a half - for nothing in a
     // ship that cannot mine: none in its seat, none out of it after a quiet
     // minute unless Game Telemetry says on foot, and none outside the mining
-    // mode where Game Telemetry names the seat's mode (panelSearchLooks).
+    // mode where Game Telemetry names the seat's mode - but in a MOLE's
+    // turret, which only ever mines (panelSearchLooks).
     if (!panelUp && !(shipCanMine() && panelSearchLooks(paceScene()))) return;
     // ...three times running at most: labels whose figures cannot be read at
     // all would otherwise be looked at on every scan, and the signatures wait.

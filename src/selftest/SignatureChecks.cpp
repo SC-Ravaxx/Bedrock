@@ -1667,7 +1667,7 @@ void checkScanPace(bool& allPassed) {
         s.watching = watching;
         return s;
     };
-    auto pace = [](const PaceScene& s, int baseMs = 300) { return SCMiner::signatureWaitMs(baseMs, s); };
+    auto pace = [](const PaceScene& s, int baseMs = 300) { return SCMiner::roundWaitMs(baseMs, s); };
     auto said = [&](const PaceScene& s) {
         return std::to_string(pace(s)) + " ms" + (SCMiner::panelSearchLooks(s) ? " +panel" : " -panel");
     };
@@ -1708,25 +1708,46 @@ void checkScanPace(bool& allPassed) {
     allPassed &= check(pace(polaris, 2500) == 2500 && pace(miner, 2500) == 2500,
                        "scan pace: never quicker than the player's own interval (2500 ms: " +
                            std::to_string(pace(polaris, 2500)) + ", " + std::to_string(pace(miner, 2500)) + ")");
-    // Game Telemetry's operator mode (5.0): 2 flight, 4 turret, 6 scanning, 7 mining
+    // Game Telemetry's operator mode (5.0): 1 inactive, 3 combat, 4 turret, 6 scanning, 7 mining. It decides a round's
+    // looks, not its pace: the round carries the rock's look, which keeps its pace in the mining mode
     namespace T = SCMiner::Telemetry;
     auto inMode = [&](const std::string& ship, int mode, double quietS = 5, bool watching = true) {
         PaceScene s = scene(ship, quietS, false, watching);
         s.mode = mode;
         return s;
     };
+    auto looks = [&](const PaceScene& s) {
+        return std::to_string(pace(s)) + " ms" + (SCMiner::signatureScanLooks(s) ? " +signatures" : " -signatures") +
+               (SCMiner::panelSearchLooks(s) ? " +panel" : " -panel");
+    };
     const PaceScene scanning = inMode("MISC Prospector", T::MODE_SCANNING),
-                    mining = inMode("MISC Prospector", T::MODE_MINING), flying = inMode("MISC Prospector", 2),
-                    turret = inMode("ARGO MOLE", T::MODE_TURRET),
+                    mining = inMode("MISC Prospector", T::MODE_MINING), combat = inMode("MISC Prospector", 3),
+                    gunTurret = inMode("RSI Constellation Andromeda", T::MODE_TURRET),
                     scanningCovered = inMode("MISC Prospector", T::MODE_SCANNING, 5, false),
-                    scanningNoLaser = inMode("RSI Polaris", T::MODE_SCANNING, 600);
-    allPassed &= check(said(scanning) == "300 ms -panel" && said(mining) == "5000 ms +panel" &&
-                           said(flying) == "5000 ms -panel" && said(turret) == "5000 ms +panel" &&
-                           said(scanningCovered) == "1000 ms -panel" && said(scanningNoLaser) == "1000 ms -panel",
-                       "scan pace: Game Telemetry's mode - signatures at their pace in the scanning mode only, else a "
-                       "look every 5 s; the panel search in the mining mode and a turret's only (" + said(scanning) +
-                           ", " + said(mining) + ", " + said(flying) + ", " + said(turret) + ", " +
-                           said(scanningCovered) + ", " + said(scanningNoLaser) + ")");
+                    scanningNoLaser = inMode("RSI Polaris", T::MODE_SCANNING, 600),
+                    noMode = inMode("MISC Prospector", 0);
+    allPassed &= check(looks(scanning) == "300 ms +signatures -panel" && looks(mining) == "300 ms -signatures +panel" &&
+                           looks(combat) == "300 ms -signatures -panel" &&
+                           looks(gunTurret) == "300 ms -signatures -panel" &&
+                           looks(scanningCovered) == "1000 ms +signatures -panel" &&
+                           looks(scanningNoLaser) == "1000 ms +signatures -panel" &&
+                           looks(noMode) == "300 ms +signatures +panel",
+                       "scan pace: Game Telemetry's mode - signatures in the scanning mode only, the panel search in "
+                       "the mining mode only, the round at its pace for the rock's look (" + looks(scanning) + ", " +
+                           looks(mining) + ", " + looks(combat) + ", " + looks(gunTurret) + ", " +
+                           looks(scanningCovered) + ", " + looks(scanningNoLaser) + ", " + looks(noMode) + ")");
+    // A MOLE's turret only ever mines (his word, 25 Dec 2026): its panel search looks whatever mode it names
+    std::string turretSaid;
+    bool turretSearches = true;
+    for (int mode : {T::MODE_MINING, T::MODE_TURRET, 3, 1, 0}) {
+        PaceScene s = inMode("ARGO MOLE", mode);
+        s.turret = 1;
+        const bool searches = SCMiner::panelSearchLooks(s);
+        turretSearches &= searches;
+        turretSaid += (turretSaid.empty() ? "" : ", ") + std::to_string(mode) + (searches ? " +panel" : " -panel");
+    }
+    allPassed &= check(turretSearches,
+                       "scan pace: a MOLE's turret - the panel search in whatever mode it names (" + turretSaid + ")");
 }
 
 }  // namespace selftest_detail

@@ -1488,10 +1488,15 @@ private:
     // material for a report of "it reads nothing here". snapshotKeep_ at most.
     void requestSnapshot();
     void saveSnapshot();
+    // ...one asked for while a scan ran (snapshotPending_), taken by the next round
+    void takeSnapshotAsked();
 
     // debug/session.txt: what this run works with (screen, viewport, aim
     // box, scale, capture path). One file, rewritten, never growing.
     void writeSessionInfo();
+    // ...written with the settings at the first round of the run, and again with a line when the capture path
+    // changed (noteCapturePath)
+    void noteSession();
     void describeSetup(std::ostream& out) const;
     // A copy of region_config.txt in debug/, so that folder alone is the
     // whole report: settings, session, log and snapshots in one go
@@ -1538,7 +1543,9 @@ private:
     // Live mode scan (quiet, only reports changes)
     void processScanLive();
 
-    void processScanWithGUI();
+    // A round of the live or a single scan: the rock's look, then the signature scan - in the live scan only where
+    // it is wanted (`signatures`, signatureScanLooks); a scan asked for always reads
+    void processScanWithGUI(bool signatures = true);
 
     // Prints the results to the console
     void displayResults(const std::vector<AnalysisResult>& results, int scannedValue);

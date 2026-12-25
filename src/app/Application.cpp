@@ -772,8 +772,10 @@ void Application::runWithGUI(HINSTANCE hInstance) {
                     intervalMs_ = (double)wait;   // logged, so it can be checked
                     lastScanTime_ = now;
                     // ...while the game is on screen: without it the screen is
-                    // other programs', and nothing on it is Bedrock's to read
-                    if (gameOnScreen()) processScanWithGUI();
+                    // other programs', and nothing on it is Bedrock's to read.
+                    // The rock's look comes every round; the signature scan
+                    // only where it is wanted (signatureScanLooks)
+                    if (gameOnScreen()) processScanWithGUI(signatureScanLooks(paceScene()));
                 }
             }
         }
@@ -856,8 +858,9 @@ bool gameCovered(HWND game) {
 }
 }  // namespace app_detail
 
-// How long to wait before the next scan. The base is what the player
-// set; on top of it comes what the situation allows.
+// How long to wait before the next round of the live scan - the rock
+// panel's look, then the signature scan. The base is what the player set;
+// on top of it comes what the situation allows.
 //
 // Three things stretch it:
 //
@@ -868,17 +871,18 @@ bool gameCovered(HWND game) {
 //  - The player is in a ship or vehicle without a mining laser and
 //    nothing was read for a minute: there is nothing to mine.
 //
-// And Game Telemetry may name the seat's operator mode: outside the
-// scanning mode the HUD shows no signature.
+// The ceiling is deliberately low, for these are guesses. Two seconds
+// saves nearly everything there is to save; ten would save a little more
+// and would now and then lose the first sight of a signature, which is the
+// one thing this program is for. And nothing here returns zero scans, so a
+// wrong guess about what the player is doing shows up as latency, never as
+// a dead program.
 //
-// The ceiling is deliberately low where it is a guess. Two seconds saves
-// nearly everything there is to save; ten would save a little more and
-// would now and then lose the first sight of a signature, which is the one
-// thing this program is for. The mode is the game's own word: there the
-// wait is five seconds. And nothing here returns zero scans, so a wrong
-// guess about what the player is doing shows up as latency, never as a
-// dead program.
-// The steps are ScanPace's (signatureWaitMs); here what the app knows.
+// The seat's operator mode, where Game Telemetry names it, is no guess but
+// the game's own word. It does not stretch the wait - the round carries
+// the rock's look, which keeps its pace in the mining mode - but decides
+// which looks a round takes (signatureScanLooks, panelSearchLooks).
+// The steps are ScanPace's (roundWaitMs); here what the app knows.
 int Application::effectiveIntervalMs() const {
     if (!easeIdle_) return captureIntervalMs_;
     PaceScene scene = paceScene();
@@ -902,7 +906,7 @@ int Application::effectiveIntervalMs() const {
     // is in front, one second is as slow as this gets, so a flash is still
     // caught; once the window is behind something else there is nothing on
     // screen to flash at all, and two seconds is free.
-    return signatureWaitMs(captureIntervalMs_, scene);
+    return roundWaitMs(captureIntervalMs_, scene);
 }
 
 // Where the player is, for the pace of both scans (ScanPace.h); whether the
@@ -912,6 +916,7 @@ PaceScene Application::paceScene() const {
     scene.ship = seatShip();
     scene.onFoot = onFoot();
     scene.mode = telemetrySeat_.mode;
+    scene.turret = telemetrySeat_.turret;
     scene.quietS = std::chrono::duration<double>(std::chrono::steady_clock::now() - lastFind_).count();
     return scene;
 }

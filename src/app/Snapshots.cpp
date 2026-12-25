@@ -185,6 +185,18 @@ bool Application::noteCapturePath() {
     return true;
 }
 
+// The settings are written out with the first session.txt, so debug/ carries them from the first round on, not only
+// from the first orderly exit; a capture path that changes later (the duplication refused for a while, and back)
+// writes it again with a line
+void Application::noteSession() {
+    if (!sessionNoted_) {
+        sessionNoted_ = true;
+        saveRegionConfig();
+        writeSessionInfo();
+    }
+    if (noteCapturePath()) writeSessionInfo();
+}
+
 void Application::mirrorConfigToDebug() const {
     std::error_code ec;
     if (!std::filesystem::exists(dataPath(REGION_CONFIG_FILE), ec)) return;
@@ -205,6 +217,12 @@ void Application::requestSnapshot() {
     // the scan's own capture. Taken at the start of the next scan instead.
     if (inScan_) snapshotPending_ = true;
     else saveSnapshot();
+}
+
+void Application::takeSnapshotAsked() {
+    if (!snapshotPending_) return;
+    snapshotPending_ = false;
+    saveSnapshot();
 }
 
 // The game's picture, whole, for the snapshot. The overlay frame would end
