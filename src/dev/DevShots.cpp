@@ -235,8 +235,8 @@ int runScreenshots(const std::string& dir) {
     run.shootRefinery();
     run.shootBlueprints();
     run.shootGrindPlanner();
+    run.shootShops();   // (before the Notes window, which the rail would show open)
     run.shootNotes();
-    run.shootShops();
     return 0;
 }
 

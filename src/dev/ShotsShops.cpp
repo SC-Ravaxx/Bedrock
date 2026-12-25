@@ -43,10 +43,6 @@ void ShotRun::shootShops() {
     type(L"p4-ar");
     pump();
     shoot(gui.windowHandle(), "main_page_shops_p4ar.png");
-    // ...three notches of the wheel further down
-    SendMessageW(gui.windowHandle(), WM_MOUSEWHEEL, MAKEWPARAM(0, (WORD)(short)(-3 * WHEEL_DELTA)), 0);
-    pump();
-    shoot(gui.windowHandle(), "main_page_shops_scrolled.png");
     gui.shopsForShot(L"", 0);
     type(L"golem");
     pump();
@@ -59,6 +55,10 @@ void ShotRun::shootShops() {
     pump();
     std::cout << "  the Shops page's Ships: " << (picked ? "clicked" : "NO SEGMENT") << std::endl;
     shoot(gui.windowHandle(), "main_page_shops_ships.png");
+    // ...and three notches of the wheel further down that list
+    SendMessageW(gui.windowHandle(), WM_MOUSEWHEEL, MAKEWPARAM(0, (WORD)(short)(-3 * WHEEL_DELTA)), 0);
+    pump();
+    shoot(gui.windowHandle(), "main_page_shops_scrolled.png");
     gui.shopsForShot(L"", 0);
     gui.railPickForShot(MinerGUI::RailItem::Scan);
 }

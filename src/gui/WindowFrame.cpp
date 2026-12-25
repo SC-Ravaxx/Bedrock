@@ -218,9 +218,14 @@ void drawRailIcon(Gdiplus::Graphics& g, MinerGUI::RailItem item, float x, float 
         case R::Shops:
             // a shopping bag and its handle
             shape({{4.2f, 7.2f}, {15.8f, 7.2f}, {15, 17.2f}, {5, 17.2f}}, true);
-            line(7.4f, 7.2f, 7.4f, 5.6f);
-            g.DrawArc(&pen, x + 7.4f * s, y + 3 * s, 5.2f * s, 5.2f * s, 180.0f, 180.0f);
-            line(12.6f, 5.6f, 12.6f, 7.2f);
+            {
+                // (as a path: the Linux build's Graphics draws no arc of its own)
+                Gdiplus::GraphicsPath handle;
+                handle.AddLine(x + 7.4f * s, y + 7.2f * s, x + 7.4f * s, y + 5.6f * s);
+                handle.AddArc(x + 7.4f * s, y + 3 * s, 5.2f * s, 5.2f * s, 180.0f, 180.0f);
+                handle.AddLine(x + 12.6f * s, y + 5.6f * s, x + 12.6f * s, y + 7.2f * s);
+                g.DrawPath(&pen, &handle);
+            }
             break;
         case R::Blueprints: {
             Gdiplus::GraphicsPath sheet;
