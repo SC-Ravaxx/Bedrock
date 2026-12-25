@@ -1,9 +1,9 @@
 // UEX: the token, prices, marketplace, shops, directory, the reports and the
 // account. The Datarunner is in DatarunnerService.cpp.
 #include "AppInternal.h"
-#include "ShopSearch.h"
 #include "Lang.h"
 #include "SaleCheck.h"
+#include "ShopSearch.h"
 #include "WholeFile.h"
 
 namespace SCMiner {
@@ -568,7 +568,7 @@ void Application::serviceShopLists() {
                   << (shopCatalogue_ ? std::to_string(shopCatalogue_->entries().size()) + " entries" : std::string("none"))
                   << (done.keptOnly ? " kept from before" : "") << (done.note.empty() ? "" : " - " + done.note)
                   << std::endl;
-        gui_->setShopCatalogue(shopCatalogue_, done.note);
+        gui_->setShopCatalogue(shopCatalogue_);
     }
     const bool opened = gui_->shopsPageOpened();
     if (!uexWanted_ || shopListsJob_.busy()) return;

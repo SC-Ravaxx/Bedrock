@@ -63,8 +63,8 @@ void MinerGUI::leaveShopsPage() {
 }
 
 bool MinerGUI::shopsTyping() const {
-    return shopsPageUp() &&
-           !(keysOpen_ || aboutOpen_ || backupOpen_ || whatsNewOpen_ || uexWelcome_.step || loadoutOpen_ || datarunnerOpen_);
+    return shopsPageUp() && !(keysOpen_ || aboutOpen_ || backupOpen_ || whatsNewOpen_ || uexWelcome_.step ||
+                              loadoutOpen_ || datarunnerOpen_);
 }
 
 void MinerGUI::shopsChar(HWND hwnd, wchar_t c) {

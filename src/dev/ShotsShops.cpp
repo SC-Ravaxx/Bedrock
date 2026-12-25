@@ -33,7 +33,7 @@ void ShotRun::shootShops() {
     const auto type = [this](const wchar_t* letters) {
         for (const wchar_t* c = letters; *c; c++) SendMessageW(gui.windowHandle(), WM_CHAR, (WPARAM)*c, 0);
     };
-    gui.setShopCatalogue(catalogue, "");
+    gui.setShopCatalogue(catalogue);
     gui.setWhereAt("Checkmate", "Pyro");
     gui.railPickForShot(MinerGUI::RailItem::Shops);
     gui.shopsForShot(L"", 0);

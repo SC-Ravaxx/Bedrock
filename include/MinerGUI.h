@@ -179,11 +179,9 @@ public:
         refreshWalletGoalGear();
         if (gearPage_ && hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
     }
-    // The Shops page's catalogue (ShopSearch.h): the one that came - null while
-    // none has - and what went wrong the last time ("" when nothing did)
-    void setShopCatalogue(std::shared_ptr<const ShopCatalogue> catalogue, const std::string& note) {
+    // The Shops page's catalogue (ShopSearch.h), null while none has come
+    void setShopCatalogue(std::shared_ptr<const ShopCatalogue> catalogue) {
         shopCatalogue_ = std::move(catalogue);
-        shopCatalogueNote_ = note;
         if (shopsPage_ && hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
     }
     // Whether the Shops page was opened in this run: its lists are read and
@@ -1884,7 +1882,9 @@ private:
     bool walletPageUp() const { return (walletPage_ && railShown()) || phonePageUp_ == 1; }
     void drawRail(Gdiplus::Graphics& g, int rw, int ch);
     void railPick(RailItem item, const std::string& id);
-    void toScanPage();   // a plugin's page, the Gear page, the Shops page or the Community page left for the scan, typing let go
+    // A plugin's page, the Gear page, the Shops page or the Community page left
+    // for the scan, typing let go
+    void toScanPage();
     void railRepaint();  // a tool's window opened or shut: the rail shows it
     // A card drawn by the parent cannot cover a child window: the buttons
     // go under it (`on`) and come back as layoutControls has them
@@ -2376,7 +2376,6 @@ private:
     // nearest first (setWhereAt)
     std::shared_ptr<const UexShops> gearShops_;
     std::shared_ptr<const ShopCatalogue> shopCatalogue_;
-    std::string shopCatalogueNote_;
     // The Shops page (shopsPage_): what is typed, which list (ShopSegment),
     // how far down it is scrolled, and where its lists' names were drawn
     bool shopsPage_ = false;          // the Shops page is up (showShopsPage)

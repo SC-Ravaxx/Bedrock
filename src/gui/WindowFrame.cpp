@@ -568,7 +568,8 @@ void MinerGUI::drawRail(Gdiplus::Graphics& g, int rw, int ch) {
     fillRoundRect(g, Gdiplus::RectF(((float)rw - mark) / 2.0f, 12 * s + (40 * s - mark) / 2.0f, mark, mark), 4 * s,
                   COL_ACCENT);
     float y = 52 * s;
-    const bool page = !pluginPage_ && !gearPage_ && !shopsPage_ && !communityPage_ && !walletPage_;   // the scan's page, or the Datarunner's over it
+    // the scan's page, or the Datarunner's over it
+    const bool page = !pluginPage_ && !gearPage_ && !shopsPage_ && !communityPage_ && !walletPage_;
     const auto item = [&](R kind, const std::wstring& label, const std::string& id, bool active, int count,
                           const Gdiplus::Color& face, bool lifted = false, const std::string& icon = "") {
         const Gdiplus::RectF box(x, y, itemW, itemH);
@@ -690,8 +691,8 @@ void MinerGUI::drawRail(Gdiplus::Graphics& g, int rw, int ch) {
 void MinerGUI::railPick(RailItem item, const std::string& id) {
     using R = RailItem;
     const bool datarunnerWasOpen = datarunnerOpen_;
-    const bool aPage = item == R::Scan || item == R::Gear || item == R::Shops || item == R::Datarunner || item == R::Plugins ||
-                       item == R::Plugin || item == R::Community || item == R::Wallet;
+    const bool aPage = item == R::Scan || item == R::Gear || item == R::Shops || item == R::Datarunner ||
+                       item == R::Plugins || item == R::Plugin || item == R::Community || item == R::Wallet;
     // a card over the page goes, as a click beside it would take it away;
     // the Datarunner's is a page, and goes for another page only
     if (aPage) closeOtherSheets(pluginPage_);
