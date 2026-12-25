@@ -500,7 +500,7 @@ void Application::serviceWalletGoalShips() {
 }
 
 // The Shops page's lists, off the UI thread, read into its catalogue there
-// (items_prices_all is 6.4 MB): each the one kept in uex\\ while it is young
+// (items_prices_all is 6.4 MB): each the one kept in uex\ while it is young
 // enough - the two price lists SHOPS_PAGE_HOURS, the rest a week -, else
 // UEX's; the one kept, however old, where it cannot be asked. Without one it
 // needs, nothing and why; vehicles.json only gives ships their full names.

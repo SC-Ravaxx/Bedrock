@@ -3,6 +3,7 @@
 #include "ShopSearch.h"
 
 #include "CraftingData.h"
+#include "Lang.h"
 #include "MiniJson.h"
 #include "TextTools.h"
 #include "UexPrices.h"
@@ -24,7 +25,7 @@ struct Category {
 bool readCategories(const std::string& json, std::map<int, Category>& out, std::string& why) {
     JsonValue answer;
     if (!parseJson(json, answer, why)) {
-        why = "Category list unreadable: " + why;
+        why = englishNote(TR_NOOP("Category list unreadable: {0}"), {why});
         return false;
     }
     const JsonValue* data = uexRows(answer, why);
@@ -35,7 +36,7 @@ bool readCategories(const std::string& json, std::map<int, Category>& out, std::
     return true;
 }
 
-// UEX's category sections and the blueprint types that are parts of a ship
+// UEX's category sections that are parts of a ship
 bool shipPartSection(const std::string& section) {
     for (const char* part : {"Vehicle Weapons", "Systems", "Avionics", "Utility", "Propulsion", "Module", "Liveries"}) {
         if (section == part) return true;
@@ -43,12 +44,39 @@ bool shipPartSection(const std::string& section) {
     return false;
 }
 
-bool shipPartType(std::string_view type) {
-    for (const char* part : {"Cooler", "Power Plant", "Quantum Drive", "Radar", "Shield", "Weapon Gun", "Mining Laser",
-                             "Mining Modifier", "Tractor Beam", "Salvage Modifier", "Fuel Nozzle"}) {
-        if (type == part) return true;
+// UEX files the mining gadgets (category 28, "Gadgets") under "Utility", but
+// they are carried by hand and set on a rock
+bool handCarried(int categoryId) { return categoryId == 28; }
+
+ShopSegment segmentOf(int categoryId, const Category& category) {
+    return !handCarried(categoryId) && shipPartSection(category.section) ? ShopSegment::ShipParts
+                                                                        : ShopSegment::Personal;
+}
+
+// The UEX category each of Bedrock's blueprint types is filed under (ids of
+// its categories list of 25 December 2026); scraper modules are its "Scraper
+// Beams", an ore pod its Utility "Container". 0 for a type not listed here.
+int categoryOfType(std::string_view type) {
+    static const std::pair<std::string_view, int> IDS[] = {
+        {"FPS Weapon", 18},      {"Weapon Attachment", 17}, {"Helmet (Armor)", 3},    {"Torso (Armor)", 5},
+        {"Arms (Armor)", 1},     {"Legs (Armor)", 4},       {"Backpack (Armor)", 2},  {"Undersuit (Armor)", 24},
+        {"Jacket", 11},          {"Shirt", 14},             {"Shoes", 8},             {"Trousers", 13},
+        {"Cooler", 19},          {"Power Plant", 21},       {"Quantum Drive", 22},    {"Radar", 83},
+        {"Shield", 23},          {"Weapon Gun", 32},        {"Mining Laser", 29},     {"Mining Modifier", 30},
+        {"Gadget", 28},          {"Tractor Beam", 67},      {"Salvage Modifier", 31}, {"Fuel Nozzle", 27},
+        {"Container", 64},       {"Misc", 61}};
+    for (const auto& [name, id] : IDS) {
+        if (name == type) return id;
     }
-    return false;
+    return 0;
+}
+
+// A sold item as UEX's category of its rows has it
+void fileUnder(ShopEntry& entry, int categoryId, const std::map<int, Category>& categories) {
+    const auto category = categories.find(categoryId);
+    if (category == categories.end()) return;
+    entry.category = category->second.name;
+    entry.segment = segmentOf(categoryId, category->second);
 }
 
 // Bedrock's blueprints by their names in lower case: the game's and UEX's
@@ -101,9 +129,7 @@ bool ShopCatalogue::read(const Lists& lists, std::string& why) {
     std::set<std::string> sold;
     for (const auto& [name, offers] : items.items()) {
         ShopEntry entry{name};
-        const Category& category = categories[offers.front().category];
-        entry.category = category.name;
-        entry.segment = shipPartSection(category.section) ? ShopSegment::ShipParts : ShopSegment::Personal;
+        fileUnder(entry, offers.front().category, categories);
         entry.offers = offers;
         sold.insert(TextTools::lowerAscii(name));
         entries_.push_back(std::move(entry));
@@ -118,8 +144,9 @@ bool ShopCatalogue::read(const Lists& lists, std::string& why) {
     for (const auto& [lower, blueprint] : blueprints) {
         if (sold.count(lower)) continue;
         ShopEntry entry{blueprint->name};
+        // under UEX's category of that type, else the type's own name
         entry.category = CRAFT_TYPES[blueprint->type];
-        entry.segment = shipPartType(entry.category) ? ShopSegment::ShipParts : ShopSegment::Personal;
+        fileUnder(entry, categoryOfType(CRAFT_TYPES[blueprint->type]), categories);
         entry.blueprint = true;
         entries_.push_back(std::move(entry));
     }

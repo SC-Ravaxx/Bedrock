@@ -13,8 +13,8 @@ enum class ShopSegment { All, Personal, ShipParts, Ships };
 
 struct ShopEntry {
     std::string name;
-    // UEX's category ("Quantum Drives"); the blueprint's type where no shop
-    // sells the item; "" for a ship, which the page names itself
+    // UEX's category ("Quantum Drives"), of a blueprint no shop sells the one
+    // its type is filed under; "" for a ship, which the page names itself
     std::string category;
     ShopSegment segment = ShopSegment::Personal;   // never All
     bool blueprint = false;          // Bedrock has a blueprint of that name

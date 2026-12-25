@@ -363,9 +363,10 @@ void checkShopSearch(bool& allPassed) {
 
     // one item at one terminal twice, the newer report first and last
     ShopCatalogue::Lists twice = lists;
-    const auto row = [](const char* item, int price, int modified) {
-        return std::string("{\"item_name\":\"") + item + "\",\"id_category\":18,\"id_terminal\":1,\"price_buy\":" +
-               std::to_string(price) + ",\"date_modified\":" + std::to_string(modified) + ",\"terminal_name\":\"T\"}";
+    const auto row = [](const char* item, int price, int modified, int category = 18) {
+        return std::string("{\"item_name\":\"") + item + "\",\"id_category\":" + std::to_string(category) +
+               ",\"id_terminal\":1,\"price_buy\":" + std::to_string(price) +
+               ",\"date_modified\":" + std::to_string(modified) + ",\"terminal_name\":\"T\"}";
     };
     twice.items = "{\"status\":\"ok\",\"data\":[" + row("Older first", 90, 1) + "," + row("Older first", 100, 2) + "," +
                   row("Older last", 100, 2) + "," + row("Older last", 90, 1) + "]}";
@@ -394,26 +395,68 @@ void checkShopSearch(bool& allPassed) {
                        "Shops: what a shop sells comes first, then the shorter name (got " + order + ")");
 
     const std::string ships = listed(catalogue, "golem", ShopSegment::Ships);
-    const std::string ownGolem = listed(catalogue, "golem", ShopSegment::Personal);
+    const std::string ownGolem = listed(catalogue, "golem", ShopSegment::ShipParts);
     allPassed &= check(ships == "Drake Golem | Drake Golem Ox" && ownGolem == "GOLEM MC-4 Ore Pod" &&
+                           listed(catalogue, "golem", ShopSegment::Personal).empty() &&
                            listed(catalogue, "p4-ar", ShopSegment::Personal) == order &&
                            listed(catalogue, "p4-ar", ShopSegment::ShipParts).empty(),
                        "Shops: Ships holds UEX's ships, Personal the rest that is no ship part (got " + ships + " / " +
                            ownGolem + ")");
-    // sold: UEX's category section decides; craftable only: the blueprint's type
+    // UEX's category section decides, of a sold item and of a blueprint alike
     const std::string sold = listed(catalogue, "akura", ShopSegment::ShipParts);
     const std::string livery = listed(catalogue, "arrow light green", ShopSegment::ShipParts);
     const std::string made = listed(catalogue, "absolutezero", ShopSegment::ShipParts);
     allPassed &= check(sold == "5CA 'Akura'" && !livery.empty() && made == "AbsoluteZero",
-                       "Shops: Ship parts holds UEX's vehicle sections and the blueprints of ship part types (got " +
+                       "Shops: Ship parts holds UEX's vehicle sections and the blueprints filed under them (got " +
                            sold + " / " + livery + " / " + made + ")");
 
     const ShopEntry pod = entry("golem mc-4");
     const ShopEntry blacklist = entry("p4 blacklist");
     allPassed &= check(pod.offers.empty() && pod.blueprint && pod.category == "Container" && blacklist.offers.empty() &&
-                           blacklist.category == "FPS Weapon",
-                       "Shops: a blueprint no shop sells is a craftable-only entry with the blueprint's type (got " +
-                           pod.category + " / " + blacklist.category + ")");
+                           blacklist.category == "Personal Weapons",
+                       "Shops: a blueprint no shop sells is a craftable-only entry under UEX's category of its type "
+                       "(got " + pod.category + " / " + blacklist.category + ")");
+
+    // where an entry is filed, and under which of the two lists
+    const auto filed = [](const ShopCatalogue& from, const std::string& typed) {
+        const auto found = SCMiner::shopSearch(from, typed, ShopSegment::All);
+        if (found.empty()) return std::string("none");
+        return found[0]->category + (found[0]->segment == ShopSegment::Personal ? ", Personal" : ", Ship parts");
+    };
+    // a gadget and a laser head sold, both of UEX's Utility section; one of each made only
+    ShopCatalogue::Lists gear = lists;
+    gear.items = "{\"status\":\"ok\",\"data\":[" + row("BoreMax", 90, 1, 28) + "," +
+                 row("Arbor MH1 Mining Laser", 90, 1, 29) + "]}";
+    ShopCatalogue mining;
+    std::string miningWhy;
+    mining.read(gear, miningWhy);
+    const std::string gadgets = filed(mining, "boremax") + " / " + filed(mining, "sabir");
+    const std::string heads = filed(mining, "arbor mh1") + " / " + filed(mining, "arbor mh2");
+    allPassed &= check(gadgets == "Gadgets, Personal / Gadgets, Personal" &&
+                           heads == "Mining Laser Heads, Ship parts / Mining Laser Heads, Ship parts",
+                       "Shops: the mining gadgets UEX files under Utility are Personal, sold or made (got " + gadgets +
+                           " / " + heads + ")");
+
+    std::set<std::string> uexNames, unfiled;
+    SCMiner::JsonValue categories;
+    std::string categoriesWhy;
+    if (SCMiner::parseJson(lists.categories, categories, categoriesWhy)) {
+        if (const SCMiner::JsonValue* data = SCMiner::uexRows(categories, categoriesWhy)) {
+            for (const SCMiner::JsonValue& c : data->items) uexNames.insert(c.textOr("name"));
+        }
+    }
+    for (const ShopEntry& e : catalogue.entries()) {
+        if (e.offers.empty() && !uexNames.count(e.category)) unfiled.insert(e.category);
+    }
+    ShopCatalogue::Lists noCategories = lists;
+    noCategories.categories = "{\"status\":\"ok\",\"data\":[]}";
+    ShopCatalogue bare;
+    std::string bareWhy;
+    bare.read(noCategories, bareWhy);
+    const std::string own = filed(bare, "golem mc-4");
+    allPassed &= check(!uexNames.empty() && unfiled.empty() && own == "Container, Personal",
+                       "Shops: every blueprint type has a UEX category; one without keeps its own name, under Personal "
+                       "(got " + (unfiled.empty() ? std::string("all filed") : *unfiled.begin()) + " / " + own + ")");
     allPassed &= check(magazine.name == "P4-AR Magazine (40 Cap)" && magazine.blueprint && !magazine.offers.empty(),
                        "Shops: the blueprint of a sold item is found without regard to case, and it is listed once");
 
@@ -439,7 +482,7 @@ void checkShopSearch(bool& allPassed) {
                        "Shops: without the vehicle list ships go by the price list's names; a list UEX refused is "
                        "no catalogue (got " + shortGolem + " / " + refusedWhy + ")");
 
-    // The lists as the app keeps them in uex\\, read without asking UEX: a
+    // The lists as the app keeps them in uex\, read without asking UEX: a
     // day old at the start, and again while young
     {
         namespace fs = std::filesystem;
