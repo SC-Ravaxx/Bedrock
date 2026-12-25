@@ -335,6 +335,7 @@ set(CORE_SOURCES
     src/UexPrices.cpp
     src/UexVehicles.cpp
     src/WhereToBuy.cpp
+    src/ShopSearch.cpp
     src/HaloRoute.cpp
     src/UexReports.cpp
     src/UexMarket.cpp
@@ -646,6 +647,7 @@ set(HEADERS
     include/UexPrices.h
     include/UexVehicles.h
     include/WhereToBuy.h
+    include/ShopSearch.h
     include/NavPlaces.h
     include/HaloRoute.h
     include/UexReports.h

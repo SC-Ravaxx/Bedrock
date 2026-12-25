@@ -3,6 +3,7 @@
 // what a ship's hold takes. The
 // Datarunner is in DatarunnerChecks.cpp.
 #include "SelfTestSupport.h"
+#include "ShopSearch.h"
 #include "UexVehicles.h"
 #include "CargoPack.h"
 #include "MiningAdvice.h"
@@ -303,6 +304,152 @@ void checkUexPrices(bool& allPassed) {
                                                    "lines out - and its "
                                                    "vehicles' holds and box sizes");
     }
+}
+
+void checkShopSearch(bool& allPassed) {
+    // --- The Shops page's catalogue (ShopSearch.h), from UEX's lists of 25
+    //     December 2026 cut down (tests/shops): items and ships joined to
+    //     their terminals, Bedrock's blueprints, search, segments, order ---
+    using SCMiner::ShopCatalogue;
+    using SCMiner::ShopEntry;
+    using SCMiner::ShopInOrder;
+    using SCMiner::ShopSegment;
+    const auto recorded = [](const char* name) {
+        const unsigned char* bytes = nullptr;
+        size_t size = 0;
+        return SCMiner::embeddedResource(name, &bytes, &size) ? std::string((const char*)bytes, size) : std::string();
+    };
+    const ShopCatalogue::Lists lists{recorded("SELFTEST_SHOPS_ITEMS"), recorded("SELFTEST_SHOPS_CATEGORIES"),
+                                     recorded("SELFTEST_SHOPS_TERMINALS"), recorded("SELFTEST_SHOPS_SHIP_PRICES"),
+                                     recorded("SELFTEST_SHOPS_VEHICLES")};
+    ShopCatalogue catalogue;
+    std::string why;
+    const bool read = catalogue.read(lists, why);
+    const auto listed = [](const ShopCatalogue& from, const std::string& typed, ShopSegment segment) {
+        std::string out;
+        for (const ShopEntry* e : SCMiner::shopSearch(from, typed, segment)) out += (out.empty() ? "" : " | ") + e->name;
+        return out;
+    };
+    // the one entry a search names; an empty one where it names none or several
+    const auto entry = [&](const std::string& typed) {
+        const auto found = SCMiner::shopSearch(catalogue, typed, ShopSegment::All);
+        return found.size() == 1 ? *found[0] : ShopEntry{};
+    };
+    // ...and the first listed of one that names several
+    const auto first = [&](const std::string& typed) {
+        const auto found = SCMiner::shopSearch(catalogue, typed, ShopSegment::All);
+        return found.empty() ? ShopEntry{} : *found[0];
+    };
+    const auto fromCheckmate = [](const ShopEntry& e) {
+        return SCMiner::onePerPlace(SCMiner::nearestFirst(e.offers, "Pyro", "Checkmate"));
+    };
+    const auto way = [](const ShopInOrder& s) { return s.offer.where + " " + SCMiner::gigametres(s.metres); };
+
+    const ShopEntry magazine = entry("p4-ar magazine");
+    const ShopEntry rifle = first("p4-ar rifle");
+    bool joined = read && rifle.name == "P4-AR Rifle" && rifle.category == "Personal Weapons" &&
+                  rifle.offers.size() == 16;
+    for (const SCMiner::ShopOffer& o : rifle.offers) joined = joined && o.located && !o.system.empty();
+    allPassed &= check(joined, "Shops: a price row names its terminal by id, and the terminal list gives its system "
+                               "and place - all 16 shops of the P4-AR Rifle placed (" +
+                                   std::to_string(rifle.offers.size()) + (why.empty() ? "" : ", " + why) + ")");
+    const auto nearby = fromCheckmate(rifle);
+    allPassed &= check(nearby.size() == 16 && way(nearby[0]) == "Checkmate Station 0.0 Gm" &&
+                           way(nearby[1]) == "Patch City 10.1 Gm",
+                       "Shops: from Checkmate the P4-AR Rifle's 16 places come nearest first, Checkmate Station "
+                       "0.0 Gm and Patch City 10.1 Gm (got " +
+                           std::to_string(nearby.size()) + (nearby.size() > 1 ? ", " + way(nearby[0]) + ", " + way(nearby[1]) : "") +
+                           ")");
+
+    // one item at one terminal twice, the newer report first and last
+    ShopCatalogue::Lists twice = lists;
+    const auto row = [](const char* item, int price, int modified) {
+        return std::string("{\"item_name\":\"") + item + "\",\"id_category\":18,\"id_terminal\":1,\"price_buy\":" +
+               std::to_string(price) + ",\"date_modified\":" + std::to_string(modified) + ",\"terminal_name\":\"T\"}";
+    };
+    twice.items = "{\"status\":\"ok\",\"data\":[" + row("Older first", 90, 1) + "," + row("Older first", 100, 2) + "," +
+                  row("Older last", 100, 2) + "," + row("Older last", 90, 1) + "]}";
+    ShopCatalogue newer;
+    std::string newerWhy;
+    std::string prices;
+    if (newer.read(twice, newerWhy)) {
+        for (const ShopEntry* e : SCMiner::shopSearch(newer, "older", ShopSegment::All)) {
+            for (const SCMiner::ShopOffer& o : e->offers) prices += std::to_string((int)o.price) + " ";
+        }
+    }
+    allPassed &= check(prices == "100 100 ", "Shops: of one item at one terminal twice the newer report counts "
+                                             "(got " + prices + newerWhy + ")");
+
+    const std::string words = listed(catalogue, "  RIFLE p4 warHAWK ", ShopSegment::All);
+    allPassed &= check(words == "P4-AR \"Warhawk\" Rifle" && listed(catalogue, "p4-ar zzz", ShopSegment::All).empty() &&
+                           SCMiner::shopSearch(catalogue, "", ShopSegment::All).size() == catalogue.entries().size(),
+                       "Shops: every word typed is looked for in the name, in any case; nothing typed leaves all (got " +
+                           words + ")");
+
+    const std::string order = listed(catalogue, "p4-ar", ShopSegment::All);
+    allPassed &= check(order ==
+                           "P4-AR Rifle | P4-AR \"Warhawk\" Rifle | P4-AR \"Boneyard\" Rifle | P4-AR Magazine (40 Cap) | "
+                           "P4-AR \"Nightstalker\" Rifle | P4-AR \"Desert Shadow\" Rifle | P4-AR \"Blacklist\" Rifle | "
+                           "P4-AR \"SecondWind\" Rifle",
+                       "Shops: what a shop sells comes first, then the shorter name (got " + order + ")");
+
+    const std::string ships = listed(catalogue, "golem", ShopSegment::Ships);
+    const std::string ownGolem = listed(catalogue, "golem", ShopSegment::Personal);
+    allPassed &= check(ships == "Drake Golem | Drake Golem Ox" && ownGolem == "GOLEM MC-4 Ore Pod" &&
+                           listed(catalogue, "p4-ar", ShopSegment::Personal) == order &&
+                           listed(catalogue, "p4-ar", ShopSegment::ShipParts).empty(),
+                       "Shops: Ships holds UEX's ships, Personal the rest that is no ship part (got " + ships + " / " +
+                           ownGolem + ")");
+    // sold: UEX's category section decides; craftable only: the blueprint's type
+    const std::string sold = listed(catalogue, "akura", ShopSegment::ShipParts);
+    const std::string livery = listed(catalogue, "arrow light green", ShopSegment::ShipParts);
+    const std::string made = listed(catalogue, "absolutezero", ShopSegment::ShipParts);
+    allPassed &= check(sold == "5CA 'Akura'" && !livery.empty() && made == "AbsoluteZero",
+                       "Shops: Ship parts holds UEX's vehicle sections and the blueprints of ship part types (got " +
+                           sold + " / " + livery + " / " + made + ")");
+
+    const ShopEntry pod = entry("golem mc-4");
+    const ShopEntry blacklist = entry("p4 blacklist");
+    allPassed &= check(pod.offers.empty() && pod.blueprint && pod.category == "Container" && blacklist.offers.empty() &&
+                           blacklist.category == "FPS Weapon",
+                       "Shops: a blueprint no shop sells is a craftable-only entry with the blueprint's type (got " +
+                           pod.category + " / " + blacklist.category + ")");
+    allPassed &= check(magazine.name == "P4-AR Magazine (40 Cap)" && magazine.blueprint && !magazine.offers.empty(),
+                       "Shops: the blueprint of a sold item is found without regard to case, and it is listed once");
+
+    const ShopEntry golem = first("drake golem");
+    const auto yards = fromCheckmate(golem);
+    allPassed &= check(golem.name == "Drake Golem" && golem.category.empty() && golem.segment == ShopSegment::Ships &&
+                           yards.size() == 5 && way(yards[0]) == "Checkmate Station 0.0 Gm" &&
+                           yards[0].offer.price == 1005480 && yards[4].offer.where == "Levski" &&
+                           yards[4].offer.price == 1111320,
+                       "Shops: a ship goes by its full name, with every shop that sells it at that shop's price (got " +
+                           golem.name + ", " + std::to_string(yards.size()) + " places)");
+    ShopCatalogue::Lists noVehicles = lists;
+    noVehicles.vehicles.clear();
+    ShopCatalogue shortNames;
+    std::string shortWhy;
+    const bool shortRead = shortNames.read(noVehicles, shortWhy);
+    const std::string shortGolem = listed(shortNames, "golem", ShopSegment::Ships);
+    ShopCatalogue::Lists refused = lists;
+    refused.items = "{\"status\":\"error\"}";
+    std::string refusedWhy;
+    const bool refusedRead = ShopCatalogue().read(refused, refusedWhy);
+    allPassed &= check(shortRead && shortGolem == "Golem | Golem Ox" && !refusedRead && !refusedWhy.empty(),
+                       "Shops: without the vehicle list ships go by the price list's names; a list UEX refused is "
+                       "no catalogue (got " + shortGolem + " / " + refusedWhy + ")");
+
+    using std::chrono::minutes;
+    const minutes retry(10), halfDay(12 * 60);
+    const auto due = [&](bool opened, bool asked, bool failed, minutes since) {
+        return SCMiner::shopListsDue(opened, asked, failed, since, retry);
+    };
+    allPassed &= check(!due(false, false, false, minutes(0)) && !due(false, true, false, halfDay) &&
+                           due(true, false, false, minutes(0)) && !due(true, true, false, halfDay - minutes(1)) &&
+                           due(true, true, false, halfDay) && !due(true, true, true, retry - minutes(1)) &&
+                           due(true, true, true, retry),
+                       "Shops: UEX's big lists are asked for only once the page has been opened, then every 12 h, "
+                       "after a failure after the retry time");
 }
 
 void checkGearShops(bool& allPassed) {

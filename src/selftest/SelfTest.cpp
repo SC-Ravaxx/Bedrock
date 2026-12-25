@@ -65,6 +65,7 @@ int runSelfTest() {
     checkTradeBook(allPassed);
     checkUexPrices(allPassed);
     checkGearShops(allPassed);
+    checkShopSearch(allPassed);
     checkHaloRoute(allPassed);
     checkUexReports(allPassed);
     checkDatarunnerCard(allPassed);

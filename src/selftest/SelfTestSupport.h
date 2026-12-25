@@ -262,6 +262,7 @@ void checkCompositionList(bool& allPassed);
 void checkTradeBook(bool& allPassed);
 void checkUexPrices(bool& allPassed);
 void checkGearShops(bool& allPassed);
+void checkShopSearch(bool& allPassed);
 void checkHaloRoute(bool& allPassed);
 void checkUexReports(bool& allPassed);
 void checkDatarunnerCard(bool& allPassed);

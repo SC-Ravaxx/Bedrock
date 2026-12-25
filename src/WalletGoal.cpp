@@ -190,16 +190,10 @@ std::vector<GoalItem> gearGoalItems(const UexShops& shops) {
 }
 
 std::vector<GoalItem> goalItemsShown(const std::vector<GoalItem>& items, const std::string& typed) {
-    std::vector<std::string> words;
-    std::istringstream in(TextTools::lowerAscii(typed));
-    for (std::string word; in >> word;) words.push_back(word);
+    const std::vector<std::string> words = TextTools::typedWords(typed);
     std::vector<GoalItem> out;
     for (const GoalItem& item : items) {
-        const std::string name = TextTools::lowerAscii(item.name);
-        if (std::all_of(words.begin(), words.end(),
-                        [&name](const std::string& w) { return name.find(w) != std::string::npos; })) {
-            out.push_back(item);
-        }
+        if (TextTools::holdsWords(item.name, words)) out.push_back(item);
     }
     std::sort(out.begin(), out.end(), [](const GoalItem& a, const GoalItem& b) {
         return a.price != b.price ? a.price < b.price : a.name < b.name;

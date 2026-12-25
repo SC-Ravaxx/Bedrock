@@ -7,6 +7,8 @@
 
 namespace SCMiner {
 
+struct JsonValue;   // MiniJson.h
+
 // A point in a system: where a place stands (NavPlaces.h), in metres with
 // the star at the origin
 struct NavPoint {
@@ -37,20 +39,26 @@ struct ShopOffer {
     std::string system;      // "Stanton"
     double price = 0;        // what it asks, aUEC
     long long reported = 0;  // when that was reported, Unix seconds
+    int category = 0;        // UEX's id of the item's category; 0 where the row names none
     bool located = false;    // whether `at` is known
     NavPoint at;
 };
 
-// The shops of the mining gear: UEX's items_prices, one answer per category
-// (28 gadgets, 29 laser heads, 30 modules), read into one list
+// Shops by item: UEX's items_prices (the gear's, one answer per category),
+// items_prices_all and vehicles_purchases_prices_all, read into one list
 class UexShops {
 public:
+    // Reads UEX's terminals list: where each terminal is, for the rows of
+    // items_prices_all and the ship prices, which name theirs by id only
+    bool readTerminals(const std::string& json, std::string& why);
     // Reads one answer, {"status":"ok","data":[...]}, and adds its rows. A
     // row without a price is left out; of one item at one terminal twice,
-    // the newer report is kept.
-    bool read(const std::string& json, std::string& why);
+    // the newer report is kept. `nameOf`: a row's item, item_name where none.
+    bool read(const std::string& json, std::string& why,
+              const std::function<std::string(const JsonValue&)>& nameOf = {});
     // ...an item's shops, by its name; empty where UEX lists none
     const std::vector<ShopOffer>& offersFor(const std::string& item) const;
+    const std::map<std::string, std::vector<ShopOffer>>& items() const { return byItem_; }
     bool empty() const { return byItem_.empty(); }
     size_t itemCount() const { return byItem_.size(); }
 
@@ -61,7 +69,15 @@ public:
                               std::string& where);
 
 private:
+    // Where a terminal is: its system, and its station, city, outpost, orbit,
+    // moon and planet as far as UEX names them
+    struct Spot {
+        std::string system;
+        std::vector<std::string> names;
+    };
+    static Spot spotOf(const JsonValue& row);
     std::map<std::string, std::vector<ShopOffer>> byItem_;
+    std::map<int, Spot> terminals_;   // by UEX's id
 };
 
 // A shop in a list of an item's shops, seen from where the player is

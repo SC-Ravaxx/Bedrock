@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cctype>
 #include <random>
+#include <sstream>
 
 namespace SCMiner {
 namespace TextTools {
@@ -185,6 +186,19 @@ std::string oneLine(std::string text) {
         if (c == '\n' || c == '\r') c = ' ';
     }
     return text;
+}
+
+std::vector<std::string> typedWords(const std::string& typed) {
+    std::vector<std::string> words;
+    std::istringstream in(lowerAscii(typed));
+    for (std::string word; in >> word;) words.push_back(word);
+    return words;
+}
+
+bool holdsWords(const std::string& name, const std::vector<std::string>& words) {
+    const std::string lower = lowerAscii(name);
+    return std::all_of(words.begin(), words.end(),
+                       [&lower](const std::string& w) { return lower.find(w) != std::string::npos; });
 }
 
 char lowerAscii(char c) { return lowerOf(c); }

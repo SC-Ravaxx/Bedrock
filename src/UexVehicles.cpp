@@ -25,6 +25,7 @@ bool readUexVehicles(const std::string& json, std::vector<UexVehicle>& out, std:
         if (v.name.empty()) continue;
         v.scu = (int)row.numberOr("scu");
         v.uuid = row.textOr("uuid");
+        v.id = (int)row.numberOr("id");
         v.boxes = uexBoxSizes(row.textOr("container_sizes"));
         out.push_back(std::move(v));
     }

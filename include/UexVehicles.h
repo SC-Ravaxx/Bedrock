@@ -14,6 +14,7 @@ struct UexVehicle {
     int scu = 0;             // its hold; 0 where it carries no cargo
     std::vector<int> boxes;  // the box sizes its grid takes, SCU; empty where UEX does not say
     std::string uuid;        // the game's record of it, where UEX has it (CargoGridData.h has it too)
+    int id = 0;              // UEX's own, as its price lists name a vehicle (id_vehicle)
 };
 
 // UEX's answer read: {"status":"ok","data":[...]}; false and `why` where it

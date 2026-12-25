@@ -72,6 +72,10 @@ bool endsWith(std::string_view text, std::string_view tail);
 // `text` kept on one line of a file: each carriage return and line feed a
 // space
 std::string oneLine(std::string text);
+// The words typed into a search field, lower case
+std::vector<std::string> typedWords(const std::string& typed);
+// Whether `name` holds every one of them, in any case
+bool holdsWords(const std::string& name, const std::vector<std::string>& words);
 // One byte's case, as lowerAscii and upperAscii turn a text's: A to Z (a to
 // z) only, every other byte as it is
 char lowerAscii(char c);

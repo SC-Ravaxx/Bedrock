@@ -13,6 +13,7 @@
 #include "MiniJson.h"
 #include "NavPlaces.h"
 #include "TextTools.h"
+#include "UexPrices.h"
 
 namespace SCMiner {
 
@@ -150,7 +151,30 @@ void UexShops::splitTerminal(const std::string& terminal, const std::string& sys
     bracketSystem(where, named);
 }
 
-bool UexShops::read(const std::string& json, std::string& why) {
+UexShops::Spot UexShops::spotOf(const JsonValue& row) {
+    Spot spot;
+    spot.system = TextTools::trimmed(row.textOr("star_system_name"));
+    for (const char* key : {"space_station_name", "city_name", "outpost_name", "orbit_name", "moon_name",
+                            "planet_name"}) {
+        spot.names.push_back(TextTools::trimmed(row.textOr(key)));
+    }
+    return spot;
+}
+
+bool UexShops::readTerminals(const std::string& json, std::string& why) {
+    JsonValue answer;
+    if (!parseJson(json, answer, why)) {
+        why = englishNote(TR_NOOP("Shop list unreadable: {0}"), {why});
+        return false;
+    }
+    const JsonValue* data = uexRows(answer, why);
+    if (!data) return false;
+    for (const JsonValue& row : data->items) terminals_[(int)row.numberOr("id")] = spotOf(row);
+    return true;
+}
+
+bool UexShops::read(const std::string& json, std::string& why,
+                    const std::function<std::string(const JsonValue&)>& nameOf) {
     JsonValue answer;
     if (!parseJson(json, answer, why)) {
         why = englishNote(TR_NOOP("Shop list unreadable: {0}"), {why});
@@ -168,20 +192,22 @@ bool UexShops::read(const std::string& json, std::string& why) {
     }
     for (const JsonValue& row : data->items) {
         ShopOffer offer;
-        offer.item = TextTools::trimmed(row.textOr("item_name"));
+        offer.item = TextTools::trimmed(nameOf ? nameOf(row) : row.textOr("item_name"));
         offer.price = row.numberOr("price_buy");
         if (offer.item.empty() || offer.price <= 0) continue;
-        offer.system = TextTools::trimmed(row.textOr("star_system_name"));
+        // the row's own place, or its terminal's where the row names none
+        const bool placed = row.find("star_system_name") != nullptr;
+        const auto terminal = placed ? terminals_.end() : terminals_.find((int)row.numberOr("id_terminal"));
+        const Spot spot = terminal != terminals_.end() ? terminal->second : spotOf(row);
+        offer.system = spot.system;
+        offer.category = (int)row.numberOr("id_category");
         offer.reported = (long long)row.numberOr("date_modified");
         splitTerminal(row.textOr("terminal_name"), offer.system, offer.shop, offer.where);
         // where it is: the place's own name, then what it is at or on - an
         // outpost by its moon or planet, which is as near as a tenth of a
         // Gm can tell
         std::vector<std::string> names = {offer.where};
-        for (const char* key : {"space_station_name", "city_name", "outpost_name", "orbit_name", "moon_name",
-                                "planet_name"}) {
-            names.push_back(TextTools::trimmed(row.textOr(key)));
-        }
+        names.insert(names.end(), spot.names.begin(), spot.names.end());
         if (offer.where.empty()) {
             for (size_t i = 1; i <= 3 && offer.where.empty(); i++) offer.where = names[i];
         }

@@ -118,6 +118,11 @@ BEDROCK_BLOB(bedrock_blob_selftest_datarunner_buy, BEDROCK_TESTS_DIR "/datarunne
 BEDROCK_BLOB(bedrock_blob_selftest_datarunner_buy_two_lines, BEDROCK_TESTS_DIR "/datarunner/buy_card_two_lines_1080.png")
 BEDROCK_BLOB(bedrock_blob_selftest_datarunner_lmv_long_name, BEDROCK_TESTS_DIR "/datarunner/lmv_long_name_1440.png")
 BEDROCK_BLOB(bedrock_blob_selftest_datarunner_buy_compact, BEDROCK_TESTS_DIR "/datarunner/buy_compact_1440.png")
+BEDROCK_BLOB(bedrock_blob_selftest_shops_items, BEDROCK_TESTS_DIR "/shops/items_prices_all.json")
+BEDROCK_BLOB(bedrock_blob_selftest_shops_categories, BEDROCK_TESTS_DIR "/shops/categories.json")
+BEDROCK_BLOB(bedrock_blob_selftest_shops_terminals, BEDROCK_TESTS_DIR "/shops/terminals.json")
+BEDROCK_BLOB(bedrock_blob_selftest_shops_ship_prices, BEDROCK_TESTS_DIR "/shops/vehicles_purchases_prices_all.json")
+BEDROCK_BLOB(bedrock_blob_selftest_shops_vehicles, BEDROCK_TESTS_DIR "/shops/vehicles.json")
 BEDROCK_BLOB(bedrock_blob_selftest_fabricator_ptu, BEDROCK_TESTS_DIR "/fabricator/ptu_tooltips.png")
 BEDROCK_BLOB(bedrock_blob_selftest_fabricator_live, BEDROCK_TESTS_DIR "/fabricator/live_tooltips.png")
 BEDROCK_BLOB(bedrock_blob_selftest_fabricator_lists, BEDROCK_TESTS_DIR "/fabricator/lists.png")
@@ -300,6 +305,16 @@ bool embeddedResource(const std::string& name, const unsigned char** data, size_
          bedrock_blob_selftest_datarunner_lmv_long_name_end},
         {"SELFTEST_DATARUNNER_BUY_COMPACT", bedrock_blob_selftest_datarunner_buy_compact_start,
          bedrock_blob_selftest_datarunner_buy_compact_end},
+        {"SELFTEST_SHOPS_ITEMS", bedrock_blob_selftest_shops_items_start,
+         bedrock_blob_selftest_shops_items_end},
+        {"SELFTEST_SHOPS_CATEGORIES", bedrock_blob_selftest_shops_categories_start,
+         bedrock_blob_selftest_shops_categories_end},
+        {"SELFTEST_SHOPS_TERMINALS", bedrock_blob_selftest_shops_terminals_start,
+         bedrock_blob_selftest_shops_terminals_end},
+        {"SELFTEST_SHOPS_SHIP_PRICES", bedrock_blob_selftest_shops_ship_prices_start,
+         bedrock_blob_selftest_shops_ship_prices_end},
+        {"SELFTEST_SHOPS_VEHICLES", bedrock_blob_selftest_shops_vehicles_start,
+         bedrock_blob_selftest_shops_vehicles_end},
         {"SELFTEST_FABRICATOR_PTU", bedrock_blob_selftest_fabricator_ptu_start, bedrock_blob_selftest_fabricator_ptu_end},
         {"SELFTEST_FABRICATOR_LIVE", bedrock_blob_selftest_fabricator_live_start,
          bedrock_blob_selftest_fabricator_live_end},
