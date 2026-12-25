@@ -99,12 +99,10 @@ void MinerGUI::drawGearPage(Gdiplus::Graphics& g, int cw, int ch) {
     Gdiplus::Font smallFont(&textFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     Gdiplus::Font priceFont(&numeralFamily(), scaleF(Type::NUMBER), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
     Gdiplus::Font figureFont(&numeralFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font shopFigureFont(&numeralFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     Gdiplus::SolidBrush textBrush(COL_TEXT);
     Gdiplus::SolidBrush dimBrush(COL_TEXT_DIM);
     Gdiplus::SolidBrush faintBrush(COL_TEXT_FAINT);
     Gdiplus::SolidBrush greenBrush(COL_GREEN);
-    Gdiplus::SolidBrush shopBrush(tint(COL_TEXT, 210));   // an unfolded shop: a step under the name's ink
     Gdiplus::StringFormat oneLine;
     oneLine.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
     oneLine.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
@@ -224,17 +222,12 @@ void MinerGUI::drawGearPage(Gdiplus::Graphics& g, int cw, int ch) {
     // a row's height: its name, its figures under a head's, its shop line.
     // Unfolded, the row keeps its own lines - ownH from where its frame
     // starts, 6 over its name - and its shops go into a panel of their own
-    // under it: a line each (shopStep), Less in the panel's foot
-    const float shopStep = scaleF(17);
+    // under it (drawShopPanel)
     const float ownH = scaleF(headsList ? 56.0f : 40.0f);
-    const float panelPad = scaleF(7), lessH = scaleF(16);
-    const auto panelHeight = [&](const Row& r) {
-        return panelPad + shopStep * (float)r.shops.size() + scaleF(6) + lessH + scaleF(9);
-    };
     for (Row& r : rows) {
         if (gearShops_) r.shops = onePerPlace(nearestFirst(gearShops_->offersFor(r.item), whereSystem_, wherePlace_));
         r.open = !r.shops.empty() && r.item == gearOpen_;
-        r.pitch = r.open ? ownH + panelHeight(r) + scaleF(14) : scaleF(headsList ? 66.0f : 49.0f);
+        r.pitch = r.open ? ownH + shopPanelHeight(r.shops.size()) + scaleF(14) : scaleF(headsList ? 66.0f : 49.0f);
     }
 
     // The card as tall as its rows, as far as the window's foot; what does
@@ -364,60 +357,10 @@ void MinerGUI::drawGearPage(Gdiplus::Graphics& g, int cw, int ch) {
             g.DrawString(noShopWords(r.item), -1, &smallFont, Gdiplus::RectF(left, lineY, lineRoom, scaleF(16)), &oneLine,
                          &faintBrush);
         } else if (r.open) {
-            // Unfolded: the shops in a panel of their own under the row, a
-            // tone under the card - a line a shop, nearest first: the place,
-            // its system after it where that is not the player's (a
-            // gateway's name carries its own), how far, what it asks. Less
+            // Unfolded: the shops in a panel of their own under the row. Less
             // in the panel's foot folds it again, as a click on the row does
-            const Gdiplus::RectF panel(left, rowY + ownH, wide, panelHeight(r));
-            fillRoundRect(g, panel, radius, COL_BG);
-            const float textX = panel.X + scaleF(12);
-            const float figuresRight = panel.GetRight() - scaleF(14);
-            float priceW = 0, awayW = 0;
-            for (const ShopInOrder& s : r.shops) {
-                priceW = (std::max)(priceW, lineWidth(g, formatNumber((int)std::lround(s.offer.price)), shopFigureFont));
-                awayW = (std::max)(awayW, lineWidth(g, toW(gigametres(s.metres)), smallFont));
-            }
-            const float awayRight = figuresRight - priceW - scaleF(40);
-            const float placeRight = (std::max)(textX + scaleF(60), awayRight - awayW - scaleF(12));
-            float sy = panel.Y + panelPad;
-            for (const ShopInOrder& s : r.shops) {
-                const std::wstring place = toW(shopPlace(s.offer));
-                const Gdiplus::RectF line(textX, sy, placeRight - textX, shopStep);
-                g.DrawString(place.c_str(), -1, &smallFont, line, &middle, &shopBrush);
-                if (!s.home && !s.offer.system.empty() && place.find(L'(') == std::wstring::npos) {
-                    const float systemX = textX + lineWidth(g, place, smallFont);
-                    if (systemX < placeRight - scaleF(24)) {
-                        const std::wstring system = L"  \u00B7  " + toW(s.offer.system);
-                        g.DrawString(system.c_str(), -1, &smallFont,
-                                     Gdiplus::RectF(systemX, sy, placeRight - systemX, shopStep), &middle, &faintBrush);
-                    }
-                }
-                const std::wstring away = toW(gigametres(s.metres));
-                g.DrawString(away.c_str(), -1, &smallFont,
-                             Gdiplus::RectF(placeRight, sy, awayRight - placeRight, shopStep), &rightMiddle, &dimBrush);
-                const std::wstring price = formatNumber((int)std::lround(s.offer.price));
-                g.DrawString(price.c_str(), -1, &shopFigureFont,
-                             Gdiplus::RectF(awayRight, sy, figuresRight - awayRight, shopStep), &rightMiddle,
-                             &shopBrush);
-                sy += shopStep;
-            }
-            // Less, behind a small triangle pointing up (drawn: the text
-            // faces have no glyph for it), with room above it; its click
-            // reaches down to the panel's foot
-            const Gdiplus::RectF less(textX, sy + scaleF(6), lineWidth(g, tr(L"LESS"), labelFont) + scaleF(14), lessH);
-            const Gdiplus::RectF lessHit(panel.X, sy + scaleF(2), less.GetRight() + scaleF(10) - panel.X,
-                                         panel.GetBottom() - sy - scaleF(2));
-            Gdiplus::SolidBrush lessBrush(seen(lessHit) ? COL_TEXT : COL_TEXT_DIM);
-            const float mid = less.Y + less.Height / 2;
-            Gdiplus::GraphicsPath tip;
-            tip.AddLine(textX + scaleF(1), mid + scaleF(2), textX + scaleF(7), mid + scaleF(2));
-            tip.AddLine(textX + scaleF(7), mid + scaleF(2), textX + scaleF(4), mid - scaleF(2));
-            tip.CloseFigure();
-            g.FillPath(&lessBrush, &tip);
-            g.DrawString(tr(L"LESS"), -1, &labelFont, Gdiplus::RectF(textX + scaleF(11), less.Y, less.Width, less.Height),
-                         &middle, &lessBrush);
-            hit(lessHit, 6, r.index, r.item);
+            const Gdiplus::RectF panel(left, rowY + ownH, wide, shopPanelHeight(r.shops.size()));
+            hit(drawShopPanel(g, r.shops, panel, seen), 6, r.index, r.item);
         } else if (gearShops_) {
             const Gdiplus::RectF place = drawShopLine(g, r.shops, Gdiplus::RectF(left, lineY, lineRoom, scaleF(16)),
                                                       smallFont, seen);

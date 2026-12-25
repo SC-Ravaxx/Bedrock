@@ -140,14 +140,17 @@ bool ShopCatalogue::read(const Lists& lists, std::string& why) {
         entry.offers = offers;
         entries_.push_back(std::move(entry));
     }
-    for (ShopEntry& entry : entries_) entry.blueprint = blueprints.count(TextTools::lowerAscii(entry.name)) > 0;
+    for (ShopEntry& entry : entries_) {
+        const auto found = blueprints.find(TextTools::lowerAscii(entry.name));
+        if (found != blueprints.end()) entry.blueprint = (int)(found->second - CRAFT_BLUEPRINTS);
+    }
     for (const auto& [lower, blueprint] : blueprints) {
         if (sold.count(lower)) continue;
         ShopEntry entry{blueprint->name};
         // under UEX's category of that type, else the type's own name
         entry.category = CRAFT_TYPES[blueprint->type];
         fileUnder(entry, categoryOfType(CRAFT_TYPES[blueprint->type]), categories);
-        entry.blueprint = true;
+        entry.blueprint = (int)(blueprint - CRAFT_BLUEPRINTS);
         entries_.push_back(std::move(entry));
     }
     std::sort(entries_.begin(), entries_.end(), listedBefore);

@@ -568,7 +568,7 @@ void Application::serviceShopLists() {
                   << (shopCatalogue_ ? std::to_string(shopCatalogue_->entries().size()) + " entries" : std::string("none"))
                   << (done.keptOnly ? " kept from before" : "") << (done.note.empty() ? "" : " - " + done.note)
                   << std::endl;
-        gui_->setShopCatalogue(shopCatalogue_);
+        gui_->setShopCatalogue(shopCatalogue_, done.note);
     }
     const bool opened = gui_->shopsPageOpened();
     if (!uexWanted_ || shopListsJob_.busy()) return;

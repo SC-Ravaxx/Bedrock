@@ -558,6 +558,15 @@ int MinerGUI::rungOpen(int source) const {
     return 1;
 }
 
+void MinerGUI::showBlueprint(int index) {
+    if (!craftingVisible_) toggleCrafting();
+    openBlueprint(index);
+    if (crafting_) {
+        SetForegroundWindow(crafting_);
+        InvalidateRect(crafting_, nullptr, TRUE);
+    }
+}
+
 void MinerGUI::openBlueprint(int index) {
     craftOpen_ = index;
     craftDrag_ = -1;

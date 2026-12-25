@@ -179,9 +179,11 @@ public:
         refreshWalletGoalGear();
         if (gearPage_ && hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
     }
-    // The Shops page's catalogue (ShopSearch.h), null while none has come
-    void setShopCatalogue(std::shared_ptr<const ShopCatalogue> catalogue) {
+    // The Shops page's catalogue (ShopSearch.h), null while none has come, and
+    // why the last ask brought none or no fresh one ("" when it did)
+    void setShopCatalogue(std::shared_ptr<const ShopCatalogue> catalogue, const std::string& note) {
         shopCatalogue_ = std::move(catalogue);
+        shopCatalogueNote_ = note;
         if (shopsPage_ && hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
     }
     // Whether the Shops page was opened in this run: its lists are read and
@@ -636,6 +638,11 @@ public:
     void shopsForShot(const std::wstring& typed, int segment);
     // ...one of its lists' names clicked; false where it is not drawn
     bool clickShopsForShot(int segment);
+    // ...the pointer put on an entry's row, or its Blueprint pill, and clicked
+    // where `click` ("" takes the pointer off the page); false where the page
+    // shows no such piece
+    bool pointShopsForShot(const std::string& item, bool pill, bool click);
+    std::string shopsTypedForShot() const { return Chars::toUtf8(Chars::fromWide(shopsTyped_)); }
     std::string whereAtForShot() const { return whereSystem_ + " - " + wherePlace_; }
     // The Gear page for a picture: its list (0 laser heads, 1 modules, 2
     // gadgets) and the item whose shops are unfolded ("" none), at the top
@@ -2376,31 +2383,48 @@ private:
     // nearest first (setWhereAt)
     std::shared_ptr<const UexShops> gearShops_;
     std::shared_ptr<const ShopCatalogue> shopCatalogue_;
+    std::string shopCatalogueNote_;
     // The Shops page (shopsPage_): what is typed, which list (ShopSegment),
-    // how far down it is scrolled, and where its lists' names were drawn
+    // how far down it is scrolled, the entry whose shops are unfolded ("" none),
+    // and where its lists' names and its rows were drawn
     bool shopsPage_ = false;          // the Shops page is up (showShopsPage)
     bool shopsPageOpened_ = false;    // ...and has been, in this run
     std::wstring shopsTyped_;
     int shopsSegment_ = 0;
     float shopsScroll_ = 0.0f;
+    std::string shopsOpen_;
+    float shopsOpenY_ = 0.0f, shopsOpenExtra_ = 0.0f;   // that row's top, and what its panel adds
     std::vector<Gdiplus::RectF> shopsSegmentHits_;
+    struct ShopsHit {
+        Gdiplus::RectF rect;
+        int blueprint;      // the recipe its pill opens; -1 a row (or Less), which unfolds or folds
+        std::string item;
+    };
+    std::vector<ShopsHit> shopsHits_;
     void showShopsPage();
     void leaveShopsPage();
+    void shopsFromTheTop();
     bool shopsTyping() const;   // the search has the caret
     void shopsChar(HWND hwnd, wchar_t c);
     void shopsKey(HWND hwnd, WPARAM key);
     void scrollShops(int wheelDelta);
+    std::wstring shopsStatus() const;
     void drawShopsPage(Gdiplus::Graphics& g, int cw, int ch);
     void pressShops(HWND hwnd, float px, float py);
     // What a shop list's row shows on the Gear and the Shops page alike
     // (ShopRows.cpp): the nearest shop's price at the right with "aUEC", both
     // on `baseline`, and where it begins; the line of the nearest places in
     // `box`, dim where `lit` says the pointer is on its words, and where they
-    // are; and the fades where a list goes on above `view` or below `bottom`
+    // are; every shop in a panel, `shopPanelHeight` tall, and where its Less
+    // takes a click; and the fades where a list goes on above `view` or below
+    // `bottom`
     float drawShopPrice(Gdiplus::Graphics& g, double price, float right, float baseline, const Gdiplus::Font& priceFont,
                         const Gdiplus::Font& unitFont);
     Gdiplus::RectF drawShopLine(Gdiplus::Graphics& g, const std::vector<ShopInOrder>& shops, const Gdiplus::RectF& box,
                                 const Gdiplus::Font& font, const std::function<bool(const Gdiplus::RectF&)>& lit);
+    float shopPanelHeight(size_t shops) const;
+    Gdiplus::RectF drawShopPanel(Gdiplus::Graphics& g, const std::vector<ShopInOrder>& shops,
+                                 const Gdiplus::RectF& panel, const std::function<bool(const Gdiplus::RectF&)>& lit);
     void drawListFades(Gdiplus::Graphics& g, const Gdiplus::RectF& view, float bottom, bool above, bool below);
     std::string gearShopsNote_;
     std::string wherePlace_, whereSystem_;
@@ -3417,6 +3441,9 @@ private:
 
     int craftGroup_ = -1;            // index into typeGroups(), -1 = every group
     void openBlueprint(int index);   // switches the window to one recipe
+    // ...the Blueprints window up, over the game, on that recipe: a note's
+    // link and the Shops page's pill
+    void showBlueprint(int index);
     void showOreFinderFor(const std::string& material);
     void paintCraftingList(Gdiplus::Graphics& g, int cw, int ch);
     // kind 6 = the material/component switch, 7 = a component filter

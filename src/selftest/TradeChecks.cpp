@@ -412,7 +412,12 @@ void checkShopSearch(bool& allPassed) {
 
     const ShopEntry pod = entry("golem mc-4");
     const ShopEntry blacklist = entry("p4 blacklist");
-    allPassed &= check(pod.offers.empty() && pod.blueprint && pod.category == "Container" && blacklist.offers.empty() &&
+    // the entry's blueprint is the one of its name, in any case
+    const auto ownBlueprint = [](const ShopEntry& e) {
+        return e.blueprint >= 0 && SCMiner::TextTools::sameAscii(SCMiner::CRAFT_BLUEPRINTS[e.blueprint].name, e.name);
+    };
+    allPassed &= check(pod.offers.empty() && ownBlueprint(pod) && pod.category == "Container" &&
+                           blacklist.offers.empty() && ownBlueprint(blacklist) &&
                            blacklist.category == "Personal Weapons",
                        "Shops: a blueprint no shop sells is a craftable-only entry under UEX's category of its type "
                        "(got " + pod.category + " / " + blacklist.category + ")");
@@ -457,7 +462,7 @@ void checkShopSearch(bool& allPassed) {
     allPassed &= check(!uexNames.empty() && unfiled.empty() && own == "Container, Personal",
                        "Shops: every blueprint type has a UEX category; one without keeps its own name, under Personal "
                        "(got " + (unfiled.empty() ? std::string("all filed") : *unfiled.begin()) + " / " + own + ")");
-    allPassed &= check(magazine.name == "P4-AR Magazine (40 Cap)" && magazine.blueprint && !magazine.offers.empty(),
+    allPassed &= check(magazine.name == "P4-AR Magazine (40 Cap)" && ownBlueprint(magazine) && !magazine.offers.empty(),
                        "Shops: the blueprint of a sold item is found without regard to case, and it is listed once");
 
     const ShopEntry golem = first("drake golem");

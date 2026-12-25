@@ -540,12 +540,7 @@ void MinerGUI::openLink(const NoteLink& link) {
     if (link.kind == 0) {
         showOreFinderFor(CRAFT_MATERIALS[link.index].locationName);
     } else if (link.kind == 1) {
-        if (!craftingVisible_) toggleCrafting();
-        openBlueprint(link.index);
-        if (crafting_) {
-            SetForegroundWindow(crafting_);
-            InvalidateRect(crafting_, nullptr, TRUE);
-        }
+        showBlueprint(link.index);
     } else if (link.kind == 2) {
         showPlaceFinderFor(link.name);
     } else if (link.kind == 3) {

@@ -17,7 +17,7 @@ struct ShopEntry {
     // its type is filed under; "" for a ship, which the page names itself
     std::string category;
     ShopSegment segment = ShopSegment::Personal;   // never All
-    bool blueprint = false;          // Bedrock has a blueprint of that name
+    int blueprint = -1;              // Bedrock's of that name, in CRAFT_BLUEPRINTS; -1 none
     std::vector<ShopOffer> offers;   // empty: no shop sells it
 };
 
