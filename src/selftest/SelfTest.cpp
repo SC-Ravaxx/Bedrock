@@ -48,6 +48,11 @@ int runSelfTest() {
     // (developer builds: BEDROCK_LANG=pseudo runs every check with the texts marked)
     SCMiner::Lang::fromEnvironment();
     const Switches atStart = switchesNow();
+#ifdef _WIN32
+    // one GDI+ under every check's own: the faces text is set in are found once and kept (GuiInternal.cpp), and one
+    // kept from a GDI+ that is gone is no face for the next check
+    const GdiplusRun gdiplus;
+#endif
 
     checkDecimalPoint(allPassed);
     checkBlueprintLog(allPassed);
@@ -190,6 +195,9 @@ int runSelfTest() {
     checkLanguageFaces(allPassed);
     checkLanguageFeed(allPassed);
     checkCockpitIcons(allPassed);
+    checkCockpitWords(allPassed);
+    checkCockpitColours(allPassed);
+    checkCockpitDrawing(allPassed);
     const std::string left = changedSwitches(atStart, switchesNow());
     allPassed &= check(left.empty(), "every area put back the switches it changed: the data folder, the fits generation, "
                                      "the panel's Hyun and tone mapping" +

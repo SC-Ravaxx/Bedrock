@@ -1564,7 +1564,8 @@ public:
     Status MeasureString(const wchar_t* text, int length, const Font* font,
                          const RectF& layout, const StringFormat* format, RectF* out) const {
         const QString s = detail::toQ(text, length);
-        textcheck::measured(*font, s);
+        // (in the typographic format Windows measures what is measured here: nothing is put further on there)
+        if (!format || !format->typographic()) textcheck::measured(*font, s);
         const QFontMetricsF fm(font->q());
         int flags = Qt::TextWordWrap;
         if (format) flags = (format->qtFlags() & Qt::TextSingleLine) ? Qt::TextSingleLine : Qt::TextWordWrap;

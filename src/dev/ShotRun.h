@@ -56,6 +56,7 @@ struct ShotRun {
     void shootMainCards();                     // ShotsMainWindow.cpp
     void shootUexOffer();                      // ShotsUex.cpp
     void shootShops();                         // ShotsShops.cpp
+    void shootCockpit();                       // ShotsCockpit.cpp
     void shootDatarunner();                    // ShotsUex.cpp
     void shootNews();                          // ShotsNews.cpp
     void shootLookingFor();                    // ShotsMainWindow.cpp

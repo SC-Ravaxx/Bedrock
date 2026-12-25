@@ -374,8 +374,8 @@ bool readIcon(Icon which, Outline& out) {
     return drawing && readDrawing(*drawing, out);
 }
 
-void icon(Gdiplus::Graphics& g, float s, Icon which, float x, float y, const Gdiplus::Color& colour, float size) {
-    if (which == Icon::Discord) {
+void icon(Gdiplus::Graphics& g, float s, const Sign& sign, float x, float y, const Gdiplus::Color& colour, float size) {
+    if (sign.which == Icon::Discord) {
         // filled, so it stands a little larger than a drawn one in the same box
         const float more = size * s / ICON_SIZE;
         discordMark(g, x - more, y - more, size * s + 2 * more, colour);
@@ -387,13 +387,9 @@ void icon(Gdiplus::Graphics& g, float s, Icon which, float x, float y, const Gdi
         for (int i = 0; i < ICON_COUNT; i++) readDrawing(DRAWINGS[i], all[(size_t)i]);
         return all;
     }();
-    if (drawingOf(which)) drawOutline(g, s, outlines[(size_t)which - 1], x, y, colour, size);
-}
-
-void pathIcon(Gdiplus::Graphics& g, float s, const char* path, float x, float y, const Gdiplus::Color& colour,
-              float size) {
-    Outline outline;
-    if (readSvgPath(path, outline)) drawOutline(g, s, outline, x, y, colour, size);
+    if (drawingOf(sign.which)) drawOutline(g, s, outlines[(size_t)sign.which - 1], x, y, colour, size);
+    Outline own;
+    if (sign.path && readSvgPath(sign.path, own)) drawOutline(g, s, own, x, y, colour, size);
 }
 
 void discordMark(Gdiplus::Graphics& g, float x, float y, float size, const Gdiplus::Color& ink) {

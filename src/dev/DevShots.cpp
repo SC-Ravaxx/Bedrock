@@ -191,6 +191,11 @@ int runScreenshots(const std::string& dir) {
             run.shootShops();
             return 0;
         }
+        // =cockpit the Cockpit kit's
+        if (std::string(only) == "cockpit") {
+            run.shootCockpit();
+            return 0;
+        }
         // =news the news window's: 2.5, 2.0, the thank-you and the tour
         if (std::string(only) == "news") {
             run.shootNews();
@@ -237,6 +242,7 @@ int runScreenshots(const std::string& dir) {
     run.shootGrindPlanner();
     run.shootShops();   // (before the Notes window, which the rail would show open)
     run.shootNotes();
+    run.shootCockpit();
     return 0;
 }
 

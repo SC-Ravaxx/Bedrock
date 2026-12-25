@@ -407,6 +407,9 @@ void checkLanguageFaces(bool& allPassed);
 void checkLanguageFeed(bool& allPassed);
 // CockpitChecks.cpp: the Cockpit kit (src/gui/Cockpit.h)
 void checkCockpitIcons(bool& allPassed);
+void checkCockpitWords(bool& allPassed);
+void checkCockpitColours(bool& allPassed);
+void checkCockpitDrawing(bool& allPassed);
 
 }  // namespace selftest_detail
 

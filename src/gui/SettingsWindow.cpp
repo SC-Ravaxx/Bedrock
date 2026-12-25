@@ -68,6 +68,8 @@ void paintWith(const Colours::Scheme& s) {
 
 }  // namespace
 
+void gui_detail::paintColours(const Colours::Scheme& scheme) { paintWith(scheme); }
+
 // ---------------------------------------------------------------------------
 // Settings, behind the gear in the header: the colours every window and the
 // overlay are painted in, and how the overlay sits over the game. Bedrock's

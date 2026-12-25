@@ -328,8 +328,8 @@ std::wstring barFigure(long long v) { return (v > 0 ? L"+" : L"") + shortAuec(v)
 
 void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
     Gdiplus::Font labelFont(&textFamily(), scaleF(Type::LABEL), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-    Gdiplus::Font heroFont(&numeralFamily(), fontPixels(scaleF(40)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font sideFont(&numeralFamily(), fontPixels(scaleF(24)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font heroFont(&numeralFamily(), scaleF(Type::BALANCE), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font sideFont(&numeralFamily(), scaleF(Type::KEY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     Gdiplus::Font strongFont(&markFamily(), scaleF(Type::STRONG + 2), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     Gdiplus::Font bodyFont(&textFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     Gdiplus::Font buttonFont(&markFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);

@@ -415,6 +415,7 @@ set(SOURCES
     src/app/MarkerLabelFiles.cpp
     src/gui/MinerGUI.cpp
     src/gui/GuiInternal.cpp
+    src/gui/Cockpit.cpp
     src/gui/CockpitIcons.cpp
     src/gui/TypedLine.cpp
     src/gui/FieldKeys.cpp
@@ -486,6 +487,7 @@ set(SOURCES
     src/dev/ShotsRockView.cpp
     src/dev/ShotsUex.cpp
     src/dev/ShotsShops.cpp
+    src/dev/ShotsCockpit.cpp
     src/dev/ShotsNews.cpp
     src/dev/ShotsOreFinder.cpp
     src/dev/ShotsRefinery.cpp
@@ -862,6 +864,7 @@ else()
             src/app/MarkerLabelFiles.cpp
             src/gui/MinerGUI.cpp
             src/gui/GuiInternal.cpp
+            src/gui/Cockpit.cpp
             src/gui/CockpitIcons.cpp
             src/gui/TypedLine.cpp
             src/gui/FieldKeys.cpp
@@ -933,6 +936,7 @@ else()
             src/dev/ShotsRockView.cpp
             src/dev/ShotsUex.cpp
             src/dev/ShotsShops.cpp
+            src/dev/ShotsCockpit.cpp
             src/dev/ShotsNews.cpp
             src/dev/ShotsOreFinder.cpp
             src/dev/ShotsRefinery.cpp

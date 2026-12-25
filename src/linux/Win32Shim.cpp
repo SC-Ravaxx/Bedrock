@@ -2203,6 +2203,11 @@ void SetLastError(DWORD error) { g_lastError = error; }
 DWORD GetCurrentProcessId() { return (DWORD)QCoreApplication::applicationPid(); }
 HRESULT DwmSetWindowAttribute(HWND, DWORD, LPCVOID, DWORD) { return S_OK; }
 
+DWORD CharUpperBuffW(LPWSTR text, DWORD count) {
+    for (DWORD i = 0; i < count; i++) text[i] = (wchar_t)QChar::toUpper((char32_t)text[i]);
+    return count;
+}
+
 int MultiByteToWideChar(UINT, DWORD flags, LPCSTR src, int srcLen, LPWSTR dst, int dstLen) {
     if (!src) return 0;
     const bool counted = srcLen < 0;

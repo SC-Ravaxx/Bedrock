@@ -1061,6 +1061,8 @@ HMODULE LoadLibraryW(LPCWSTR name);
 BOOL FreeLibrary(HMODULE module);
 DWORD GetLastError();
 void SetLastError(DWORD error);
+// Letters made capitals in place, each by itself: every script's, whatever the locale
+DWORD CharUpperBuffW(LPWSTR text, DWORD count);
 int MultiByteToWideChar(UINT codePage, DWORD flags, LPCSTR src, int srcLen, LPWSTR dst, int dstLen);
 int WideCharToMultiByte(UINT codePage, DWORD flags, LPCWSTR src, int srcLen, LPSTR dst, int dstLen,
                         LPCSTR defaultChar, LPBOOL usedDefault);

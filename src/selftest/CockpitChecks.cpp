@@ -8,6 +8,7 @@ namespace selftest_detail {
 namespace {
 
 namespace K = SCMiner::cockpit;
+using namespace SCMiner::gui_detail;
 
 // The box round an outline's lines and curves, without the pen's width
 Gdiplus::RectF boundsOf(const K::Outline& outline) {
@@ -99,6 +100,244 @@ void checkCockpitIcons(bool& allPassed) {
         allPassed &= check(bad.empty() && named && K::ICON_COUNT == 44,
                            "Cockpit kit: the 44 icons are read and stay inside their grid with their line's width" +
                                (bad.empty() ? std::string() : " (not:" + bad + ")"));
+    }
+}
+
+// ---- words -------------------------------------------------------------------------------------------------------
+void checkCockpitWords(bool& allPassed) {
+    const bool currency = K::caps(L"194 aUEC") == L"194 aUEC" && K::caps(L"aUEC") == L"aUEC" &&
+                          K::caps(L"Price in auec, all aUEC") == L"PRICE IN aUEC, ALL aUEC";
+    const bool rest = K::caps(L"Work order 2") == L"WORK ORDER 2" && K::caps(L"SCU") == L"SCU" && K::caps(L"").empty();
+    const bool letters = K::caps(L"Gr\u00F6\u00DFe f\u00FCr \u00E9 \u00F1 \u0444") == L"GR\u00D6SSE F\u00DCR \u00C9 \u00D1 \u0424" &&
+                         K::caps(L"\u7CBE\u70BC 2") == L"\u7CBE\u70BC 2";
+    allPassed &= check(currency && rest && letters,
+                       std::string("Cockpit kit: words in capitals keep \"aUEC\"; every other letter is a capital, those "
+                                   "beyond a to z too") +
+                           (currency ? "" : " (aUEC)") + (rest ? "" : " (words)") + (letters ? "" : " (letters)"));
+}
+
+// ---- colours -----------------------------------------------------------------------------------------------------
+void checkCockpitColours(bool& allPassed) {
+    namespace C = SCMiner::Colours;
+    const auto rgb = [](const Gdiplus::Color& c) { return C::rgb(c.GetR(), c.GetG(), c.GetB()); };
+    // a tone as it is seen: laid over its ground by its alpha
+    const auto over = [&](const Gdiplus::Color& c, const Gdiplus::Color& ground) {
+        const auto mix = [&](int top, int under) { return (top * c.GetA() + under * (255 - c.GetA()) + 127) / 255; };
+        return C::rgb(mix(c.GetR(), ground.GetR()), mix(c.GetG(), ground.GetG()), mix(c.GetB(), ground.GetB()));
+    };
+    paintColours(C::preset(C::Set::Bedrock));
+    // the kit's own tones, by its tokens (PANEL, AMBER_TINT over FIELD): what the scheme's roles give for them
+    const bool tokens = rgb(K::panelFace()) == C::rgb(29, 31, 36) &&
+                        C::difference(over(K::chosenFace(), COL_CARD_HI), C::rgb(63, 57, 47)) < 1.0;
+    std::string tooNear, seen;
+    for (int set = 0; set <= (int)C::Set::Tritanopia; set++) {
+        paintColours(C::preset((C::Set)set));
+        const Gdiplus::Color panel = K::panelFace(), field = COL_CARD_HI;
+        // each tone against what it lies on, by CIEDE2000; Bedrock's own set gives the figures in brackets
+        const struct { const char* name; C::Rgb a, b; double least; } pairs[] = {
+            {"panel/window", rgb(panel), rgb(COL_BG), 4.0},
+            {"field/panel", rgb(field), rgb(panel), 1.5},
+            {"line/panel", over(K::lineInk(), panel), rgb(panel), 3.0},
+            {"box/field", over(K::boxInk(), field), rgb(field), 6.0},
+            {"chosen/field", over(K::chosenFace(), field), rgb(field), 6.0},
+            {"yours/panel", over(K::yoursFace(), panel), rgb(panel), 3.0},
+        };
+        for (const auto& p : pairs) {
+            const double apart = C::difference(p.a, p.b);
+            char line[64];
+            std::snprintf(line, sizeof(line), " %s %.1f", p.name, apart);
+            if (set == 0) seen += line;
+            if (apart < p.least) tooNear += std::string(" ") + C::setKey((C::Set)set) + line;
+        }
+    }
+    paintColours(C::preset(C::Set::Bedrock));
+    allPassed &= check(tokens && tooNear.empty(),
+                       "Cockpit kit: its tones come from the scheme and stand off what they lie on in every set (Bedrock's:" +
+                           seen + ")" + (tokens ? "" : " (not the kit's own tones)") +
+                           (tooNear.empty() ? "" : " (too near:" + tooNear + ")"));
+}
+
+// ---- drawing -----------------------------------------------------------------------------------------------------
+namespace {
+
+constexpr float SCALES[] = {1.0f, 1.1f, 1.25f, 1.5f};
+
+// The box round every pixel `draw` leaves on a picture of the window's ground that is `least` from it in some channel
+Gdiplus::RectF inkOf(const std::function<void(Gdiplus::Graphics&)>& draw, int least = 3) {
+    constexpr int W = 640, H = 120;
+    Gdiplus::Bitmap picture(W, H, PixelFormat32bppPARGB);
+    const Gdiplus::Color ground = COL_BG;
+    {
+        Gdiplus::Graphics g(&picture);
+        prepareGraphics(g);
+        g.Clear(ground);
+        draw(g);
+    }
+    Gdiplus::BitmapData data = {};
+    const Gdiplus::Rect all(0, 0, W, H);
+    if (picture.LockBits(&all, Gdiplus::ImageLockModeRead, PixelFormat32bppPARGB, &data) != Gdiplus::Ok) return {};
+    int left = W, top = H, right = 0, bottom = 0;
+    for (int y = 0; y < H; y++) {
+        const uint8_t* row = (const uint8_t*)data.Scan0 + (ptrdiff_t)y * data.Stride;
+        for (int x = 0; x < W; x++) {
+            const int off = (std::max)({std::abs(row[x * 4] - ground.GetB()), std::abs(row[x * 4 + 1] - ground.GetG()),
+                                        std::abs(row[x * 4 + 2] - ground.GetR())});
+            if (off < least) continue;
+            left = (std::min)(left, x);
+            right = (std::max)(right, x + 1);
+            top = (std::min)(top, y);
+            bottom = (std::max)(bottom, y + 1);
+        }
+    }
+    picture.UnlockBits(&data);
+    if (right <= left) return {};
+    return Gdiplus::RectF((float)left, (float)top, (float)(right - left), (float)(bottom - top));
+}
+
+std::string said(const Gdiplus::RectF& r) {
+    char line[80];
+    std::snprintf(line, sizeof(line), "%g,%g %gx%g", r.X, r.Y, r.Width, r.Height);
+    return line;
+}
+
+// Every control gives back the pixels it covers, at places between two pixels as well
+std::string controlsOff() {
+    using K::Icon;
+    std::string wrong;
+    for (float s : SCALES) {
+        const auto is = [&](const char* name, const std::function<Gdiplus::RectF(Gdiplus::Graphics&)>& draw) {
+            Gdiplus::RectF given;
+            const Gdiplus::RectF ink = inkOf([&](Gdiplus::Graphics& g) { given = draw(g); });
+            if (!sameBox(ink, given.X, given.Y, given.Width, given.Height)) {
+                char at[32];
+                std::snprintf(at, sizeof(at), " at %g: ", s);
+                wrong += std::string(" ") + name + at + said(ink) + " drawn, " + said(given) + " given;";
+            }
+        };
+        const float xr = 400.3f, mid = 50.0f;
+        is("button", [&](auto& g) { return K::button(g, s, xr, mid, L"Collected"); });
+        is("button, icon", [&](auto& g) { return K::button(g, s, xr, mid, L"Shopping list", {.icon = Icon::Cart}); });
+        is("button, count", [&](auto& g) { return K::button(g, s, xr, mid, L"Shopping list", {.icon = Icon::Cart, .count = 6}); });
+        is("button, check", [&](auto& g) { return K::button(g, s, xr, mid, L"Has contract", {.check = false}); });
+        is("button, off", [&](auto& g) { return K::button(g, s, xr, mid, L"Edit ship", {.off = true}); });
+        is("button, tall", [&](auto& g) { return K::button(g, s, xr, mid, L"Restore", {.w = 180.0f, .h = 34.0f}); });
+        is("primary", [&](auto& g) { return K::primaryButton(g, s, xr, mid, L"New note"); });
+        is("icon button", [&](auto& g) { return K::iconButton(g, s, xr, mid, Icon::Calendar, {.menu = true}); });
+        is("segmented", [&](auto& g) { return K::segmented(g, s, 30.4f, mid, {L"Any", L"Stanton"}, {.chevronAt = 1}).box; });
+        is("dropdown", [&](auto& g) { return K::dropdown(g, s, 30.4f, mid, L"Levski"); });
+        is("switch on", [&](auto& g) { return K::toggle(g, s, xr, mid, true); });
+        is("switch off", [&](auto& g) { return K::toggle(g, s, xr, mid, false); });
+        is("checkbox on", [&](auto& g) { return K::checkbox(g, s, 30.4f, 40.0f, true); });
+        is("checkbox off", [&](auto& g) { return K::checkbox(g, s, 30.4f, 40.0f, false); });
+        is("chip", [&](auto& g) { return K::chip(g, s, 30.4f, mid, L"Blueprint", {.icon = Icon::Document}); });
+        is("field", [&](auto& g) { return K::field(g, s, 30.4f, 30.0f, 180.0f, L"MEDIUM", {.state = K::FieldState::Warn}).box; });
+    }
+    return wrong;
+}
+
+// The kit's own numbers (cockpit_kit.py: button_w, segmented_w, chip, key_value, dropdown), over the words' width
+std::string widthsOff(Gdiplus::Graphics& g) {
+    using K::Icon;
+    using K::Style;
+    std::string wrong;
+    for (float s : SCALES) {
+        const auto is = [&](const char* name, float width, float words, float more) {
+            if (std::fabs(width - words - more * s) > 0.01f) {
+                char line[96];
+                std::snprintf(line, sizeof(line), " %s at %g: %.2f, not %.2f;", name, s, width, words + more * s);
+                wrong += line;
+            }
+        };
+        const auto wide = [&](const wchar_t* words, Style style) { return K::textWidth(g, s, words, style); };
+        const float list = wide(L"Shopping list", Style::Button);
+        is("button", K::buttonWidth(g, s, L"Shopping list"), list, 28);
+        is("button with an icon", K::buttonWidth(g, s, L"Shopping list", {.icon = Icon::Cart}), list, 42);
+        is("button with a checkbox", K::buttonWidth(g, s, L"Shopping list", {.check = true}), list, 40);
+        is("button with a count", K::buttonWidth(g, s, L"Shopping list", {.icon = Icon::Cart, .count = 6}), list, 64);
+        is("tall button", K::buttonWidth(g, s, L"Restore", {.h = 34.0f}), wide(L"Restore", Style::Strong), 28);
+        is("segment", K::segmentedWidth(g, s, {L"Stanton"}), wide(L"Stanton", Style::Button), 16 + 4);
+        is("short segment", K::segmentedWidth(g, s, {L"i"}), 0, 20 + 4);
+        is("segment with a chevron", K::segmentedWidth(g, s, {L"Stanton"}, 0), wide(L"Stanton", Style::Button), 16 + 4 + 14);
+        is("dropdown", K::dropdownWidth(g, s, L"Levski"), wide(L"Levski", Style::Body), 38);
+        is("chip", K::chipWidth(g, s, L"#help"), wide(L"#help", Style::Small), 14);
+        is("chip with an icon", K::chipWidth(g, s, L"#help", {.icon = Icon::Tag}), wide(L"#help", Style::Small), 29);
+        is("light", K::stateLightWidth(g, s, L"Ready"), wide(L"READY", Style::Light), 13);
+        is("icon and value", K::iconValueWidth(g, s, L"17:26"), wide(L"17:26", Style::Small), 19);
+        is("key value", K::keyValueWidth(g, s, L"194", L"aUEC"), wide(L"194", Style::Key) + wide(L"aUEC", Style::Unit), 4);
+    }
+    return wrong;
+}
+
+// Every style's words stand on their baseline to the pixel, a column of them ends on one pixel, and a line is as wide
+// as it is said to be
+std::string wordsOff() {
+    std::string wrong;
+    constexpr int INK = 90;   // a letter's own strokes, not the grey at their edges
+    constexpr float BASE = 80, LEFT = 100, RIGHT = 500;
+    const std::wstring one = L"H", many = L"HHHHHH";
+    for (float s : SCALES) {
+        for (int i = 0; i < K::STYLE_COUNT; i++) {
+            const K::Style style = (K::Style)i;
+            const auto drawn = [&](const std::wstring& words, float x, K::Align align) {
+                return inkOf([&](auto& g) { K::text(g, s, x, BASE, words, style, COL_TEXT, align); }, INK);
+            };
+            float width = 0;
+            inkOf([&](auto& g) { width = K::textWidth(g, s, many, style); });
+            const Gdiplus::RectF first = drawn(one, RIGHT, K::Align::Right), last = drawn(many, RIGHT, K::Align::Right);
+            const Gdiplus::RectF line = drawn(many, LEFT, K::Align::Left);
+            const float side = RIGHT - last.GetRight();   // the letter's own clear side
+            const bool stands = first.GetBottom() == BASE && last.GetBottom() == BASE && line.GetBottom() == BASE;
+            const bool ends = std::fabs(first.GetRight() - last.GetRight()) <= 1.0f && side >= -0.5f && side < 6.5f;
+            // (the most measured in GDI+, ten texts at four scales: 4 % off)
+            const bool wide = std::fabs(line.GetRight() + side - (LEFT + width)) <= 0.04f * width + 1.5f;
+            if (!stands || !ends || !wide) {
+                char at[64];
+                std::snprintf(at, sizeof(at), " style %d at %g, %.1f wide: ", i, s, width);
+                wrong += at + said(first) + ", " + said(last) + ", " + said(line) + ";";
+            }
+        }
+    }
+    return wrong;
+}
+
+}  // namespace
+
+void checkCockpitDrawing(bool& allPassed) {
+    const std::string controls = controlsOff();
+    allPassed &= check(controls.empty(), "Cockpit kit: a control gives back exactly the pixels it covers, at 100, 110, "
+                                         "125 and 150 %" + (controls.empty() ? "" : " (" + controls + ")"));
+    const std::string words = wordsOff();
+    allPassed &= check(words.empty(), "Cockpit kit: every style's words stand on their baseline, end on one pixel where they end at x, and are as wide "
+                                      "as they are said to be" +
+                                          (words.empty() ? "" : " (" + words + ")"));
+    Gdiplus::Bitmap picture(400, 100, PixelFormat32bppPARGB);
+    Gdiplus::Graphics g(&picture);
+    prepareGraphics(g);
+    const std::string widths = widthsOff(g);
+    allPassed &= check(widths.empty(), "Cockpit kit: controls, chips and values are as wide as the kit's numbers say" +
+                                           (widths.empty() ? "" : " (" + widths + ")"));
+    // ---- words that do not fit
+    {
+        const std::wstring place = L"Aaron Halo, working outwards from the gap";
+        bool ok = K::cut(g, 1.0f, place, K::Style::Small, 400.0f) == place && K::cut(g, 1.0f, place, K::Style::Small, 0.0f).empty();
+        for (float room : {150.0f, 60.0f, 30.0f}) {
+            const std::wstring part = K::cut(g, 1.0f, place, K::Style::Small, room);
+            const std::wstring kept = part.substr(0, part.size() - 1);
+            ok &= part.back() == L'\u2026' && place.rfind(kept, 0) == 0 && !kept.empty() && kept.back() != L' ' &&
+                  K::textWidth(g, 1.0f, part, K::Style::Small) <= room &&
+                  K::textWidth(g, 1.0f, place.substr(0, kept.size() + 2) + L"\u2026", K::Style::Small) > room;
+        }
+        // a head keeps what stands at its right, and says how much is free before it
+        const K::HeadParts parts = {.sub = L"Work order 2", .light = L"Complete", .info = true};
+        const K::Head wide = K::panelHead(g, 1.0f, 10, 10, 376, K::Icon::Pin, L"Levski", parts);
+        const K::Head narrow = K::panelHead(g, 1.0f, 10, 10, 190, K::Icon::Pin, L"Refinery deck of the whole station", parts);
+        const float light = 376 - 16 - K::stateLightWidth(g, 1.0f, L"Complete");
+        const bool heads = wide.content == 43 && sameBox(wide.band, 10, 10, 376, 32) && wide.info.Width == 12 &&
+                           wide.room.X > wide.info.GetRight() && std::fabs(wide.room.GetRight() - (10 + light - 12)) < 0.02f &&
+                           narrow.info.GetRight() <= 10 + 190 - 16 - K::stateLightWidth(g, 1.0f, L"Complete") - 11.9f;
+        allPassed &= check(ok && heads, std::string("Cockpit kit: words too long for their room end in an ellipsis inside it, a "
+                                                    "head's before what stands at its right") +
+                                            (ok ? "" : " (cut)") + (heads ? "" : " (head)"));
     }
 }
 

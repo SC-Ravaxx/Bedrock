@@ -86,6 +86,8 @@ constexpr UINT COPIED_MS = 2000;   // how long a name, a handle or a share copie
 #endif
 #define WM_APP_FIT_OVERLAY (WM_APP + 71)
 
+// The colours below, from a scheme: what the windows and the overlay are painted in (SettingsWindow.cpp)
+void paintColours(const Colours::Scheme& scheme);
 extern Gdiplus::Color COL_BG;
 extern Gdiplus::Color COL_RAIL;
 extern Gdiplus::Color COL_CARD;
@@ -126,6 +128,8 @@ constexpr float R_CONTROL = 8.0f;
 // scaleF of one is a font's size (fontPixels, TypeSetting.h).
 namespace Type {
 constexpr TypeSize HERO{46.0f};    // the signature scanned, a rock's mass: the page's one big figure
+constexpr TypeSize BALANCE{40.0f}; // the Wallet's balance, and the big figure of a page in the Cockpit look
+constexpr TypeSize KEY{24.0f};     // the one value a panel is about (Cockpit.h), a day's change beside the balance
 constexpr TypeSize TITLE{22.0f};   // a page's or a window's title
 constexpr TypeSize NUMBER{15.0f};  // a figure that is the point of its row: a share, an amount, a price
 constexpr TypeSize STRONG{13.0f};  // a row's title, a name
