@@ -50,12 +50,17 @@ int roundWaitMs(int baseMs, const PaceScene& scene) {
 // Signatures stand on the HUD in the scanning mode, and only there are they wanted (his word, 25 Dec 2026: a reader
 // looks only when its readings are asked for). His recording of that day, a Prospector in Nyx: 30 signatures read in
 // 118 s of the scanning mode, none in 95 s of the mining mode, where 308 looks cost 23 s of processor time.
-bool signatureScanLooks(const PaceScene& scene) { return !modeNamed(scene) || scene.mode == Telemetry::MODE_SCANNING; }
+// The main menu and a loading screen show no HUD at all (his word, the same day); there the two readers had looked
+// 531 times in 146 s for 32 s of processor time.
+bool signatureScanLooks(const PaceScene& scene) {
+    return !scene.menu && (!modeNamed(scene) || scene.mode == Telemetry::MODE_SCANNING);
+}
 
 // The rock panel stands in the mining mode (his word, 25 Dec 2026; the same recording: 41 readings in the mining
 // mode, no panel in the scanning mode). A MOLE's turret only ever mines, whatever mode it names (his word, 25 Dec
 // 2026): there the search always looks.
 bool panelSearchLooks(const PaceScene& scene) {
+    if (scene.menu) return false;
     if (scene.turret >= 0) return true;
     if (modeNamed(scene)) return scene.mode == Telemetry::MODE_MINING;
     return !restsInShip(scene);

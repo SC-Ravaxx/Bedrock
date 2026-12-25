@@ -878,10 +878,11 @@ bool gameCovered(HWND game) {
 // wrong guess about what the player is doing shows up as latency, never as
 // a dead program.
 //
-// The seat's operator mode, where Game Telemetry names it, is no guess but
-// the game's own word. It does not stretch the wait - the round carries
-// the rock's look, which keeps its pace in the mining mode - but decides
-// which looks a round takes (signatureScanLooks, panelSearchLooks).
+// The seat's operator mode and the game's main menu or loading screen,
+// where Game Telemetry names them, are no guess but the game's own word.
+// They do not stretch the wait - the round carries the rock's look, which
+// keeps its pace in the mining mode - but decide which looks a round takes
+// (signatureScanLooks, panelSearchLooks).
 // The steps are ScanPace's (roundWaitMs); here what the app knows.
 int Application::effectiveIntervalMs() const {
     if (!easeIdle_) return captureIntervalMs_;
@@ -917,6 +918,7 @@ PaceScene Application::paceScene() const {
     scene.onFoot = onFoot();
     scene.mode = telemetrySeat_.mode;
     scene.turret = telemetrySeat_.turret;
+    scene.menu = telemetrySeat_.menu;
     scene.quietS = std::chrono::duration<double>(std::chrono::steady_clock::now() - lastFind_).count();
     return scene;
 }

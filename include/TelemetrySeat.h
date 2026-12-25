@@ -17,6 +17,7 @@ struct Seat {
     int turret = -1;        // a MOLE's turret, as the fit counts its heads: 0 left, 1 front, 2 right
     std::string ship;       // the class of the ship sat in ("ARGO_MOLE"); "" on foot
     int mode = 0;           // the seat's operator mode (MODE_SCANNING, MODE_MINING, ...); 0 none sent
+    bool menu = false;      // the game in its main menu or a loading screen: no HUD (whatever `known` says)
 };
 
 // The newest message read so; `connected` the stream's state

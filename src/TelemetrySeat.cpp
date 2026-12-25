@@ -9,7 +9,10 @@ namespace Telemetry {
 
 Seat seatOf(const Frame& frame, bool connected) {
     Seat out;
-    if (!connected || !frame.actor || frame.locomotion == 0) return out;
+    if (!connected) return out;
+    // before the actor: the main menu sends none, a loading screen one on foot at its end only (25 Dec 2026)
+    out.menu = frame.gameState == GAME_FRONT_END || frame.gameState == GAME_LOADING;
+    if (!frame.actor || frame.locomotion == 0) return out;
     out.known = true;
     out.mode = frame.operatorMode;
     out.onFoot = frame.locomotion != 3;

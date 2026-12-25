@@ -179,6 +179,17 @@ bool actorFrame(Wire w, Frame& out) {
     });
 }
 
+// GameFrame { GameState state = 1; bool menu_open = 2; string game_mode = 3; GameDebugInfo debug = 5 }
+bool gameFrame(Wire w, Frame& out) {
+    return w.each([&](uint32_t n, int t) {
+        if (n != 1 || t != 0) return w.skip(t);
+        uint64_t v = 0;
+        if (!w.varint(v)) return false;
+        out.gameState = (int)v;
+        return true;
+    });
+}
+
 // This machine's port, given `ms` to answer: Windows tries a refused
 // connection on itself again for two seconds
 Socket connectTo(int port, int ms) {
@@ -220,12 +231,13 @@ bool decode(const std::string& message, Frame& out) {
     out = Frame();
     Wire w{(const unsigned char*)message.data(), (const unsigned char*)message.data() + message.size()};
     return w.each([&](uint32_t n, int t) {
-        // TelemetryStreamResponse { vehicle = 3; weapons = 4; events = 5; actor = 6; ... }
-        if (t != 2 || (n != 3 && n != 5 && n != 6)) return w.skip(t);
+        // TelemetryStreamResponse { vehicle = 3; weapons = 4; events = 5; actor = 6; ...; game = 9 }
+        if (t != 2 || (n != 3 && n != 5 && n != 6 && n != 9)) return w.skip(t);
         Wire inside{};
         if (!w.bytes(inside)) return false;
         if (n == 3) return vehicleFrame(inside, out);
         if (n == 5) return eventsFrame(inside, out);
+        if (n == 9) return gameFrame(inside, out);
         out.actor = true;
         return actorFrame(inside, out);
     });

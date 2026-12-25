@@ -232,6 +232,11 @@ void checkTelemetryFeed(bool& allPassed) {
     allPassed &= check(T::decode(ship + std::string("\x32\x04\x12\x02\x28\x07", 6), m) &&
                            m.operatorMode == T::MODE_MINING && m.uec == 1234567 && f.operatorMode == 0,
                        "Game Telemetry's stream: the seat's operator mode read (mining), 0 where a message has none");
+    // the game's state (the same builds on) in a game part with its mode's name after it: loading
+    T::Frame stateFrame;
+    allPassed &= check(T::decode(ship + std::string("\x4a\x0f\x08\x02\x1a\x0bSC_Frontend", 17), stateFrame) &&
+                           stateFrame.gameState == T::GAME_LOADING && stateFrame.uec == 1234567 && f.gameState == 0,
+                       "Game Telemetry's stream: the game's state read (loading), 0 where a message has none");
     T::Frame bad;
     allPassed &= check(!T::decode(ship.substr(0, ship.size() - 3), bad) && !T::decode(std::string("\x32\x7f\x10", 3), bad) &&
                            T::decode(std::string(), bad) && !bad.actor,
@@ -1277,6 +1282,18 @@ void checkTelemetrySeat(bool& allPassed) {
     allPassed &= check(scanningSeat.mode == MODE_SCANNING && pilot.mode == 0 && scanningGone.mode == 0,
                        "Game Telemetry's seat for the scan: the seat's operator mode with it (scanning), none where "
                        "the message has none or the stream is gone");
+    // the main menu sends no actor, a loading screen one on foot at its end: the menu either way, not in the game
+    Frame frontEnd;
+    frontEnd.gameState = GAME_FRONT_END;
+    Frame loading = frame(1, 0, "", ""), inGame = frame(1, 0, "", "");
+    loading.gameState = GAME_LOADING;
+    inGame.gameState = 3;
+    const Seat frontEndSeat = seatOf(frontEnd, true), loadingSeat = seatOf(loading, true),
+               inGameSeat = seatOf(inGame, true), frontEndGone = seatOf(frontEnd, false);
+    allPassed &= check(frontEndSeat.menu && !frontEndSeat.known && loadingSeat.menu && loadingSeat.onFoot &&
+                           !inGameSeat.menu && !pilot.menu && !frontEndGone.menu,
+                       "Game Telemetry's seat for the scan: the main menu and a loading screen told, with an actor or "
+                       "without; not in the game, without the state or the stream");
 }
 
 // The Wallet's Summary over periods (WalletPeriods.h): the last 7 and 30

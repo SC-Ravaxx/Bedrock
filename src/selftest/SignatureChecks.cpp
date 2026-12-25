@@ -1748,6 +1748,22 @@ void checkScanPace(bool& allPassed) {
     }
     allPassed &= check(turretSearches,
                        "scan pace: a MOLE's turret - the panel search in whatever mode it names (" + turretSaid + ")");
+    // The game's main menu and a loading screen (his word, 25 Dec 2026): no HUD, neither reader looks - before a
+    // mode or a turret is asked
+    auto inMenu = [&](int mode, int turret) {
+        PaceScene s = inMode(turret >= 0 ? "ARGO MOLE" : "MISC Prospector", mode);
+        s.turret = turret;
+        s.menu = true;
+        return s;
+    };
+    const PaceScene menu = inMenu(0, -1), menuScanning = inMenu(T::MODE_SCANNING, -1),
+                    menuMining = inMenu(T::MODE_MINING, -1), menuTurret = inMenu(0, 1);
+    allPassed &= check(looks(menu) == "300 ms -signatures -panel" &&
+                           looks(menuScanning) == "300 ms -signatures -panel" &&
+                           looks(menuMining) == "300 ms -signatures -panel" &&
+                           looks(menuTurret) == "300 ms -signatures -panel",
+                       "scan pace: the game's main menu or a loading screen - neither reader looks (" + looks(menu) +
+                           ", " + looks(menuScanning) + ", " + looks(menuMining) + ", " + looks(menuTurret) + ")");
 }
 
 }  // namespace selftest_detail
