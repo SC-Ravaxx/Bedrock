@@ -1,6 +1,7 @@
 // UEX: the token, prices, marketplace, shops, directory, the reports and the
 // account. The Datarunner is in DatarunnerService.cpp.
 #include "AppInternal.h"
+#include "ShopSearch.h"
 #include "Lang.h"
 #include "SaleCheck.h"
 #include "WholeFile.h"
@@ -496,6 +497,95 @@ void Application::serviceWalletGoalShips() {
     goalShipsAskedAt_ = now;
     const std::filesystem::path folder = AppPaths::data() / "uex";
     goalShipsJob_.start([folder]() { return loadUexShipPrices(folder); });
+}
+
+// The Shops page's lists, off the UI thread, read into its catalogue there
+// (items_prices_all is 6.4 MB): each the one kept in uex\\ while it is young
+// enough - the two price lists SHOPS_PAGE_HOURS, the rest a week -, else
+// UEX's; the one kept, however old, where it cannot be asked. Without one it
+// needs, nothing and why; vehicles.json only gives ships their full names.
+// keptOnly: those kept, whatever their age, and UEX not asked.
+Application::ShopListsOutcome Application::loadShopLists(const std::filesystem::path& folder, bool keptOnly) {
+    ShopListsOutcome out;
+    out.keptOnly = keptOnly;
+    std::error_code ec;
+    std::filesystem::create_directories(folder, ec);
+    constexpr long long halfDay = SHOPS_PAGE_HOURS * 3600ll, week = 7ll * 24 * 3600;
+    struct List {
+        std::string ShopCatalogue::Lists::*into;
+        const char* file;
+        const char* endpoint;
+        long long maxAge;
+        bool needed;
+    };
+    const List wanted[] = {
+        {&ShopCatalogue::Lists::items, "items_prices_all.json", "items_prices_all", halfDay, true},
+        {&ShopCatalogue::Lists::categories, "categories.json", "categories", week, true},
+        {&ShopCatalogue::Lists::terminals, "terminals.json", "terminals", week, true},
+        {&ShopCatalogue::Lists::shipPrices, "vehicles_purchases_prices.json", "vehicles_purchases_prices_all",
+         halfDay, true},
+        {&ShopCatalogue::Lists::vehicles, "vehicles.json", "vehicles", week, false},
+    };
+    ShopCatalogue::Lists lists;
+    for (const List& list : wanted) {
+        std::string why;
+        std::string& text = lists.*list.into;
+        text = keptOnly ? wholeFile(folder / list.file)
+                        : uexListCached(folder / list.file, list.endpoint, list.maxAge, why);
+        if (text.empty() && list.needed) {
+            out.note = keptOnly ? std::string(TR_NOOP("none kept"))
+                       : why.empty() ? std::string(TR_NOOP("UEX sent nothing")) : why;
+            return out;
+        }
+        if (!why.empty()) out.note = why;   // not fetched: the one kept is read
+    }
+    auto catalogue = std::make_shared<ShopCatalogue>();
+    std::string why;
+    if (catalogue->read(lists, why)) {
+        out.catalogue = catalogue;
+    } else {
+        out.note = why;
+    }
+    return out;
+}
+
+// Once the Shops page has been opened: collects the catalogue that has come
+// and reads or asks for the next - first the lists kept from before, then as
+// shopListsDue has it
+void Application::serviceShopLists() {
+    if (!gui_) return;
+    if (shopListsJob_.ready()) {
+        // (an exception in the job: nothing new, and why - as a fetch that failed says)
+        std::string why;
+        const std::optional<ShopListsOutcome> came = shopListsJob_.take("[uex] shop lists", &why);
+        ShopListsOutcome done = came.value_or(ShopListsOutcome{});
+        if (!came) done.note = why;
+        if (done.catalogue) shopCatalogue_ = done.catalogue;
+        // (nothing said where none was kept: they are asked for next)
+        if (came && done.keptOnly) done.note.clear();
+        else shopListsFailed_ = !done.catalogue || !done.note.empty();
+        std::cout << "\nUEX shop lists: "
+                  << (shopCatalogue_ ? std::to_string(shopCatalogue_->entries().size()) + " entries" : std::string("none"))
+                  << (done.keptOnly ? " kept from before" : "") << (done.note.empty() ? "" : " - " + done.note)
+                  << std::endl;
+        gui_->setShopCatalogue(shopCatalogue_, done.note);
+    }
+    const bool opened = gui_->shopsPageOpened();
+    if (!uexWanted_ || shopListsJob_.busy()) return;
+    const std::filesystem::path folder = AppPaths::data() / "uex";
+    if (opened && !shopListsKeptRead_) {
+        shopListsKeptRead_ = true;
+        shopListsJob_.start([folder]() { return loadShopLists(folder, true); });
+        return;
+    }
+    const auto now = std::chrono::steady_clock::now();
+    if (!shopListsDue(opened, shopListsAsked_, shopListsFailed_, now - shopListsAskedAt_,
+                      std::chrono::minutes(UEX_RETRY_MINUTES))) {
+        return;
+    }
+    shopListsAsked_ = true;
+    shopListsAskedAt_ = now;
+    shopListsJob_.start([folder]() { return loadShopLists(folder); });
 }
 
 // UEX's ids for what is reported, off the UI thread: its terminals,

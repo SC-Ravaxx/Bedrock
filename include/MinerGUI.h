@@ -83,6 +83,7 @@ class MinerGUI;
 struct OreLocation;   // MiningLocations.h
 struct WalletPeriodSums;   // WalletPeriods.h
 struct ActivitySums;       // WalletActivity.h
+class ShopCatalogue;       // ShopSearch.h
 
 // Global instance for the window procedure
 inline MinerGUI* g_guiInstance = nullptr;
@@ -178,6 +179,16 @@ public:
         refreshWalletGoalGear();
         if (gearPage_ && hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
     }
+    // The Shops page's catalogue (ShopSearch.h): the one that came - null while
+    // none has - and what went wrong the last time ("" when nothing did)
+    void setShopCatalogue(std::shared_ptr<const ShopCatalogue> catalogue, const std::string& note) {
+        shopCatalogue_ = std::move(catalogue);
+        shopCatalogueNote_ = note;
+        if (shopsPage_ && hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
+    }
+    // Whether the Shops page was opened in this run: its lists are read and
+    // asked for only then
+    bool shopsPageOpened() const { return shopsPageOpened_; }
     // Where the player is, for the order of those shops (nearestFirst): the
     // place as GamePlaces names it ("ARC-L1", "Levski"; "" in open space or
     // before the log has named one) and its system ("Stanton"; "" unknown)
@@ -185,7 +196,7 @@ public:
         const bool moved = place != wherePlace_ || system != whereSystem_;
         wherePlace_ = place;
         whereSystem_ = system;
-        if (moved && gearPage_ && hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
+        if (moved && (gearPage_ || shopsPage_) && hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
         // (and the Aaron Halo's way in sets off from there)
         if (moved && plannerVisible_ && planner_) InvalidateRect(planner_, nullptr, FALSE);
     }
@@ -2359,6 +2370,10 @@ private:
     // The gear's shops (setGearShops) and where the player is, to list them
     // nearest first (setWhereAt)
     std::shared_ptr<const UexShops> gearShops_;
+    std::shared_ptr<const ShopCatalogue> shopCatalogue_;
+    std::string shopCatalogueNote_;
+    bool shopsPage_ = false;          // the Shops page is up
+    bool shopsPageOpened_ = false;    // ...and has been, in this run
     std::string gearShopsNote_;
     std::string wherePlace_, whereSystem_;
     // The Gear page (gearPage_): which list, how far down it is scrolled,

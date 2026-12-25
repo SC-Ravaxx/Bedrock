@@ -439,6 +439,50 @@ void checkShopSearch(bool& allPassed) {
                        "Shops: without the vehicle list ships go by the price list's names; a list UEX refused is "
                        "no catalogue (got " + shortGolem + " / " + refusedWhy + ")");
 
+    // The lists as the app keeps them in uex\\, read without asking UEX: a
+    // day old at the start, and again while young
+    {
+        namespace fs = std::filesystem;
+        std::error_code ec;
+        const TempFolder temp("shop_lists");
+        const fs::path& folder = temp.made();
+        const std::pair<const char*, const std::string*> kept[] = {
+            {"items_prices_all.json", &lists.items},
+            {"categories.json", &lists.categories},
+            {"terminals.json", &lists.terminals},
+            {"vehicles_purchases_prices.json", &lists.shipPrices},
+            {"vehicles.json", &lists.vehicles}};
+        bool written = true;
+        for (const auto& [file, text] : kept) {
+            writeFile(folder / file, *text);
+            written = written && !text->empty() && fs::file_size(folder / file, ec) == text->size();
+        }
+        const auto entries = [](const SCMiner::Application::ShopListsOutcome& o) {
+            return o.catalogue ? o.catalogue->entries().size() : 0;
+        };
+        SCMiner::Application::ShopListsOutcome old, young, noNames, noItems;
+        // (only once all are there and young or unasked: a list missing would be asked for)
+        if (written) {
+            young = SCMiner::Application::loadShopLists(folder);
+            for (const auto& [file, text] : kept) {
+                fs::last_write_time(folder / file, fs::file_time_type::clock::now() - std::chrono::hours(25 * 7), ec);
+            }
+            old = SCMiner::Application::loadShopLists(folder, true);
+            fs::remove(folder / "vehicles.json", ec);
+            noNames = SCMiner::Application::loadShopLists(folder, true);
+            fs::remove(folder / "items_prices_all.json", ec);
+            noItems = SCMiner::Application::loadShopLists(folder, true);
+        }
+        const size_t all = catalogue.entries().size();
+        allPassed &= check(!young.keptOnly && entries(young) == all && young.note.empty() && old.keptOnly &&
+                               entries(old) == all && old.note.empty() && entries(noNames) == all && noItems.keptOnly &&
+                               !noItems.catalogue,
+                           "Shops: the lists kept in uex\\ are read without asking UEX while young, and at the start "
+                           "whatever their age; without the vehicle list still, without the price list not (" +
+                               std::to_string(entries(young)) + ", " + std::to_string(entries(old)) + ", " +
+                               std::to_string(entries(noNames)) + " of " + std::to_string(all) + ")");
+    }
+
     using std::chrono::minutes;
     const minutes retry(10), halfDay(12 * 60);
     const auto due = [&](bool opened, bool asked, bool failed, minutes since) {

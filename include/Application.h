@@ -124,7 +124,7 @@ public:
         jobs.feedbackJob_.finish();
         return leaveJobsBehindAfter(deadline, jobs.pluginJob_, jobs.langFeedJob_, jobs.crewListJob_,
                                     jobs.crewJob_, jobs.linkJob_, jobs.linkAskJob_, jobs.rockShareJob_, jobs.shareJob_, jobs.stationsJob_,
-                                    jobs.uexJob_, jobs.uexShopsJob_, jobs.goalShipsJob_, jobs.uexSendJob_,
+                                    jobs.uexJob_, jobs.uexShopsJob_, jobs.goalShipsJob_, jobs.shopListsJob_, jobs.uexSendJob_,
                                     jobs.uexDirectoryJob_, jobs.uexMarketJob_, jobs.uexThreadsJob_,
                                     jobs.uexVersionsJob_);
     }
@@ -950,6 +950,25 @@ private:
     bool goalShipsCame_ = false;     // a list has come
     bool goalShipsFailed_ = false;   // ...the last ask brought none
     std::chrono::steady_clock::time_point goalShipsAskedAt_{};
+    // The Shops page's lists (ShopSearch.h), read and asked for only once that
+    // page was opened: first those kept in uex\ without asking UEX
+public:
+    struct ShopListsOutcome {
+        std::shared_ptr<const ShopCatalogue> catalogue;   // null where there is nothing to show
+        std::string note;                                 // why not, or why not fresh; "" when all went well
+        bool keptOnly = false;                            // only the lists kept, without asking UEX
+    };
+    // (static, and of the folder given: the self-test reads one it has kept).
+    // keptOnly: the lists kept, whatever their age, and nothing asked of UEX
+    static ShopListsOutcome loadShopLists(const std::filesystem::path& folder, bool keptOnly = false);
+private:
+    void serviceShopLists();
+    AppJob<ShopListsOutcome> shopListsJob_;
+    std::shared_ptr<const ShopCatalogue> shopCatalogue_;
+    bool shopListsKeptRead_ = false;
+    bool shopListsAsked_ = false;
+    bool shopListsFailed_ = false;   // the last ask brought none, or none fresh
+    std::chrono::steady_clock::time_point shopListsAskedAt_{};
     // Reporting to UEX (UexReports.h), opt-in: uexreport= in
     // region_config.txt is 0, or the Unix second the player agreed. What goes
     // is the player's refinery jobs, to their own account there. The key is
