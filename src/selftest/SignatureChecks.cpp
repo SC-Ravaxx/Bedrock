@@ -5,6 +5,7 @@
 #include "DuplicationRetry.h"
 #include "ShipReadouts.h"
 #include "ScanPace.h"
+#include "TelemetryFeed.h"
 #ifndef _WIN32
 #include "LinuxCapture.h"
 #include "PortalCapture.h"
@@ -1654,7 +1655,8 @@ void checkDuplicationRetry(bool& allPassed) {
 
 // The pace of the signature scan and the rock panel search (ScanPace.h): today's in a mining ship or vehicle, on foot,
 // with no ship named and with the game covered; in a ship without a mining laser a scan a second and no panel search
-// once nothing was read for a minute
+// once nothing was read for a minute; with Game Telemetry's operator mode signatures at that pace in the scanning mode
+// only and the panel search in the mining mode only
 void checkScanPace(bool& allPassed) {
     using SCMiner::PaceScene;
     auto scene = [](const std::string& ship, double quietS, bool onFoot = false, bool watching = true) {
@@ -1701,11 +1703,30 @@ void checkScanPace(bool& allPassed) {
         if (pace(s) > slowest) slowest = pace(s);
     }
     allPassed &= check(slowest == 1000,
-                       "scan pace: while the game is in view never slower than a scan a second, so a signature that "
-                       "flashes up is still caught (slowest " + std::to_string(slowest) + " ms)");
+                       "scan pace: while the game is in view and no mode named never slower than a scan a second, so a "
+                       "signature that flashes up is still caught (slowest " + std::to_string(slowest) + " ms)");
     allPassed &= check(pace(polaris, 2500) == 2500 && pace(miner, 2500) == 2500,
                        "scan pace: never quicker than the player's own interval (2500 ms: " +
                            std::to_string(pace(polaris, 2500)) + ", " + std::to_string(pace(miner, 2500)) + ")");
+    // Game Telemetry's operator mode (5.0): 2 flight, 4 turret, 6 scanning, 7 mining
+    namespace T = SCMiner::Telemetry;
+    auto inMode = [&](const std::string& ship, int mode, double quietS = 5, bool watching = true) {
+        PaceScene s = scene(ship, quietS, false, watching);
+        s.mode = mode;
+        return s;
+    };
+    const PaceScene scanning = inMode("MISC Prospector", T::MODE_SCANNING),
+                    mining = inMode("MISC Prospector", T::MODE_MINING), flying = inMode("MISC Prospector", 2),
+                    turret = inMode("ARGO MOLE", T::MODE_TURRET),
+                    scanningCovered = inMode("MISC Prospector", T::MODE_SCANNING, 5, false),
+                    scanningNoLaser = inMode("RSI Polaris", T::MODE_SCANNING, 600);
+    allPassed &= check(said(scanning) == "300 ms -panel" && said(mining) == "5000 ms +panel" &&
+                           said(flying) == "5000 ms -panel" && said(turret) == "5000 ms +panel" &&
+                           said(scanningCovered) == "1000 ms -panel" && said(scanningNoLaser) == "1000 ms -panel",
+                       "scan pace: Game Telemetry's mode - signatures at their pace in the scanning mode only, else a "
+                       "look every 5 s; the panel search in the mining mode and a turret's only (" + said(scanning) +
+                           ", " + said(mining) + ", " + said(flying) + ", " + said(turret) + ", " +
+                           said(scanningCovered) + ", " + said(scanningNoLaser) + ")");
 }
 
 }  // namespace selftest_detail

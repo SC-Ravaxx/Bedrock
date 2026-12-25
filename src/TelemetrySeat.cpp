@@ -11,6 +11,7 @@ Seat seatOf(const Frame& frame, bool connected) {
     Seat out;
     if (!connected || !frame.actor || frame.locomotion == 0) return out;
     out.known = true;
+    out.mode = frame.operatorMode;
     out.onFoot = frame.locomotion != 3;
     if (out.onFoot) return out;
     out.ship = frame.vehicleClass;

@@ -4,7 +4,7 @@
 // HTTP/2 without TLS, a message about every 50 ms. Bedrock asks for the
 // stream with a client of its own - sockets, no gRPC library - and reads the
 // few fields it uses out of each message: the player's aUEC, their seat and
-// role, the ship.
+// role, the seat's operator mode, the ship.
 //
 // What the game sends, and what it does not (nothing of mining: no laser, no
 // scan, no rock), is in the notes of 20 Nov 2026 (5.0 PTU 13238477).
@@ -27,6 +27,9 @@ namespace Telemetry {
 constexpr int PORT = 2942;
 // A stream that is not up is tried again this often
 constexpr int AGAIN_MS = 3000;
+// The seat's operator modes Bedrock asks about (ActorOperatorMode, 5.0 PTU
+// 13284307 on); 0 is none sent
+constexpr int MODE_TURRET = 4, MODE_SCANNING = 6, MODE_MINING = 7;
 
 // What a message of the stream says, of what Bedrock uses
 struct Frame {
@@ -38,6 +41,7 @@ struct Frame {
     std::string vehicleClass;    // the ship's class (MISC_Prospector), "" none
     std::string vehicleName;     // ...and its own name, with its number
     std::vector<int> events;     // 1 spawn, 2 dead, 3 seat taken, 4 seat left, 5 respawn, 6 downed
+    int operatorMode = 0;        // the seat's mode: 2 flight, 4 turret, 6 scanning, 7 mining, ...; 0 none sent
 };
 // A message's bytes read (protobuf, TelemetryStreamResponse); false where
 // they are not one

@@ -227,6 +227,11 @@ void checkTelemetryFeed(bool& allPassed) {
     allPassed &= check(T::decode(ship + std::string("\x2a\x08\x0a\x02\x08\x03\x0a\x02\x08\x04", 10), e) &&
                            e.events == std::vector<int>{3, 4} && e.uec == 1234567,
                        "Game Telemetry's stream: the events read wherever they come in the message");
+    // the seat's operator mode (5.0 PTU 13284307 on) in a second actor part after everything else: mining
+    T::Frame m;
+    allPassed &= check(T::decode(ship + std::string("\x32\x04\x12\x02\x28\x07", 6), m) &&
+                           m.operatorMode == T::MODE_MINING && m.uec == 1234567 && f.operatorMode == 0,
+                       "Game Telemetry's stream: the seat's operator mode read (mining), 0 where a message has none");
     T::Frame bad;
     allPassed &= check(!T::decode(ship.substr(0, ship.size() - 3), bad) && !T::decode(std::string("\x32\x7f\x10", 3), bad) &&
                            T::decode(std::string(), bad) && !bad.actor,
@@ -1266,6 +1271,12 @@ void checkTelemetrySeat(bool& allPassed) {
                     walking.ship.empty() && floating.onFoot && !gone.known && other.turret == -1 && !other.pilot;
     allPassed &= check(ok, "Game Telemetry's seat for the scan: a pilot's seat and the ship, a MOLE's turrets as the "
                            "fit's heads (left 1, front 2, right 3), on foot or floating; nothing without the stream");
+    Frame scanning = frame(3, 1, "MISC_Prospector_SCItem_Seat_100000000001", "MISC_Prospector");
+    scanning.operatorMode = MODE_SCANNING;
+    const Seat scanningSeat = seatOf(scanning, true), scanningGone = seatOf(scanning, false);
+    allPassed &= check(scanningSeat.mode == MODE_SCANNING && pilot.mode == 0 && scanningGone.mode == 0,
+                       "Game Telemetry's seat for the scan: the seat's operator mode with it (scanning), none where "
+                       "the message has none or the stream is gone");
 }
 
 // The Wallet's Summary over periods (WalletPeriods.h): the last 7 and 30

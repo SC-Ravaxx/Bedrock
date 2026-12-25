@@ -157,7 +157,7 @@ bool eventsFrame(Wire w, Frame& out) {
 }
 
 // ActorFrame { ActorState state = 2 } - ActorState { locomotion = 1;
-// crew_role = 2; seat_name = 3; int64 uec_balance = 4 }
+// crew_role = 2; seat_name = 3; int64 uec_balance = 4; operator_mode = 5 }
 bool actorFrame(Wire w, Frame& out) {
     return w.each([&](uint32_t n, int t) {
         if (n != 2 || t != 2) return w.skip(t);
@@ -165,12 +165,13 @@ bool actorFrame(Wire w, Frame& out) {
         if (!w.bytes(state)) return false;
         return state.each([&](uint32_t m, int u) {
             if (m == 3 && u == 2) return state.text(out.seat);
-            if ((m == 1 || m == 2 || m == 4) && u == 0) {
+            if ((m == 1 || m == 2 || m == 4 || m == 5) && u == 0) {
                 uint64_t v = 0;
                 if (!state.varint(v)) return false;
                 if (m == 1) out.locomotion = (int)v;
                 if (m == 2) out.role = (int)v;
                 if (m == 4) out.uec = (long long)v;
+                if (m == 5) out.operatorMode = (int)v;
                 return true;
             }
             return state.skip(u);

@@ -868,12 +868,16 @@ bool gameCovered(HWND game) {
 //  - The player is in a ship or vehicle without a mining laser and
 //    nothing was read for a minute: there is nothing to mine.
 //
-// The ceiling is deliberately low. Two seconds saves nearly everything
-// there is to save; ten would save a little more and would now and then
-// lose the first sight of a signature, which is the one thing this
-// program is for. And nothing here returns zero scans: the slowest
-// setting still looks four times a minute, so a wrong guess about what
-// the player is doing shows up as latency, never as a dead program.
+// And Game Telemetry may name the seat's operator mode: outside the
+// scanning mode the HUD shows no signature.
+//
+// The ceiling is deliberately low where it is a guess. Two seconds saves
+// nearly everything there is to save; ten would save a little more and
+// would now and then lose the first sight of a signature, which is the one
+// thing this program is for. The mode is the game's own word: there the
+// wait is five seconds. And nothing here returns zero scans, so a wrong
+// guess about what the player is doing shows up as latency, never as a
+// dead program.
 // The steps are ScanPace's (signatureWaitMs); here what the app knows.
 int Application::effectiveIntervalMs() const {
     if (!easeIdle_) return captureIntervalMs_;
@@ -907,6 +911,7 @@ PaceScene Application::paceScene() const {
     PaceScene scene;
     scene.ship = seatShip();
     scene.onFoot = onFoot();
+    scene.mode = telemetrySeat_.mode;
     scene.quietS = std::chrono::duration<double>(std::chrono::steady_clock::now() - lastFind_).count();
     return scene;
 }

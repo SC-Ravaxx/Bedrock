@@ -16,6 +16,7 @@ struct Seat {
     bool onFoot = false;    // walking or floating, no seat
     int turret = -1;        // a MOLE's turret, as the fit counts its heads: 0 left, 1 front, 2 right
     std::string ship;       // the class of the ship sat in ("ARGO_MOLE"); "" on foot
+    int mode = 0;           // the seat's operator mode (MODE_SCANNING, MODE_MINING, ...); 0 none sent
 };
 
 // The newest message read so; `connected` the stream's state

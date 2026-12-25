@@ -4,6 +4,7 @@
 #include <algorithm>
 
 #include "LoadoutReader.h"
+#include "TelemetryFeed.h"
 
 namespace SCMiner {
 
@@ -22,11 +23,17 @@ constexpr int ON_FOOT_WAIT_MS = 1000;
 // slower, so a signature that flashes up is still caught. The scans' wall time of the 20 Dec session 30.1 % -> 16.1 %
 // (two seconds: 13.6 %)
 constexpr int NO_LASER_WAIT_MS = 1000;
+// Game Telemetry names the seat's mode, and not the scanning mode - the only one whose HUD shows signatures (his word,
+// 25 Dec 2026). A look every five seconds stays, in case a seat shows them in another mode after all.
+constexpr int OTHER_MODE_WAIT_MS = 5000;
 
 // In a ship or vehicle without a mining laser, not walking, and nothing read for a quiet minute
 bool restsInShip(const PaceScene& scene) {
     return shipWithoutLaser(scene.ship) && !scene.onFoot && scene.quietS > QUIET_S;
 }
+
+// Game Telemetry names the seat's operator mode (0: it does not)
+bool modeNamed(const PaceScene& scene) { return scene.mode != 0; }
 
 }  // namespace
 
@@ -38,9 +45,15 @@ int signatureWaitMs(int baseMs, const PaceScene& scene) {
     if (!scene.watching) ms = (std::max)(ms, scene.quietS > QUIET_S ? COVERED_QUIET_WAIT_MS : COVERED_WAIT_MS);
     if (scene.onFoot) ms = (std::max)(ms, ON_FOOT_WAIT_MS);
     if (restsInShip(scene)) ms = (std::max)(ms, NO_LASER_WAIT_MS);
+    if (modeNamed(scene) && scene.mode != Telemetry::MODE_SCANNING) ms = (std::max)(ms, OTHER_MODE_WAIT_MS);
     return ms;
 }
 
-bool panelSearchLooks(const PaceScene& scene) { return !restsInShip(scene); }
+// The rock panel stands in the mining mode only (his word, 25 Dec 2026). A turret's mode counts as one until a MOLE
+// turret's mode has been seen in the game: its operator mines there.
+bool panelSearchLooks(const PaceScene& scene) {
+    if (modeNamed(scene)) return scene.mode == Telemetry::MODE_MINING || scene.mode == Telemetry::MODE_TURRET;
+    return !restsInShip(scene);
+}
 
 }  // namespace SCMiner
