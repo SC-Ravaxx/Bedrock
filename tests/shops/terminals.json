@@ -89,5 +89,6 @@
 {"id":833,"name":"Weapons and Armor - People's Service Station Alpha","star_system_name":"Nyx","planet_name":null,"orbit_name":"People's Service Station Alpha","moon_name":null,"space_station_name":"People's Service Station Alpha","city_name":null,"outpost_name":null},
 {"id":834,"name":"Weapons and Armor - People's Service Station Delta","star_system_name":"Nyx","planet_name":null,"orbit_name":"People's Service Station Delta","moon_name":null,"space_station_name":"People's Service Station Delta","city_name":null,"outpost_name":null},
 {"id":838,"name":"Weapons and Armor - People's Service Station Theta","star_system_name":"Nyx","planet_name":null,"orbit_name":"People's Service Station Theta","moon_name":null,"space_station_name":"People's Service Station Theta","city_name":null,"outpost_name":null},
-{"id":842,"name":"Weapons and Armor - People's Service Station Lambda","star_system_name":"Nyx","planet_name":null,"orbit_name":"People's Service Station Lambda","moon_name":null,"space_station_name":"People's Service Station Lambda","city_name":null,"outpost_name":null}
+{"id":842,"name":"Weapons and Armor - People's Service Station Lambda","star_system_name":"Nyx","planet_name":null,"orbit_name":"People's Service Station Lambda","moon_name":null,"space_station_name":"People's Service Station Lambda","city_name":null,"outpost_name":null},
+{"id":781,"name":"Nyx Nax - Levski","star_system_name":"Nyx","planet_name":null,"orbit_name":"Delamar","moon_name":null,"space_station_name":null,"city_name":"Levski","outpost_name":null}
 ]}

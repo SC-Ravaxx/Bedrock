@@ -128,5 +128,7 @@
 {"id_category":20,"id_terminal":114,"price_buy":48000,"date_modified":1797666552,"item_name":"Arrow Light Green and Grey Livery","terminal_name":"Dumper's Area 18"},
 {"id_category":20,"id_terminal":130,"price_buy":48000,"date_modified":1797666552,"item_name":"Arrow Light Green and Grey Livery","terminal_name":"Omega New Babbage"},
 {"id_category":20,"id_terminal":111,"price_buy":48000,"date_modified":1797905355,"item_name":"Arrow Light Green and Grey Livery","terminal_name":"Cousin Crow's Orison"},
-{"id_category":20,"id_terminal":115,"price_buy":48000,"date_modified":1788451342,"item_name":"Arrow Light Green and Grey Livery","terminal_name":"Dumper's GrimHEX"}
+{"id_category":20,"id_terminal":115,"price_buy":48000,"date_modified":1788451342,"item_name":"Arrow Light Green and Grey Livery","terminal_name":"Dumper's GrimHEX"},
+{"id_category":17,"id_terminal":107,"price_buy":347,"date_modified":1797666552,"item_name":"Zenith Laser Sniper Rifle Battery (22 Cap)","terminal_name":"CenterMass Area 18"},
+{"id_category":107,"id_terminal":781,"price_buy":15,"date_modified":1797700659,"item_name":"Vanduul Shipkiller Action Figure (Imperator Edition)","terminal_name":"Nyx Nax Levski"}
 ]}

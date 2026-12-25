@@ -83,6 +83,13 @@ void ShotRun::shootShops() {
     picture("main_page_shops_golem.png");
     point("Drake Golem", false, true);
     picture("main_page_shops_golem_open.png");
+    // ...a long name beside its price, and one over its pill
+    gui.shopsForShot(L"", 0);
+    type(L"vanduul shipkiller");
+    picture("main_page_shops_long_name.png");
+    gui.shopsForShot(L"", 0);
+    type(L"sniper rifle battery");
+    picture("main_page_shops_long_pill.png");
     // ...and the ships alone, their list clicked
     gui.shopsForShot(L"", 0);
     type(L"drake");
