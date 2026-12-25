@@ -484,6 +484,7 @@ set(SOURCES
     src/dev/ShotsWallet.cpp
     src/dev/ShotsRockView.cpp
     src/dev/ShotsUex.cpp
+    src/dev/ShotsShops.cpp
     src/dev/ShotsNews.cpp
     src/dev/ShotsOreFinder.cpp
     src/dev/ShotsRefinery.cpp
@@ -927,6 +928,7 @@ else()
             src/dev/ShotsWallet.cpp
             src/dev/ShotsRockView.cpp
             src/dev/ShotsUex.cpp
+            src/dev/ShotsShops.cpp
             src/dev/ShotsNews.cpp
             src/dev/ShotsOreFinder.cpp
             src/dev/ShotsRefinery.cpp

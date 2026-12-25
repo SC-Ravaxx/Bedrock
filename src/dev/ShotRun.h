@@ -54,6 +54,7 @@ struct ShotRun {
     void shootSmallRock();                     // ShotsRockView.cpp - in shootRockView, on its Prospector
     void shootMainCards();                     // ShotsMainWindow.cpp
     void shootUexOffer();                      // ShotsUex.cpp
+    void shootShops();                         // ShotsShops.cpp
     void shootDatarunner();                    // ShotsUex.cpp
     void shootNews();                          // ShotsNews.cpp
     void shootLookingFor();                    // ShotsMainWindow.cpp

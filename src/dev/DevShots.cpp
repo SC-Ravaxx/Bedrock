@@ -186,6 +186,11 @@ int runScreenshots(const std::string& dir) {
             run.shootWalletActivity();
             return 0;
         }
+        // =shops the Shops page's
+        if (std::string(only) == "shops") {
+            run.shootShops();
+            return 0;
+        }
         // =news the news window's: 2.5, 2.0, the thank-you and the tour
         if (std::string(only) == "news") {
             run.shootNews();
@@ -231,6 +236,7 @@ int runScreenshots(const std::string& dir) {
     run.shootBlueprints();
     run.shootGrindPlanner();
     run.shootNotes();
+    run.shootShops();
     return 0;
 }
 

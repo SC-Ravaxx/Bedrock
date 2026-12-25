@@ -238,4 +238,14 @@ void MinerGUI::shopsForShot(const std::wstring& typed, int segment) {
     if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
 }
 
+bool MinerGUI::clickShopsForShot(int segment) {
+    if (segment < 0 || segment >= (int)shopsSegmentHits_.size()) return false;
+    const Gdiplus::RectF& at = shopsSegmentHits_[(size_t)segment];
+    const int x = (int)std::lround(at.X + at.Width / 2) + railWidth();
+    const int y = (int)std::lround(at.Y + at.Height / 2);
+    SendMessageW(hwnd_, WM_LBUTTONDOWN, 0, MAKELPARAM(x, y));
+    SendMessageW(hwnd_, WM_LBUTTONUP, 0, MAKELPARAM(x, y));
+    return true;
+}
+
 }  // namespace SCMiner

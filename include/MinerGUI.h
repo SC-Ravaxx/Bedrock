@@ -636,6 +636,8 @@ public:
     std::shared_ptr<const UexShops> gearShopsForShot() const { return gearShops_; }
     // ...the Shops page's search and list (ShopSegment) as a picture has them
     void shopsForShot(const std::wstring& typed, int segment);
+    // ...one of its lists' names clicked; false where it is not drawn
+    bool clickShopsForShot(int segment);
     std::string whereAtForShot() const { return whereSystem_ + " - " + wherePlace_; }
     // The Gear page for a picture: its list (0 laser heads, 1 modules, 2
     // gadgets) and the item whose shops are unfolded ("" none), at the top
