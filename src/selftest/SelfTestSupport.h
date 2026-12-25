@@ -405,6 +405,8 @@ void checkLineBreaks(bool& allPassed);
 void checkLanguageFaces(bool& allPassed);
 // language files from the server (LangFeed.h)
 void checkLanguageFeed(bool& allPassed);
+// CockpitChecks.cpp: the Cockpit kit (src/gui/Cockpit.h)
+void checkCockpitIcons(bool& allPassed);
 
 }  // namespace selftest_detail
 

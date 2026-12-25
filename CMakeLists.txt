@@ -415,6 +415,7 @@ set(SOURCES
     src/app/MarkerLabelFiles.cpp
     src/gui/MinerGUI.cpp
     src/gui/GuiInternal.cpp
+    src/gui/CockpitIcons.cpp
     src/gui/TypedLine.cpp
     src/gui/FieldKeys.cpp
     src/gui/HeldKeys.cpp
@@ -501,6 +502,7 @@ set(SOURCES
     src/selftest/GameLogChecks.cpp
     src/selftest/GameTextChecks.cpp
     src/selftest/GuiChecks.cpp
+    src/selftest/CockpitChecks.cpp
     src/selftest/OverlayStripChecks.cpp
     src/selftest/LaserRangeChecks.cpp
     src/selftest/LoadoutChecks.cpp
@@ -581,6 +583,7 @@ set(HEADERS
     include/MiningData.h
     include/MinerGUI.h
     src/gui/GuiInternal.h
+    src/gui/Cockpit.h
     include/BlueprintLibrary.h
     include/CraftQuality.h
     include/CraftedOnly.h
@@ -859,6 +862,7 @@ else()
             src/app/MarkerLabelFiles.cpp
             src/gui/MinerGUI.cpp
             src/gui/GuiInternal.cpp
+            src/gui/CockpitIcons.cpp
             src/gui/TypedLine.cpp
             src/gui/FieldKeys.cpp
             src/gui/HeldKeys.cpp
@@ -945,6 +949,7 @@ else()
             src/selftest/GameLogChecks.cpp
             src/selftest/GameTextChecks.cpp
             src/selftest/GuiChecks.cpp
+            src/selftest/CockpitChecks.cpp
             src/selftest/OverlayStripChecks.cpp
             src/selftest/LaserRangeChecks.cpp
             src/selftest/LoadoutChecks.cpp

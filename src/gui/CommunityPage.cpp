@@ -4,6 +4,7 @@
 // the crews and their newest reasons too (DiscordLink.h); its form is
 // LinkForm.cpp's.
 #include "GuiInternal.h"
+#include "Cockpit.h"
 #include "Lang.h"
 
 namespace SCMiner {
@@ -16,42 +17,6 @@ namespace SCMiner {
 // the Feedback page, drawn under the tabs.
 
 namespace {
-
-const Gdiplus::Color DISCORD_BLUE(255, 88, 101, 242);   // Discord's own, under its mark
-
-// Discord's mark (simple-icons, CC0) in its square of 24: the face's
-// outline, the two eyes ellipses cut out of it
-constexpr float DISCORD_FACE[] = {
-    20.32f, 4.37f, 17.92f, 3.45f, 15.42f, 2.85f, 15.36f, 2.88f, 15.19f, 3.19f, 14.75f, 4.14f, 13.36f, 3.99f, 11.99f,
-    3.93f, 10.62f, 3.99f, 9.26f, 4.14f, 8.80f, 3.19f, 8.64f, 2.89f, 8.57f, 2.85f, 6.07f, 3.45f, 3.67f, 4.37f, 2.67f,
-    5.98f, 1.86f, 7.55f, 1.21f, 9.11f, 0.63f, 10.98f, 0.29f, 12.53f, 0.06f, 14.38f, 0.00f, 16.22f, 0.11f, 18.09f,
-    1.35f, 18.95f, 2.87f, 19.82f, 4.36f, 20.51f, 6.15f, 21.15f, 6.21f, 21.12f, 6.77f, 20.29f, 7.44f, 19.09f, 7.40f,
-    19.02f, 6.44f, 18.61f, 5.51f, 18.12f, 5.50f, 18.00f, 5.92f, 17.69f, 7.53f, 18.31f, 9.12f, 18.74f, 10.40f, 18.95f,
-    12.01f, 19.04f, 13.62f, 18.95f, 14.89f, 18.74f, 16.47f, 18.31f, 18.08f, 17.69f, 18.48f, 18.00f, 18.48f, 18.12f,
-    17.55f, 18.61f, 16.58f, 19.02f, 16.55f, 19.08f, 17.22f, 20.29f, 17.78f, 21.11f, 17.84f, 21.15f, 19.34f, 20.63f,
-    20.53f, 20.11f, 22.03f, 19.32f, 23.25f, 18.55f, 23.89f, 18.08f, 23.97f, 17.01f, 24.00f, 15.98f, 23.96f, 14.63f,
-    23.83f, 13.32f, 23.62f, 12.03f, 23.15f, 10.17f, 22.85f, 9.26f, 22.38f, 8.07f, 21.38f, 6.06f
-};
-constexpr float DISCORD_EYE_W = 4.314f, DISCORD_EYE_H = 4.838f, DISCORD_EYE_Y = 10.493f;
-constexpr float DISCORD_EYES_X[] = {5.863f, 13.838f};
-
-// The mark `size` pixels square from (x, y), in `ink` - the eyes left
-// open, so whatever is under it shows through them
-void discordMark(Gdiplus::Graphics& g, float x, float y, float size, const Gdiplus::Color& ink) {
-    const float k = size / 24.0f;
-    Gdiplus::GraphicsPath mark;   // (alternate filling: the eyes are holes)
-    const size_t points = std::size(DISCORD_FACE) / 2;
-    for (size_t i = 0; i + 1 < points; i++) {
-        mark.AddLine(x + DISCORD_FACE[2 * i] * k, y + DISCORD_FACE[2 * i + 1] * k, x + DISCORD_FACE[2 * i + 2] * k,
-                     y + DISCORD_FACE[2 * i + 3] * k);
-    }
-    mark.CloseFigure();
-    for (float eyeX : DISCORD_EYES_X) {
-        mark.AddEllipse(x + eyeX * k, y + DISCORD_EYE_Y * k, DISCORD_EYE_W * k, DISCORD_EYE_H * k);
-    }
-    Gdiplus::SolidBrush brush(ink);
-    g.FillPath(&brush, &mark);
-}
 
 constexpr float CREW_GAP = 10.0f;   // between two crews' cards
 constexpr float TITLE_ROW = 20.0f;  // a named crew's title over its handle's row
@@ -351,8 +316,8 @@ void MinerGUI::drawCommunityPage(Gdiplus::Graphics& g, int cw, int ch) {
     const Gdiplus::RectF card(cardX, top, cardW, scaleF(60));
     mainscanCard(g, card, px);
     const Gdiplus::RectF square(cardX + scaleF(14), top + scaleF(14), scaleF(32), scaleF(32));
-    fillRoundRect(g, square, radius, DISCORD_BLUE);
-    discordMark(g, square.X + scaleF(7), square.Y + scaleF(7), scaleF(18), Gdiplus::Color(255, 255, 255, 255));
+    fillRoundRect(g, square, radius, cockpit::DISCORD_BLUE);
+    cockpit::discordMark(g, square.X + scaleF(7), square.Y + scaleF(7), scaleF(18), Gdiplus::Color(255, 255, 255, 255));
     const float wordsX = square.X + scaleF(44);
     drawOnBaseline(g, tr(L"Bedrock Discord"), nameFont, textBrush, wordsX, top + scaleF(26));
     const std::wstring channels = tr(L"#crew-finder  \u00B7  #help  \u00B7  #ideas");
@@ -733,7 +698,7 @@ void MinerGUI::drawCrews(Gdiplus::Graphics& g, int cw, int ch) {
             const Gdiplus::Color ink = nameHot ? COL_TEXT : tint(COL_TEXT, 215);
             const float markS = scaleF(12);
             const float markX = nameButton.X + (nameButton.Width - (markS + scaleF(6) + nameW + checkGap + checkS)) / 2.0f;
-            discordMark(g, markX, nameButton.Y + (buttonH - markS) / 2.0f, markS, COL_TEXT_DIM);
+            cockpit::discordMark(g, markX, nameButton.Y + (buttonH - markS) / 2.0f, markS, COL_TEXT_DIM);
             const float capMiddle = inkMiddle(tr(L"H"), markFamily(), Gdiplus::FontStyleRegular, scaleF(Type::BODY));
             Gdiplus::SolidBrush inkBrush(ink);
             if (!nameCut) {

@@ -545,15 +545,26 @@ public:
         const QRectF box(x, y, w, h);
         // GDI+ measures angles clockwise from three o'clock; Qt measures them
         // anticlockwise in sixteenths of a degree. Same arc, other convention.
-        if (path_.elementCount() == 0) {
+        if (path_.elementCount() == 0 || fresh_) {
             path_.arcMoveTo(box, -startDeg);
         }
+        fresh_ = false;
         path_.arcTo(box, -startDeg, -sweepDeg);
     }
     void AddLine(REAL x1, REAL y1, REAL x2, REAL y2) {
-        if (path_.elementCount() == 0) path_.moveTo(x1, y1);
-        else path_.lineTo(x1, y1);
+        startAt(x1, y1);
         path_.lineTo(x2, y2);
+    }
+    // A curve from 1 to 4 over 2 and 3, joined to the figure so far by a line where it starts elsewhere
+    void AddBezier(REAL x1, REAL y1, REAL x2, REAL y2, REAL x3, REAL y3, REAL x4, REAL y4) {
+        startAt(x1, y1);
+        path_.cubicTo(x2, y2, x3, y3, x4, y4);
+    }
+    // What is added next begins a figure of its own (without it, a line and an arc here go on from the last point,
+    // after a CloseFigure too)
+    Status StartFigure() {
+        fresh_ = true;
+        return Ok;
     }
     void AddRectangle(const RectF& r) { path_.addRect(r.q()); }
     void AddEllipse(REAL x, REAL y, REAL w, REAL h) { path_.addEllipse(QRectF(x, y, w, h)); }
@@ -565,7 +576,14 @@ public:
     const QPainterPath& q() const { return path_; }
 
 private:
+    void startAt(REAL x, REAL y) {
+        if (path_.elementCount() == 0 || fresh_) path_.moveTo(x, y);
+        else path_.lineTo(x, y);
+        fresh_ = false;
+    }
+
     QPainterPath path_;
+    bool fresh_ = false;   // StartFigure: the next piece does not go on from the last
 };
 
 // The text check's (below) hold on a picture: let go when the picture goes
