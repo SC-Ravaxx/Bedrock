@@ -36,12 +36,16 @@ void Application::setupSettings() {
         gui_->setLanguages(codes, Lang::configured(), by);
     }
     gui_->setLanguageCallback([this](const std::string& code) {
-        Lang::remember(code);
-        saveRegionConfig();
-        std::cout << "\nLanguage for the next start: " << (code.empty() ? "English" : code) << std::endl;
+        languagePicked(*gui_, langSchedule_, code, [this](const std::string& chosen) { rememberLanguage(chosen); });
     });
     // ...and the Overlay page's box for the label under the game's marker
     setupMarkerLabelTick();
+}
+
+void Application::rememberLanguage(const std::string& code) {
+    Lang::remember(code);
+    saveRegionConfig();
+    std::cout << "\nLanguage for the next start: " << (code.empty() ? "English" : code) << std::endl;
 }
 
 void Application::setLauncherStart(bool on) {

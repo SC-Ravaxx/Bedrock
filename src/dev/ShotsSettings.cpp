@@ -5,6 +5,7 @@
 
 #include "DevSwitch.h"
 #include "AppPaths.h"
+#include "Lang.h"
 #include "MinerGUI.h"
 #include "SignatureAnalyzer.h"
 #include "MiningHardware.h"
@@ -248,9 +249,49 @@ void ShotRun::shootSettings() {
         gui.settingsLanguageForShot("de");
         pump();
         shoot(gui.settingsHandle(), "settings_language_next.png", true);
+        shootLanguageList();
         gui.setLanguages({}, std::string());
         gui.hideSettingsForShot();
         pump();
+    }
+}
+
+// Settings > General with languages a server offers that there is no file of here: offered, one
+// loading, then refused or taken - from the test index SCMINER_LANG_INDEX names, signed with the key
+// SCMINER_LANG_KEYS names
+void ShotRun::shootLanguageList() {
+    const char* index = DEV_ENV("SCMINER_LANG_INDEX");
+    if (index == nullptr) return;
+    namespace Lang = SCMiner::Lang;
+    namespace LangFeed = SCMiner::LangFeed;
+    const auto keys = LangFeed::trustedKeys();
+    const std::filesystem::path program = SCMiner::AppPaths::program();
+    const std::vector<std::string> here = Lang::available();
+    std::vector<std::wstring> by;
+    for (const std::string& code : here) by.push_back(Lang::translatorOf(code));
+    gui.setLanguages(here, std::string(), by);
+    const LangFeed::Outcome list =
+        LangFeed::look(index, std::string(), data, program, keys, LangFeed::overWeb());
+    std::vector<std::string> listed;
+    for (const LangFeed::Entry& entry : list.listed) listed.push_back(entry.code);
+    gui.setServerLanguages(listed);
+    pump();
+    shoot(gui.settingsHandle(), "settings_language_offered.png", true);
+    for (size_t i = 0; i < gui.languagesOffered().size(); i++) {
+        const std::string code = gui.languagesOffered()[i];
+        if (!gui.languageOnServer(code)) continue;
+        gui.languageClicked(static_cast<int>(i));
+        pump();
+        shoot(gui.settingsHandle(), "settings_language_loading_" + code + ".png", true);
+        const LangFeed::Outcome out =
+            LangFeed::takePicked(index, list.listed, code, data, program, keys, LangFeed::overWeb());
+        for (const std::string& line : out.lines) std::cout << line << std::endl;
+        const bool taken = !out.taken.empty();
+        if (taken) gui.languageArrived(code, out.translator, true);
+        else gui.languageFailed(code, out.result);
+        pump();
+        shoot(gui.settingsHandle(),
+              std::string("settings_language_") + (taken ? "taken_" : "failed_") + code + ".png", true);
     }
 }
 

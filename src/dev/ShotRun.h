@@ -41,6 +41,7 @@ struct ShotRun {
     int shootPluginsAlone(const char* from);   // ShotsPlugins.cpp - a run of its own
     void shootMainWindow();                    // ShotsMainWindow.cpp
     void shootSettings();                      // ShotsSettings.cpp
+    void shootLanguageList();                  // ShotsSettings.cpp - in shootSettings
     void shootWallet();                        // ShotsWallet.cpp
     void shootWalletPeriods();                 // ShotsWallet.cpp
     void shootWalletActivity();                // ShotsWallet.cpp

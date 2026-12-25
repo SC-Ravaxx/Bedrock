@@ -8,6 +8,7 @@
 
 #include "Plugins.h"
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -68,8 +69,10 @@ File fileFor(const std::string& code, const std::filesystem::path& dataFolder,
              const std::filesystem::path& programFolder, const std::vector<Plugins::Key>& keys,
              std::string* passedOver = nullptr);
 
-// Whether the server is asked at all: there is an address, update checks are
-// on and the language chosen is not English
+// Whether the server's list may be asked for: there is an address and update
+// checks are on
+bool mayAsk(const std::string& indexUrl, bool updateCheck);
+// ...and whether the chosen language's file is looked for in it: not English
 bool asks(const std::string& indexUrl, bool updateCheck, const std::string& code);
 
 // One GET of at most `cap` bytes; false and `why` where it gives nothing
@@ -78,17 +81,57 @@ using Fetch = std::function<bool(const std::string& url, std::size_t cap, std::s
 // (src/app/LangFeedService.cpp)
 Fetch overWeb();
 
+// What became of a file asked for
+enum class Taken { Yes, NotFetched, Refused, NotWritten };
+// `entry`'s file and signature fetched, checked (refusal) and written to
+// <data>/lang/feed/; anything but Yes changes nothing and says `why`
+Taken takeFile(const std::string& indexUrl, const Entry& entry, const std::filesystem::path& dataFolder,
+               const std::vector<Plugins::Key>& keys, const Fetch& fetch, std::string& why);
+
 // What one look at the server came to
 struct Outcome {
     std::string code;                 // the language looked for
     std::vector<std::string> lines;   // for the console, in plain English
     std::string taken;                // the date of a file taken, "" none
     bool inUseNextStart = false;      // ...and it is the one the next start reads
+    std::wstring translator;          // ...and who its file names (Lang::translatorOf)
+    bool listRead = false;            // the index was asked for and read...
+    std::vector<Entry> listed;        // ...and this is what it offers
+    std::string picked;               // the language picked in Settings this was for, "" none
+    Taken result = Taken::NotFetched;   // ...and what became of its file
 };
 // The index asked for, and `code`'s file taken into <data>/lang/feed/ where it
 // is newer than what is there. A request or a check that fails changes nothing.
 Outcome look(const std::string& indexUrl, const std::string& code, const std::filesystem::path& dataFolder,
              const std::filesystem::path& programFolder, const std::vector<Plugins::Key>& keys, const Fetch& fetch);
+// ...the same from a list already read
+Outcome takeNewer(const std::string& indexUrl, const std::vector<Entry>& listed, const std::string& code,
+                  const std::filesystem::path& dataFolder, const std::filesystem::path& programFolder,
+                  const std::vector<Plugins::Key>& keys, const Fetch& fetch);
+// The file of a language picked in Settings that has none here, from the list already read
+Outcome takePicked(const std::string& indexUrl, const std::vector<Entry>& listed, const std::string& code,
+                   const std::filesystem::path& dataFolder, const std::filesystem::path& programFolder,
+                   const std::vector<Plugins::Key>& keys, const Fetch& fetch);
+
+// What the app keeps between its requests: one index, for the feed and for Settings
+struct Schedule {
+    std::vector<Entry> listed;                    // the last index read
+    std::chrono::steady_clock::time_point due{};  // the index is not asked for before this
+    std::string lookedFor;                        // the chosen language whose file was last looked for
+    std::string picked;                           // picked in Settings, its file still to be taken
+};
+enum class Ask { Nothing, Index, ChosenFile, PickedFile };
+// What to ask the server now, noted in `s`. The index at most once per `every`, when the chosen
+// language has a file there or Settings shows the languages (`listShown`); a language chosen since
+// takes its file from the list kept. Nothing at all unless mayAsk.
+Ask nextAsk(Schedule& s, std::chrono::steady_clock::time_point now, std::chrono::minutes every,
+            const std::string& indexUrl, bool updateCheck, const std::string& code, bool listShown);
+// ...that asked, off the window's thread (`s` as it was then)
+Outcome request(Ask ask, const Schedule& s, const std::string& indexUrl, const std::string& code,
+                const std::filesystem::path& dataFolder, const std::filesystem::path& programFolder,
+                const std::vector<Plugins::Key>& keys, const Fetch& fetch);
+// ...and its list and its pick kept
+void answered(Schedule& s, const Outcome& out);
 
 }  // namespace LangFeed
 }  // namespace SCMiner

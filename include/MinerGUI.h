@@ -18,6 +18,7 @@
 #include <chrono>
 #include <gdiplus.h>
 #include "TypeSetting.h"
+#include "LangFeed.h"
 #include "ColourScheme.h"
 #include "GameTelemetry.h"
 #include "Wallet.h"
@@ -829,6 +830,21 @@ public:
         if (settings_) InvalidateRect(settings_, nullptr, FALSE);
     }
     static std::wstring languageFileLine(const std::string& date, bool newerTaken);
+    // ...the server's list (LangFeed.h): its languages there is no file of here join the chips. One
+    // clicked is ticked only once its file has arrived; until then its chip says it is loading, and
+    // after a failure a line says why.
+    void setServerLanguages(const std::vector<std::string>& listed);
+    bool languageOnServer(const std::string& code) const;
+    void languageArrived(const std::string& code, const std::wstring& by, bool chosen);
+    void languageFailed(const std::string& code, LangFeed::Taken why);
+    // ...the card is in view: the app asks for the list then
+    bool languagesShown() const { return settingsVisible_ && settingsPage_ == PAGE_GENERAL; }
+    // ...a chip clicked (`index` into languagesOffered(), -1 English), and what a chip says
+    void languageClicked(int index);
+    std::wstring languageChipName(const std::string& code) const;
+    const std::vector<std::string>& languagesOffered() const { return languagesOffered_; }
+    const std::string& languageChosen() const { return languageChosen_; }
+    const std::wstring& languageFailedLine() const { return languageFailedLine_; }
     // At the card's foot a faint line opens the translations folder on
     // GitHub: the file a new language starts from, and the steps
     static constexpr const wchar_t* TRANSLATE_URL = L"https://github.com/SC-Ravaxx/Bedrock/tree/main/translations";
@@ -2243,6 +2259,12 @@ private:
     std::wstring languageFileLine_;   // "" none
     std::string languageChosen_, languageAtStart_;
     LanguageCallback onLanguage_;
+    // The server's languages among those offered (no file here yet), the one being fetched and why
+    // the last one was not taken (setServerLanguages)
+    std::vector<std::string> languagesOnServer_;
+    std::string languageLoading_;
+    std::wstring languageFailedLine_;
+    void offerLanguage(const std::string& code, const std::wstring& by);
 
     // The card that goes up by itself once, on the first start after an
     // update: what changed, and a word of thanks. Same shape as the ? card -

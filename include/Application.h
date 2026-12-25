@@ -218,10 +218,21 @@ private:
     // ---- language files from the server (LangFeed.h; LangFeedService.cpp) ----
     std::string langFeedUrl_;                       // where the index is; "" nowhere
     AppJob<LangFeed::Outcome> langFeedJob_;         // a look at it, off the window's thread
-    std::chrono::steady_clock::time_point langFeedDue_{};
+    LangFeed::Schedule langSchedule_;               // the list kept, when to ask, the language picked
     std::string langAtStart_, langDateAtStart_;     // the language Bedrock started in and its file's date
     void setUpLangFeed();
     void serviceLangFeed();
+    void rememberLanguage(const std::string& code);   // the next start's choice, written down
+public:
+    // Settings' language list (static: the self-test runs them without an Application). A click: a
+    // language there is a file of is `choose`n at once, one only the server has is picked first...
+    using LanguageChoice = std::function<void(const std::string& code)>;
+    static void languagePicked(MinerGUI& gui, LangFeed::Schedule& schedule, const std::string& code,
+                               const LanguageChoice& choose);
+    // ...and an answer of the server told to Settings, a picked language `choose`n once its file is taken
+    static void languageAnswered(MinerGUI& gui, LangFeed::Schedule& schedule, const LangFeed::Outcome& out,
+                                 const LanguageChoice& choose);
+private:
 
     // ---- plugins (PluginHost.h) ----
     std::unique_ptr<Plugins::Host> plugins_;

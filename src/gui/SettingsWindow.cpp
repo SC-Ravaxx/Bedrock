@@ -247,6 +247,9 @@ void MinerGUI::setLanguages(const std::vector<std::string>& codes, const std::st
     languagesOffered_ = codes;
     languagesBy_ = by;
     languagesBy_.resize(codes.size());
+    languagesOnServer_.clear();
+    languageLoading_.clear();
+    languageFailedLine_.clear();
     // (a language whose file is gone is English, as it is at the start)
     const bool offered = std::find(codes.begin(), codes.end(), chosen) != codes.end();
     languageChosen_ = languageAtStart_ = offered ? chosen : std::string();
@@ -258,6 +261,74 @@ std::wstring MinerGUI::languageFileLine(const std::string& date, bool newerTaken
     if (day.empty()) return newerTaken ? tr(L"Newer language file from the next start") : L"";
     if (newerTaken) return fill(tr(L"Language file of {0}  \u00B7  newer one from the next start"), {day});
     return fill(tr(L"Language file of {0}"), {day});
+}
+
+// Among the codes offered, in their order (Lang::available sorts them)
+void MinerGUI::offerLanguage(const std::string& code, const std::wstring& by) {
+    const auto at = std::lower_bound(languagesOffered_.begin(), languagesOffered_.end(), code);
+    const size_t index = static_cast<size_t>(at - languagesOffered_.begin());
+    if (at != languagesOffered_.end() && *at == code) {
+        languagesBy_[index] = by;
+        return;
+    }
+    languagesOffered_.insert(at, code);
+    languagesBy_.insert(languagesBy_.begin() + index, by);
+}
+
+void MinerGUI::setServerLanguages(const std::vector<std::string>& listed) {
+    // the last list's out again: what stays is what there are files for
+    for (size_t i = languagesOffered_.size(); i-- > 0;) {
+        if (!languageOnServer(languagesOffered_[i])) continue;
+        languagesOffered_.erase(languagesOffered_.begin() + i);
+        languagesBy_.erase(languagesBy_.begin() + i);
+    }
+    languagesOnServer_ = Lang::notAmong(listed, languagesOffered_);
+    for (const std::string& code : languagesOnServer_) offerLanguage(code, std::wstring());
+    if (settings_) InvalidateRect(settings_, nullptr, FALSE);
+}
+
+bool MinerGUI::languageOnServer(const std::string& code) const {
+    return std::find(languagesOnServer_.begin(), languagesOnServer_.end(), code) != languagesOnServer_.end();
+}
+
+void MinerGUI::languageArrived(const std::string& code, const std::wstring& by, bool chosen) {
+    languagesOnServer_.erase(std::remove(languagesOnServer_.begin(), languagesOnServer_.end(), code),
+                             languagesOnServer_.end());
+    offerLanguage(code, by);
+    if (languageLoading_ == code) languageLoading_.clear();
+    if (chosen) languageChosen_ = code;
+    if (settings_) InvalidateRect(settings_, nullptr, FALSE);
+}
+
+void MinerGUI::languageFailed(const std::string& code, LangFeed::Taken why) {
+    if (languageLoading_ != code) return;
+    languageLoading_.clear();
+    const wchar_t* line = why == LangFeed::Taken::Refused      ? tr(L"{0}: the downloaded file did not pass the check")
+                          : why == LangFeed::Taken::NotWritten ? tr(L"{0} could not be saved")
+                                                               : tr(L"{0} could not be downloaded");
+    languageFailedLine_ = fill(line, {Lang::nameOf(code)});
+    if (settings_) InvalidateRect(settings_, nullptr, FALSE);
+}
+
+void MinerGUI::languageClicked(int index) {
+    // (-1 English; the app keeps the choice for the next start)
+    const std::string code =
+        index >= 0 && index < (int)languagesOffered_.size() ? languagesOffered_[index] : std::string();
+    languageFailedLine_.clear();
+    if (languageOnServer(code)) {
+        languageLoading_ = code;
+    } else {
+        languageLoading_.clear();
+        languageChosen_ = code;
+    }
+    if (onLanguage_) onLanguage_(code);
+    if (settings_) InvalidateRect(settings_, nullptr, FALSE);
+}
+
+std::wstring MinerGUI::languageChipName(const std::string& code) const {
+    const std::wstring name = Lang::nameOf(code.empty() ? "en" : code);
+    if (code.empty() || code != languageLoading_) return name;
+    return fill(tr(L"{0}  \u00B7  loading\u2026"), {name});
 }
 
 void MinerGUI::settingsRoleChosen(int role) {
@@ -1233,14 +1304,15 @@ void MinerGUI::paintSettings(HDC hdc) {
                 }
                 y += h + colGap;
             }
-            // the languages there are files for, English first, each in its own
-            // words; the chips go on in a new line where the card is full
+            // the languages there are files for and the server's, English first,
+            // each in its own words; the chips go on in a new line where the card
+            // is full
             if (!languagesOffered_.empty()) {
                 std::vector<std::string> codes{std::string()};
                 codes.insert(codes.end(), languagesOffered_.begin(), languagesOffered_.end());
                 std::vector<float> chipWidths;
                 for (const std::string& code : codes) {
-                    chipWidths.push_back(widthOf(Lang::nameOf(code.empty() ? "en" : code), chipFont) + scaleF(18));
+                    chipWidths.push_back(widthOf(languageChipName(code), chipFont) + scaleF(18));
                 }
                 const bool later = languageChosen_ != languageAtStart_;
                 // a line for each language whose file names its translator
@@ -1256,13 +1328,14 @@ void MinerGUI::paintSettings(HDC hdc) {
                 // ...and last the way to a language Bedrock does not have yet
                 const std::wstring translate = tr(L"Translate Bedrock into your language");
                 const float translateW = (std::min)(lineWidth(g, translate, noteFont), colW - scaleF(32));
-                const LanguageCard laid = languageCard(leftX, y, colW, scaleF(1), chipWidths,
-                                                       (int)thanks.size() + (later || dated ? 1 : 0), translateW);
+                const int lines = (int)thanks.size() + (later || dated ? 1 : 0) + (languageFailedLine_.empty() ? 0 : 1);
+                const LanguageCard laid =
+                    languageCard(leftX, y, colW, scaleF(1), chipWidths, lines, translateW);
                 card(Gdiplus::RectF(leftX, y, colW, laid.height));
                 cardHead(leftX, y, colW, tr(L"LANGUAGE"), nullptr);
                 for (size_t i = 0; i < codes.size(); i++) {
                     const bool on = codes[i] == languageChosen_;
-                    const std::wstring name = Lang::nameOf(codes[i].empty() ? "en" : codes[i]);
+                    const std::wstring name = languageChipName(codes[i]);
                     drawButton(g, laid.chips[i], name.c_str(), chipFont,
                                on ? ButtonKind::Selected : ButtonKind::Secondary, isHot(hoverSettings_, laid.chips[i]),
                                scaleF(R_CONTROL));
@@ -1284,6 +1357,12 @@ void MinerGUI::paintSettings(HDC hdc) {
                     g.DrawString(languageFileLine_.c_str(), -1, &noteFont,
                                  Gdiplus::RectF(leftX + scaleF(16), ty, colW - scaleF(32), scaleF(16)), &oneLine,
                                  &faintBrush);
+                }
+                if (!languageFailedLine_.empty()) {
+                    g.DrawString(languageFailedLine_.c_str(), -1, &noteFont,
+                                 Gdiplus::RectF(leftX + scaleF(16), ty + (later || dated ? scaleF(20) : 0),
+                                                colW - scaleF(32), scaleF(16)),
+                                 &oneLine, &faintBrush);
                 }
                 // faint like the lines above, underlined under its letters as
                 // a link is; lit under the pointer
@@ -1894,11 +1973,7 @@ LRESULT MinerGUI::handleSettingsMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPA
                         openFromSettings(hwnd, hit);
                         break;
                     case 21:
-                        // (-1 English; the app keeps it for the next start)
-                        languageChosen_ = hit.value >= 0 && hit.value < (int)languagesOffered_.size()
-                                              ? languagesOffered_[hit.value]
-                                              : std::string();
-                        if (onLanguage_) onLanguage_(languageChosen_);
+                        languageClicked(hit.value);
                         break;
                     case 14:
                         if (onGameTelemetry_) onGameTelemetry_(!telemetryTicked(telemetryChannels_, telemetryWanted_));

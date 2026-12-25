@@ -61,6 +61,25 @@ File feedOf(const std::string& code, const std::filesystem::path& dataFolder, co
     return File{File::From::Feed, std::move(bytes), date};
 }
 
+const Entry* listedFor(const std::vector<Entry>& listed, const std::string& code) {
+    const Entry* entry = nullptr;
+    for (const Entry& one : listed) {
+        if (one.code == code) entry = &one;
+    }
+    return entry;
+}
+
+void say(Outcome& out, const std::string& line) {
+    out.lines.push_back("[language] " + line);
+}
+
+// The console's words for a file not taken
+std::string notTaken(Taken taken, const std::string& why) {
+    if (taken == Taken::NotFetched) return "not fetched - " + why;
+    if (taken == Taken::Refused) return "refused - " + why;
+    return "not written";
+}
+
 }  // namespace
 
 std::string indexUrlBeside(const std::string& updateUrl) {
@@ -163,27 +182,59 @@ File fileFor(const std::string& code, const std::filesystem::path& dataFolder,
     return std::move(newer);
 }
 
+bool mayAsk(const std::string& indexUrl, bool updateCheck) {
+    return !indexUrl.empty() && updateCheck;
+}
+
 bool asks(const std::string& indexUrl, bool updateCheck, const std::string& code) {
-    return !indexUrl.empty() && updateCheck && Lang::isCode(code) && code != "en";
+    return mayAsk(indexUrl, updateCheck) && Lang::isCode(code) && code != "en";
+}
+
+Taken takeFile(const std::string& indexUrl, const Entry& entry, const std::filesystem::path& dataFolder,
+               const std::vector<Plugins::Key>& keys, const Fetch& fetch, std::string& why) {
+    std::string file, signature;
+    if (!fetch(besideIndex(indexUrl, entry.file), static_cast<std::size_t>(entry.size), file, why) ||
+        !fetch(besideIndex(indexUrl, entry.sig), SIG_LIMIT, signature, why)) {
+        return Taken::NotFetched;
+    }
+    why = refusal(entry, file, signature, keys);
+    if (!why.empty()) return Taken::Refused;
+    const std::filesystem::path target = feedFile(dataFolder, entry.code + ".tsv");
+    std::error_code error;
+    std::filesystem::create_directories(target.parent_path(), error);
+    if (!WholeFile::replace(target, file) ||
+        !WholeFile::replace(feedFile(dataFolder, entry.code + ".tsv.sig"), signature)) {
+        return Taken::NotWritten;
+    }
+    return Taken::Yes;
 }
 
 Outcome look(const std::string& indexUrl, const std::string& code, const std::filesystem::path& dataFolder,
              const std::filesystem::path& programFolder, const std::vector<Plugins::Key>& keys, const Fetch& fetch) {
-    Outcome out;
-    out.code = code;
-    const auto say = [&out](const std::string& line) { out.lines.push_back("[language] " + line); };
     std::string body, why;
     std::vector<Entry> entries;
     if (!fetch(indexUrl, INDEX_LIMIT, body, why) || !readIndex(body, entries, why)) {
-        say(code + ": list not available - " + why);
+        Outcome out;
+        out.code = code;
+        say(out, (code.empty() ? std::string() : code + ": ") + "list not available - " + why);
         return out;
     }
-    const Entry* entry = nullptr;
-    for (const Entry& one : entries) {
-        if (one.code == code) entry = &one;
-    }
+    Outcome out = takeNewer(indexUrl, entries, code, dataFolder, programFolder, keys, fetch);
+    out.listRead = true;
+    out.listed = std::move(entries);
+    return out;
+}
+
+Outcome takeNewer(const std::string& indexUrl, const std::vector<Entry>& listed, const std::string& code,
+                  const std::filesystem::path& dataFolder, const std::filesystem::path& programFolder,
+                  const std::vector<Plugins::Key>& keys, const Fetch& fetch) {
+    Outcome out;
+    out.code = code;
+    // (English: the list was for Settings alone)
+    if (!Lang::isCode(code) || code == "en") return out;
+    const Entry* entry = listedFor(listed, code);
     if (entry == nullptr) {
-        say(code + ": the server has no file");
+        say(out, code + ": the server has no file");
         return out;
     }
     // newer than the file in use, and than one taken before (which the
@@ -191,33 +242,83 @@ Outcome look(const std::string& indexUrl, const std::string& code, const std::fi
     const File inUse = fileFor(code, dataFolder, programFolder, keys);
     const File taken = feedOf(code, dataFolder, keys, nullptr);
     if (entry->date <= inUse.date || entry->date <= taken.date) {
-        say(code + " " + entry->date + ": up to date");
+        say(out, code + " " + entry->date + ": up to date");
         return out;
     }
     const std::string what = code + " " + entry->date + ": ";
-    std::string file, signature;
-    if (!fetch(besideIndex(indexUrl, entry->file), static_cast<std::size_t>(entry->size), file, why) ||
-        !fetch(besideIndex(indexUrl, entry->sig), SIG_LIMIT, signature, why)) {
-        say(what + "not fetched - " + why);
-        return out;
-    }
-    why = refusal(*entry, file, signature, keys);
-    if (!why.empty()) {
-        say(what + "refused - " + why);
-        return out;
-    }
-    std::error_code error;
-    std::filesystem::create_directories(feedFile(dataFolder, code + ".tsv").parent_path(), error);
-    if (!WholeFile::replace(feedFile(dataFolder, code + ".tsv"), file) ||
-        !WholeFile::replace(feedFile(dataFolder, code + ".tsv.sig"), signature)) {
-        say(what + "not written");
+    std::string why;
+    const Taken got = takeFile(indexUrl, *entry, dataFolder, keys, fetch, why);
+    if (got != Taken::Yes) {
+        say(out, what + notTaken(got, why));
         return out;
     }
     out.taken = entry->date;
+    out.translator = Lang::translatorOf(code, dataFolder, programFolder);
     out.inUseNextStart = inUse.from != File::From::Own;
-    say(what + (out.inUseNextStart ? "taken, in use from the next start"
-                                   : "taken - your own lang/" + code + ".tsv stays in use"));
+    say(out, what + (out.inUseNextStart ? "taken, in use from the next start"
+                                        : "taken - your own lang/" + code + ".tsv stays in use"));
     return out;
+}
+
+Outcome takePicked(const std::string& indexUrl, const std::vector<Entry>& listed, const std::string& code,
+                   const std::filesystem::path& dataFolder, const std::filesystem::path& programFolder,
+                   const std::vector<Plugins::Key>& keys, const Fetch& fetch) {
+    Outcome out;
+    out.code = out.picked = code;
+    const Entry* entry = listedFor(listed, code);
+    if (entry == nullptr) {
+        say(out, code + ": the server has no file");
+        return out;
+    }
+    const std::string what = code + " " + entry->date + ": ";
+    std::string why;
+    out.result = takeFile(indexUrl, *entry, dataFolder, keys, fetch, why);
+    if (out.result != Taken::Yes) {
+        say(out, what + notTaken(out.result, why));
+        return out;
+    }
+    out.taken = entry->date;
+    out.translator = Lang::translatorOf(code, dataFolder, programFolder);
+    say(out, what + "taken for the language picked");
+    return out;
+}
+
+Ask nextAsk(Schedule& s, std::chrono::steady_clock::time_point now, std::chrono::minutes every,
+            const std::string& indexUrl, bool updateCheck, const std::string& code, bool listShown) {
+    if (!mayAsk(indexUrl, updateCheck)) return Ask::Nothing;
+    if (!s.picked.empty()) return Ask::PickedFile;
+    const bool chosen = asks(indexUrl, updateCheck, code);
+    if (now >= s.due && (chosen || listShown)) {
+        s.due = now + every;
+        s.lookedFor = code;
+        return Ask::Index;
+    }
+    if (chosen && code != s.lookedFor && !s.listed.empty()) {
+        s.lookedFor = code;
+        return Ask::ChosenFile;
+    }
+    return Ask::Nothing;
+}
+
+Outcome request(Ask ask, const Schedule& s, const std::string& indexUrl, const std::string& code,
+                const std::filesystem::path& dataFolder, const std::filesystem::path& programFolder,
+                const std::vector<Plugins::Key>& keys, const Fetch& fetch) {
+    if (ask == Ask::Index) return look(indexUrl, code, dataFolder, programFolder, keys, fetch);
+    if (ask == Ask::ChosenFile) {
+        return takeNewer(indexUrl, s.listed, code, dataFolder, programFolder, keys, fetch);
+    }
+    if (ask == Ask::PickedFile) {
+        return takePicked(indexUrl, s.listed, s.picked, dataFolder, programFolder, keys, fetch);
+    }
+    return Outcome{};
+}
+
+void answered(Schedule& s, const Outcome& out) {
+    if (out.listRead) s.listed = out.listed;
+    if (out.picked.empty() || out.picked != s.picked) return;
+    s.picked.clear();
+    // (its file is the list's: not looked for again as the chosen language)
+    if (out.result == Taken::Yes) s.lookedFor = out.picked;
 }
 
 }  // namespace LangFeed

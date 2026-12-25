@@ -111,6 +111,11 @@ void remember(const std::string& code);
 std::vector<std::string> available();
 std::vector<std::string> available(const std::filesystem::path& dataFolder, const std::filesystem::path& programFolder);
 
+// One language under two spellings: zh_CN and zh-cn are zh-CN
+bool sameCode(const std::string& a, const std::string& b);
+// Those of `listed` that are none of `here`, not English and not the pseudo language: sorted, each once
+std::vector<std::string> notAmong(const std::vector<std::string>& listed, const std::vector<std::string>& here);
+
 // A language's name in its own language, as Settings offers it ("Deutsch",
 // "\u7B80\u4F53\u4E2D\u6587"); the code itself for one this list lacks. zh_CN and
 // zh-cn are named as zh-CN is.

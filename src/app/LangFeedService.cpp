@@ -1,6 +1,7 @@
 // Language files from the server (LangFeed.h): looked at once the window is up
 // a while, then with the update check's setting and hour; a newer file for the
-// language chosen is taken for the next start.
+// language chosen is taken for the next start. The same list is what Settings
+// offers beside the files here, and a language picked from it is taken at once.
 #include "AppInternal.h"
 #include "Lang.h"
 #include "LangFeed.h"
@@ -31,7 +32,7 @@ void Application::setUpLangFeed() {
     // ...or a developer's own, an address or a file
     if (const char* own = DEV_ENV("SCMINER_LANG_INDEX")) langFeedUrl_ = own;
     // first looked at once the window is up a while
-    langFeedDue_ = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+    langSchedule_.due = std::chrono::steady_clock::now() + std::chrono::seconds(10);
     // the file the language in use came from, for Settings
     langAtStart_ = Lang::configured();
     langDateAtStart_ =
@@ -42,17 +43,54 @@ void Application::setUpLangFeed() {
 void Application::serviceLangFeed() {
     const auto now = std::chrono::steady_clock::now();
     const std::string code = Lang::configured();
-    if (!langFeedJob_.busy() && now >= langFeedDue_ && LangFeed::asks(langFeedUrl_, updateCheck_, code)) {
-        langFeedDue_ = now + std::chrono::minutes(UPDATE_RECHECK_MINUTES);
-        langFeedJob_.start([url = langFeedUrl_, code, data = AppPaths::data(), program = AppPaths::program()] {
-            return LangFeed::look(url, code, data, program, LangFeed::trustedKeys(), LangFeed::overWeb());
-        });
+    if (!langFeedJob_.busy()) {
+        const LangFeed::Ask ask =
+            LangFeed::nextAsk(langSchedule_, now, std::chrono::minutes(UPDATE_RECHECK_MINUTES), langFeedUrl_,
+                              updateCheck_, code, gui_ && gui_->languagesShown());
+        if (ask != LangFeed::Ask::Nothing) {
+            langFeedJob_.start([ask, schedule = langSchedule_, url = langFeedUrl_, code, data = AppPaths::data(),
+                                program = AppPaths::program()] {
+                return LangFeed::request(ask, schedule, url, code, data, program, LangFeed::trustedKeys(),
+                                         LangFeed::overWeb());
+            });
+        }
     }
     if (!langFeedJob_.ready()) return;
-    const std::optional<LangFeed::Outcome> out = langFeedJob_.take("[language] look");
-    if (!out) return;
+    std::optional<LangFeed::Outcome> out = langFeedJob_.take("[language] look");
+    if (!out) {
+        // (a pick waiting fails with it rather than being started over and over)
+        out.emplace();
+        out->picked = langSchedule_.picked;
+    }
     for (const std::string& line : out->lines) std::cout << line << std::endl;
-    if (gui_ && out->inUseNextStart && out->code == langAtStart_) gui_->setLanguageFile(langDateAtStart_, true);
+    if (!gui_) return;
+    languageAnswered(*gui_, langSchedule_, *out, [this](const std::string& chosen) { rememberLanguage(chosen); });
+    if (out->inUseNextStart && out->code == langAtStart_) gui_->setLanguageFile(langDateAtStart_, true);
+}
+
+void Application::languagePicked(MinerGUI& gui, LangFeed::Schedule& schedule, const std::string& code,
+                                 const LanguageChoice& choose) {
+    const bool fetch = gui.languageOnServer(code);
+    schedule.picked = fetch ? code : std::string();
+    if (!fetch) choose(code);
+}
+
+void Application::languageAnswered(MinerGUI& gui, LangFeed::Schedule& schedule, const LangFeed::Outcome& out,
+                                   const LanguageChoice& choose) {
+    // (false for a pick the player has clicked away from since)
+    const bool wanted = !out.picked.empty() && out.picked == schedule.picked;
+    LangFeed::answered(schedule, out);
+    if (out.listRead) {
+        std::vector<std::string> codes;
+        for (const LangFeed::Entry& entry : out.listed) codes.push_back(entry.code);
+        gui.setServerLanguages(codes);
+    }
+    if (!out.taken.empty()) {
+        if (wanted) choose(out.code);
+        gui.languageArrived(out.code, out.translator, wanted || out.code == Lang::configured());
+    } else if (wanted) {
+        gui.languageFailed(out.picked, out.result);
+    }
 }
 
 }  // namespace SCMiner

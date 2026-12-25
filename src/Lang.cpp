@@ -559,6 +559,27 @@ std::vector<std::string> available() {
     return available(AppPaths::data(), AppPaths::program());
 }
 
+bool sameCode(const std::string& a, const std::string& b) {
+    const auto plain = [](char sign) {
+        if (sign == '_') return '-';
+        return sign >= 'A' && sign <= 'Z' ? static_cast<char>(sign - 'A' + 'a') : sign;
+    };
+    return a.size() == b.size() &&
+           std::equal(a.begin(), a.end(), b.begin(), [&](char x, char y) { return plain(x) == plain(y); });
+}
+
+std::vector<std::string> notAmong(const std::vector<std::string>& listed, const std::vector<std::string>& here) {
+    std::vector<std::string> codes;
+    const auto among = [](const std::vector<std::string>& list, const std::string& code) {
+        return std::any_of(list.begin(), list.end(), [&](const std::string& one) { return sameCode(one, code); });
+    };
+    for (const std::string& code : listed) {
+        if (!sameCode(code, "en") && code != "pseudo" && !among(here, code) && !among(codes, code)) codes.push_back(code);
+    }
+    std::sort(codes.begin(), codes.end());
+    return codes;
+}
+
 std::string headValue(std::istream& in, const char* tag) {
     const size_t tagSize = std::strlen(tag);
     std::string line;
@@ -632,19 +653,9 @@ std::wstring nameOf(const std::string& code) {
         {"ja", L"\u65E5\u672C\u8A9E"},
         {"ko", L"\uD55C\uAD6D\uC5B4"},
     };
-    // zh_CN and zh-cn are zh-CN: a file may be named either way
-    const auto same = [](const std::string& written, const char* listed) {
-        size_t at = 0;
-        for (; at < written.size() && listed[at] != '\0'; at++) {
-            char a = written[at] == '_' ? '-' : written[at], b = listed[at];
-            if (a >= 'A' && a <= 'Z') a = static_cast<char>(a - 'A' + 'a');
-            if (b >= 'A' && b <= 'Z') b = static_cast<char>(b - 'A' + 'a');
-            if (a != b) return false;
-        }
-        return at == written.size() && listed[at] == '\0';
-    };
+    // (a file may be named either way)
     for (const auto& name : names) {
-        if (same(code, name.first)) return name.second;
+        if (sameCode(code, name.first)) return name.second;
     }
     return std::wstring(code.begin(), code.end());
 }

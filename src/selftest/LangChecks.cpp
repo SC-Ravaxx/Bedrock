@@ -965,6 +965,221 @@ void checkLangFeedLook(bool& allPassed, const std::vector<SCMiner::Plugins::Key>
                        "use");
 }
 
+// ---- Settings' list of the server's languages ----
+
+// Several languages in the fake server's index
+void offerAll(Server& server, const std::vector<Offered>& all) {
+    std::string list;
+    for (const Offered& o : all) {
+        const std::string one = indexOf(o);
+        const std::size_t open = one.find('[') + 1;
+        list += (list.empty() ? "" : ", ") + one.substr(open, one.rfind(']') - open);
+        server.files["https://x/lang/" + o.entry.file] = o.file;
+        server.files["https://x/lang/" + o.entry.sig] = o.signature;
+    }
+    server.files["https://x/lang/index.json"] = "{\"languages\": [" + list + "]}";
+}
+
+void checkLangListChips(bool& allPassed) {
+    using Codes = std::vector<std::string>;
+    const auto gui = std::make_unique<SCMiner::MinerGUI>();
+    gui->setLanguages({"de", "zh-CN"}, "de");
+    gui->setServerLanguages({"fr", "de", "zh_cn", "en", "pseudo", "es", "fr"});
+    const bool merged = gui->languagesOffered() == Codes{"de", "es", "fr", "zh-CN"} && gui->languageOnServer("es") &&
+                        gui->languageOnServer("fr") && !gui->languageOnServer("de") &&
+                        !gui->languageOnServer("zh-CN") && gui->languageChosen() == "de";
+    gui->setServerLanguages({"it"});
+    const bool replaced = gui->languagesOffered() == Codes{"de", "it", "zh-CN"} && !gui->languageOnServer("fr");
+    gui->setLanguages({}, std::string());
+    gui->setServerLanguages({"fr"});
+    const bool alone = gui->languagesOffered() == Codes{"fr"};
+    allPassed &= check(merged && replaced && alone,
+                       "Language list: Settings offers the server's languages there is no file of in the codes' "
+                       "order, each once, English left to its own first chip");
+}
+
+void checkLangListAsking(bool& allPassed, const std::vector<SCMiner::Plugins::Key>& keys) {
+    using Ask = Feed::Ask;
+    const std::string url = "https://x/lang/index.json";
+    const auto start = std::chrono::steady_clock::now();
+    Feed::Schedule s;
+    const auto next = [&](const std::string& address, bool updateCheck, const char* code, bool shown, int minute) {
+        return Feed::nextAsk(s, start + std::chrono::minutes(minute), std::chrono::minutes(60), address, updateCheck,
+                             code, shown);
+    };
+    s.picked = "fr";
+    bool nothing = next("", true, "de", true, 0) == Ask::Nothing && next(url, false, "de", true, 0) == Ask::Nothing;
+    s = Feed::Schedule{};
+    nothing = nothing && next("", true, "", true, 0) == Ask::Nothing && next(url, false, "", true, 0) == Ask::Nothing &&
+              next(url, true, "", false, 0) == Ask::Nothing && next(url, true, "en", false, 0) == Ask::Nothing;
+    allPassed &= check(nothing, "Language list: nothing is asked without the server's address or with update checks "
+                                "off, nor with English chosen while Settings does not show the languages");
+
+    TempFolder folder("lang_list_ask");
+    const std::filesystem::path data = folder.path() / "data", program = folder.path() / "program";
+    const std::string date = "2026-12-24 13:38";
+    Server server;
+    offerAll(server, {offered("de", date, datedFile(date, "de")), offered("fr", date, datedFile(date, "fr"))});
+    const auto run = [&](const char* code, bool shown, int minute) {
+        const Ask ask = next(url, true, code, shown, minute);
+        if (ask != Ask::Nothing) {
+            Feed::answered(s, Feed::request(ask, s, url, code, data, program, keys, server.fetch()));
+        }
+        return ask;
+    };
+    const auto indexAsked = [&] { return std::count(server.asked.begin(), server.asked.end(), url); };
+    const bool english = run("", true, 0) == Ask::Index && s.listed.size() == 2 && run("", true, 59) == Ask::Nothing &&
+                         server.asked.size() == 1 && run("", true, 60) == Ask::Index && server.asked.size() == 2;
+    const bool later = run("de", false, 61) == Ask::ChosenFile && indexAsked() == 2 && server.asked.size() == 4 &&
+                       std::filesystem::exists(data / "lang" / "feed" / "de.tsv") && run("de", true, 62) == Ask::Nothing;
+    s = Feed::Schedule{};
+    server.asked.clear();
+    const bool shared = run("de", false, 0) == Ask::Index && s.listed.size() == 2 && run("de", true, 1) == Ask::Nothing &&
+                        indexAsked() == 1;
+    server.files.clear();
+    const bool kept = run("de", true, 60) == Ask::Index && s.listed.size() == 2;
+    allPassed &= check(english && later && shared && kept,
+                       "Language list: one index for the feed and Settings, at most once an hour; a language chosen "
+                       "since takes its file from it, a failed request keeps it" +
+                           std::string(english ? "" : " (english)") + (later ? "" : " (later)") +
+                           (shared ? "" : " (shared)") + (kept ? "" : " (kept)"));
+}
+
+void checkLangListPick(bool& allPassed, const std::vector<SCMiner::Plugins::Key>& keys) {
+    using Taken = Feed::Taken;
+    TempFolder folder("lang_list_pick");
+    const std::filesystem::path data = folder.path() / "data", program = folder.path() / "program";
+    const std::filesystem::path file = data / "lang" / "feed" / "xx.tsv";
+    const std::string date = "2026-12-24 13:38", later = "2026-12-24 13:39";
+    const Offered good = offered("xx", date, "# Translated by: Feed\n" + datedFile(date, "picked"));
+    Server server;
+    const auto pick = [&](const Offered& o, const std::filesystem::path& into) {
+        offerAll(server, {o});
+        return Feed::takePicked("https://x/lang/index.json", {o.entry}, "xx", into, program, keys, server.fetch());
+    };
+    const auto refused = [&](const Offered& o) {
+        const Feed::Outcome out = pick(o, data);
+        return out.result == Taken::Refused && out.taken.empty() && !std::filesystem::exists(file) &&
+               !std::filesystem::exists(file.string() + ".sig");
+    };
+    Offered byte = good;
+    byte.file[byte.file.size() - 2] ^= 1;
+    byte.entry.sha256 = SCMiner::GameFiles::sha256(byte.file);
+    Offered signature = good;
+    signature.signature = offered("xx", date, datedFile(date, "other")).signature;
+    Offered indexDate = good;
+    indexDate.entry.date = later;
+    const bool checks = refused(byte) && refused(signature) && refused(indexDate) &&
+                        refused(offered("xx", later, datedFile(date, "picked")));
+    Offered gone = good;
+    gone.entry.file = "gone.tsv";
+    offerAll(server, {good});
+    const bool notFetched =
+        Feed::takePicked("https://x/lang/index.json", {gone.entry}, "xx", data, program, keys, server.fetch()).result ==
+            Taken::NotFetched &&
+        Feed::takePicked("https://x/lang/index.json", {}, "xx", data, program, keys, server.fetch()).result ==
+            Taken::NotFetched &&
+        !std::filesystem::exists(file);
+    writeFile(folder.path() / "blocked", "a file where the folder should be");
+    const bool notWritten = pick(good, folder.path() / "blocked").result == Taken::NotWritten;
+    const Feed::Outcome taken = pick(good, data);
+#ifdef BEDROCK_DEV_TOOLS
+    const bool thanked = taken.translator == L"Feed";
+#else
+    const bool thanked = taken.translator.empty();
+#endif
+    allPassed &= check(checks && notFetched && notWritten && taken.result == Taken::Yes && taken.taken == date &&
+                           thanked && readFile(file) == good.file && readFile(file.string() + ".sig") == good.signature,
+                       "Language list: a picked language's file is written only when every check holds - a changed "
+                       "byte, a wrong signature or a wrong date is refused and nothing written" +
+                           std::string(checks ? "" : " (checks)") + (notFetched ? "" : " (not fetched)") +
+                           (notWritten ? "" : " (not written)"));
+}
+
+// A click to the card's answer, as the app runs it (Application::languagePicked and languageAnswered)
+void checkLangListClick(bool& allPassed, const std::vector<SCMiner::Plugins::Key>& keys) {
+    using SCMiner::Application;
+    using Codes = std::vector<std::string>;
+    const void* before = SCMiner::Lang::mark();
+    SCMiner::Lang::none();
+    TempFolder folder("lang_list_click");
+    const std::filesystem::path data = folder.path() / "data", program = folder.path() / "program";
+    const std::string date = "2026-12-24 13:38", url = "https://x/lang/index.json";
+    const Offered xx = offered("xx", date, datedFile(date, "xx")), yy = offered("yy", date, datedFile(date, "yy"));
+    Offered bad = xx;
+    bad.signature = yy.signature;
+    Server server;
+    const auto gui = std::make_unique<SCMiner::MinerGUI>();
+    Feed::Schedule s;
+    s.listed = {xx.entry, yy.entry};
+    s.due = std::chrono::steady_clock::time_point::max();
+    Codes chosen;
+    const auto choose = [&](const std::string& code) { chosen.push_back(code); };
+    gui->setLanguages({"de"}, "de");
+    gui->setServerLanguages({"xx", "yy"});
+    gui->setLanguageCallback([&](const std::string& code) { Application::languagePicked(*gui, s, code, choose); });
+    const auto next = [&] {
+        return Feed::nextAsk(s, std::chrono::steady_clock::now(), std::chrono::minutes(60), url, true, "de", true);
+    };
+    const auto fetchPicked = [&](const Offered& o) {
+        offerAll(server, {o});
+        return Feed::request(Feed::Ask::PickedFile, s, url, "de", data, program, keys, server.fetch());
+    };
+    const auto answer = [&](const Feed::Outcome& out) { Application::languageAnswered(*gui, s, out, choose); };
+
+    gui->languageClicked(1);
+    const bool waiting = next() == Feed::Ask::PickedFile && chosen.empty() && gui->languageChosen() == "de" &&
+                         gui->languageChipName("xx") == L"xx  \u00B7  loading\u2026" &&
+                         gui->languageChipName("de") == L"Deutsch" && gui->languageChipName("") == L"English";
+    answer(fetchPicked(bad));
+    const bool failed = chosen.empty() && gui->languageChosen() == "de" && gui->languageChipName("xx") == L"xx" &&
+                        gui->languageFailedLine() == L"xx: the downloaded file did not pass the check" &&
+                        next() != Feed::Ask::PickedFile;
+    gui->languageClicked(1);
+    const bool cleared = gui->languageFailedLine().empty();
+    answer(fetchPicked(xx));
+    const bool taken = cleared && chosen == Codes{"xx"} && gui->languageChosen() == "xx" &&
+                       !gui->languageOnServer("xx") && s.picked.empty();
+    // another clicked while one loads: that one is the choice, the one that arrives only offered
+    gui->languageClicked(2);
+    const Feed::Outcome late = fetchPicked(yy);
+    gui->languageClicked(0);
+    answer(late);
+    const bool away = chosen == Codes{"xx", "de"} && gui->languageChosen() == "de" && !gui->languageOnServer("yy") &&
+                      gui->languagesOffered() == Codes{"de", "xx", "yy"};
+    SCMiner::Lang::back(before);
+    allPassed &= check(waiting && failed && taken && away,
+                       "Language list: a server's language picked in Settings says it is loading and is chosen only "
+                       "once its file is taken; after a failure the choice stays and a line says why" +
+                           std::string(waiting ? "" : " (waiting)") + (failed ? "" : " (failed)") +
+                           (taken ? "" : " (taken)") + (away ? "" : " (clicked away)"));
+}
+
+// The start with a language only the server's file is there for
+void checkLangListStart(bool& allPassed, const std::vector<SCMiner::Plugins::Key>& keys) {
+    namespace Lang = SCMiner::Lang;
+    TempFolder folder("lang_list_start");
+    const std::filesystem::path data = folder.path() / "data", program = folder.path() / "program";
+    const std::filesystem::path file = data / "lang" / "feed" / "xx.tsv";
+    const std::string date = "2026-12-24 13:38";
+    const Offered o = offered("xx", date, datedFile(date, "at the start"));
+    const void* before = Lang::mark();
+    writeFile(file, o.file);
+    writeFile(file.string() + ".sig", o.signature);
+    bool used = Feed::fileFor("xx", data, program, keys).from == Feed::File::From::Feed;
+#ifdef BEDROCK_DEV_TOOLS
+    used = used && Lang::choose("xx", data, program) && std::wstring(SCMiner::tr(L"Edit ship")) == L"at the start";
+#endif
+    std::string broken = o.signature;
+    broken[broken.size() / 2] = broken[broken.size() / 2] == 'A' ? 'B' : 'A';
+    writeFile(file.string() + ".sig", broken);
+    const bool passedOver = Feed::fileFor("xx", data, program, keys).from == Feed::File::From::None &&
+                            !Lang::choose("xx", data, program) && Lang::available(data, program).empty();
+    Lang::back(before);
+    allPassed &= check(used && passedOver, "Language list: a language with the server's file alone is used at the "
+                                           "start while its signature holds, not with a broken one");
+}
+
 }  // namespace
 
 void checkLanguageFeed(bool& allPassed) {
@@ -975,6 +1190,11 @@ void checkLanguageFeed(bool& allPassed) {
     checkLangFeedRows(allPassed, keys);
     checkLangFeedInUse(allPassed);
     checkLangFeedLook(allPassed, keys);
+    checkLangListChips(allPassed);
+    checkLangListAsking(allPassed, keys);
+    checkLangListPick(allPassed, keys);
+    checkLangListClick(allPassed, keys);
+    checkLangListStart(allPassed, keys);
 
     const std::string url = "https://x/lang/index.json";
     allPassed &= check(Feed::indexUrlBeside("https://x/bedrock/bedrock-latest.txt") ==
