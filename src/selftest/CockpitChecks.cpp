@@ -307,8 +307,8 @@ void checkCockpitDrawing(bool& allPassed) {
     allPassed &= check(controls.empty(), "Cockpit kit: a control gives back exactly the pixels it covers, at 100, 110, "
                                          "125 and 150 %" + (controls.empty() ? "" : " (" + controls + ")"));
     const std::string words = wordsOff();
-    allPassed &= check(words.empty(), "Cockpit kit: every style's words stand on their baseline, end on one pixel where they end at x, and are as wide "
-                                      "as they are said to be" +
+    allPassed &= check(words.empty(), "Cockpit kit: every style's words stand on their baseline, end on one pixel where "
+                                      "they end at x, and are as wide as they are said to be" +
                                           (words.empty() ? "" : " (" + words + ")"));
     Gdiplus::Bitmap picture(400, 100, PixelFormat32bppPARGB);
     Gdiplus::Graphics g(&picture);

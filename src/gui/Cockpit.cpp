@@ -250,7 +250,9 @@ Gdiplus::Font font(Style style, float s) { return fontFor(style, s, std::wstring
 std::wstring caps(std::wstring words) {
     // (the sharp s has no capital of its own in the tables)
     constexpr wchar_t SHARP_S = L'\u00DF';
-    for (size_t at = words.find(SHARP_S); at != std::wstring::npos; at = words.find(SHARP_S)) words.replace(at, 1, L"SS");
+    for (size_t at = words.find(SHARP_S); at != std::wstring::npos; at = words.find(SHARP_S)) {
+        words.replace(at, 1, L"SS");
+    }
     // CharUpperBuffW, not towupper: without a locale set that leaves every letter but a to z as it is
     CharUpperBuffW(words.data(), (DWORD)words.size());
     for (size_t at = words.find(L"AUEC"); at != std::wstring::npos; at = words.find(L"AUEC", at)) words[at] = L'a';
