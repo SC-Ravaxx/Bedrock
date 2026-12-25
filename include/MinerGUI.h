@@ -815,7 +815,7 @@ public:
     // (Lang::available) and the one chosen, "" for English. A click on one
     // goes to the app, which keeps it for the next start; the card says so
     // while the choice is not the language Bedrock started in. No card
-    // where there is no file.
+    // where there is no file, here or on the server.
     using LanguageCallback = std::function<void(const std::string& code)>;
     void setLanguageCallback(LanguageCallback callback) { onLanguage_ = std::move(callback); }
     // `by`: who translated each of `codes` (Lang::translatorOf), "" where the

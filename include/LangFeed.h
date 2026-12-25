@@ -4,7 +4,8 @@
 // newer one for the language the player chose goes to <data>/lang/feed/ and
 // is used from the next start (Lang::choose reads it through fileFor). The
 // player's own <data>/lang/<code>.tsv always wins; the program folder is
-// never written.
+// never written. Settings offers the index's other languages too, and a
+// picked one's file is taken the same way.
 
 #include "Plugins.h"
 
