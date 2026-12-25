@@ -100,6 +100,7 @@ void MinerGUI::showPluginPage(const std::string& id) {
     if (!(pluginPage_ && pluginShown_ == id)) pluginScroll_ = 0;
     pluginPage_ = true;
     gearPage_ = false;   // (one page at a time)
+    leaveShopsPage();
     leaveCommunityPage();
     leaveWalletPage();
     pluginShown_ = id;

@@ -22,6 +22,9 @@ std::vector<std::string> merged(const std::vector<std::string>& saved, const std
 // `after`, where it stands by default; as it was if it has `key` already
 // or lacks `after`
 std::vector<std::string> added(const std::vector<std::string>& saved, const std::string& key, const std::string& after);
+// A saved order with the tools put on the rail since it was saved, each
+// where it stands on a rail never dragged
+std::vector<std::string> upToDate(const std::vector<std::string>& saved);
 // As the file has it: "scan,gear,plugin:hauling"; and back
 std::string text(const std::vector<std::string>& order);
 std::vector<std::string> parse(const std::string& text);

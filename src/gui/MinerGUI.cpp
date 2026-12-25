@@ -611,7 +611,7 @@ bool MinerGUI::processMessages() {
         // a sentence, has the focus then) is the field's as well: the caret
         // says where the letters go, and Delete is not to bring the windows
         // in front with a message half written.
-        if ((feedbackTyping() || crewTyping()) && msg.hwnd != hwnd_ &&
+        if ((feedbackTyping() || crewTyping() || shopsTyping()) && msg.hwnd != hwnd_ &&
             (msg.message == WM_KEYDOWN || msg.message == WM_KEYUP || msg.message == WM_CHAR ||
              msg.message == WM_SYSKEYDOWN)) {
             // (the header's buttons only: the tools' windows have the main
@@ -631,7 +631,7 @@ bool MinerGUI::processMessages() {
                                  editShipTakesKeys(loadoutOpen_, craftedEditing_, nameEditing_, modulePicker_,
                                                    laserPickerOpen_) ||
                                  (pluginPageUp() && !pluginTyping_.empty()) || feedbackTyping() || crewTyping() ||
-                                 walletGoalTyping()) &&
+                                 walletGoalTyping() || shopsTyping()) &&
             msg.hwnd == hwnd_ &&
             (msg.message == WM_KEYDOWN || msg.message == WM_KEYUP ||
              msg.message == WM_CHAR || msg.message == WM_SYSKEYDOWN);
@@ -1079,6 +1079,11 @@ LRESULT MinerGUI::handleMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
                 walletGoalChar(hwnd, (wchar_t)wParam);
                 return 0;
             }
+            // ...and the Shops page's search
+            if (shopsTyping()) {
+                shopsChar(hwnd, (wchar_t)wParam);
+                return 0;
+            }
             // The Datarunner's card: a figure typed into a value, letters
             // narrowing a list, Esc letting go of either - or of the card
             if (datarunnerOpen_) {
@@ -1178,6 +1183,11 @@ LRESULT MinerGUI::handleMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
             }
             // ...and the Wallet goal's picker: Esc closes it, Enter sets what was typed for
             if (walletGoalTyping() && walletGoalKey(hwnd, wParam)) return 0;
+            // ...and the Shops page's search: Esc empties it, every other key is its letters
+            if (shopsTyping()) {
+                shopsKey(hwnd, wParam);
+                return 0;
+            }
             if (loadoutOpen_ && (modulePicker_ >= 0 || laserPickerOpen_) && wParam == VK_ESCAPE) {
                 if (modulePicker_ >= 0) {
                     modulePicker_ = -1;
@@ -1250,6 +1260,12 @@ LRESULT MinerGUI::handleMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
                 !(keysOpen_ || aboutOpen_ || backupOpen_ || uexWelcome_.step || loadoutOpen_ || shipPickerOpen_)) {
                 gearScroll_ = (std::max)(0.0f, gearScroll_ - GET_WHEEL_DELTA_WPARAM(wParam) / (float)WHEEL_DELTA *
                                                                  scaleF(56));
+                InvalidateRect(hwnd, nullptr, FALSE);
+                return 0;
+            }
+            // ...and on the Shops page its list
+            if (shopsPageUp() && !(keysOpen_ || aboutOpen_ || backupOpen_ || uexWelcome_.step || loadoutOpen_)) {
+                scrollShops(GET_WHEEL_DELTA_WPARAM(wParam));
                 InvalidateRect(hwnd, nullptr, FALSE);
                 return 0;
             }
@@ -1456,6 +1472,11 @@ LRESULT MinerGUI::handleMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
             // the scan page, takes its clicks below.)
             if (gearPageUp() && !phoneTapping_ && !loadoutOpen_) {
                 pressGear(hwnd, px, py);
+                return 0;
+            }
+            // The Shops page: its four lists
+            if (shopsPageUp() && !phoneTapping_ && !loadoutOpen_) {
+                pressShops(hwnd, px, py);
                 return 0;
             }
             // The Wallet page: a session picked, back to this one, Settings
@@ -2059,6 +2080,12 @@ void MinerGUI::paintWindowBody(Gdiplus::Graphics& g, int cw, int ch) {
             drawGearPage(b, cw, ch);
             return;
         }
+        // ...or the Shops page
+        if (shopsPageUp()) {
+            drawHeader(b, cw, true);
+            drawShopsPage(b, cw, ch);
+            return;
+        }
         // ...or the Community page, the Feedback page under its second tab
         if (communityPageUp()) {
             drawHeader(b, cw, true);
@@ -2094,7 +2121,7 @@ void MinerGUI::paintWindowBody(Gdiplus::Graphics& g, int cw, int ch) {
     // The three lists that drop out of their fields: the ores, the
     // ship, the place
     auto paintLists = [&](Gdiplus::Graphics& b) {
-        if (pluginPageUp() || communityPageUp() || walletPageUp()) return;   // (the scan page's own)
+        if (pluginPageUp() || shopsPageUp() || communityPageUp() || walletPageUp()) return;   // (the scan page's own)
         if (lookingOpen_) drawLookingPanel(b, cw, ch);
         if (shipPickerOpen_) drawShipPicker(b, cw);
         if (placePickerOpen_) drawPlacePicker(b, cw, ch);
@@ -2114,7 +2141,7 @@ void MinerGUI::paintWindowBody(Gdiplus::Graphics& g, int cw, int ch) {
     const bool backupUp = backupOpen_ && pcCards, uexUp = uexWelcome_.step && pcCards,
                datarunnerUp = datarunnerOpen_ && pcCards;
     const bool sheet = keysOpen_ || aboutOpen_ || backupUp || whatsNewOpen_ || loadoutOpen_ || uexUp || datarunnerUp;
-    const bool lists = !pluginPageUp() && !communityPageUp() && !walletPageUp() &&
+    const bool lists = !pluginPageUp() && !shopsPageUp() && !communityPageUp() && !walletPageUp() &&
                        (lookingOpen_ || shipPickerOpen_ || placePickerOpen_);
     if (sheet || lists) {
         Gdiplus::Bitmap base(cw, ch, PixelFormat32bppPARGB);

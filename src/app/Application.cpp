@@ -1184,9 +1184,9 @@ void Application::loadRegionConfig() {
                 }
 #endif
                 if (key == "railorder") {
-                    // (one saved before the Missions window: Missions under
-                    // Blueprints, as on a rail never dragged)
-                    railOrder_ = RailOrder::added(RailOrder::parse(line.substr(pos + 1)), "missions", "blueprints");
+                    // (one saved before a tool came to the rail: it goes where
+                    // it stands on a rail never dragged)
+                    railOrder_ = RailOrder::upToDate(RailOrder::parse(line.substr(pos + 1)));
                     continue;
                 }
                 // the Discord name typed for the last crew; one out of form is let go

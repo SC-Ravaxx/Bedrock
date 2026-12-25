@@ -64,6 +64,11 @@ std::vector<std::string> added(const std::vector<std::string>& saved, const std:
     return out;
 }
 
+std::vector<std::string> upToDate(const std::vector<std::string>& saved) {
+    // Missions under Blueprints, Shops under Gear
+    return added(added(saved, "missions", "blueprints"), "shops", "gear");
+}
+
 std::string text(const std::vector<std::string>& order) {
     std::string out;
     for (const std::string& key : order) out += (out.empty() ? "" : ",") + key;

@@ -201,6 +201,7 @@ void MinerGUI::showWalletPage() {
     endPluginTyping(false);
     pluginPage_ = false;
     gearPage_ = false;   // (one page at a time)
+    leaveShopsPage();
     leaveCommunityPage();
     if (!walletPage_) walletFreshLook();
     walletPage_ = true;

@@ -215,6 +215,13 @@ void drawRailIcon(Gdiplus::Graphics& g, MinerGUI::RailItem item, float x, float 
             line(15, 10, 18.5f, 10);
             break;
         }
+        case R::Shops:
+            // a shopping bag and its handle
+            shape({{4.2f, 7.2f}, {15.8f, 7.2f}, {15, 17.2f}, {5, 17.2f}}, true);
+            line(7.4f, 7.2f, 7.4f, 5.6f);
+            g.DrawArc(&pen, x + 7.4f * s, y + 3 * s, 5.2f * s, 5.2f * s, 180.0f, 180.0f);
+            line(12.6f, 5.6f, 12.6f, 7.2f);
+            break;
         case R::Blueprints: {
             Gdiplus::GraphicsPath sheet;
             addRoundRect(sheet, Gdiplus::RectF(x + 4 * s, y + 3 * s, 12 * s, 14 * s), 1.5f * s);
@@ -556,7 +563,7 @@ void MinerGUI::drawRail(Gdiplus::Graphics& g, int rw, int ch) {
     fillRoundRect(g, Gdiplus::RectF(((float)rw - mark) / 2.0f, 12 * s + (40 * s - mark) / 2.0f, mark, mark), 4 * s,
                   COL_ACCENT);
     float y = 52 * s;
-    const bool page = !pluginPage_ && !gearPage_ && !communityPage_ && !walletPage_;   // the scan's page, or the Datarunner's over it
+    const bool page = !pluginPage_ && !gearPage_ && !shopsPage_ && !communityPage_ && !walletPage_;   // the scan's page, or the Datarunner's over it
     const auto item = [&](R kind, const std::wstring& label, const std::string& id, bool active, int count,
                           const Gdiplus::Color& face, bool lifted = false, const std::string& icon = "") {
         const Gdiplus::RectF box(x, y, itemW, itemH);
@@ -644,6 +651,7 @@ void MinerGUI::drawRail(Gdiplus::Graphics& g, int rw, int ch) {
            {R::Refinery, tr(L"Refinery"), "", refineryVisible_, refineryDoneCount(), COL_GREEN},
            {R::Finder, tr(L"Ore Finder"), "", plannerVisible_, 0, COL_ACCENT},
            {R::Gear, tr(L"Gear"), "", gearPage_, 0, COL_ACCENT},
+           {R::Shops, tr(L"Shops"), "", shopsPage_, 0, COL_ACCENT},
            {R::Blueprints, tr(L"Blueprints"), "", craftingVisible_, 0, COL_ACCENT},
            {R::Missions, tr(L"Missions"), "", grindVisible_, 0, COL_ACCENT},
            {R::Wallet, walletWord, "", walletPage_, 0, COL_ACCENT},
@@ -677,7 +685,7 @@ void MinerGUI::drawRail(Gdiplus::Graphics& g, int rw, int ch) {
 void MinerGUI::railPick(RailItem item, const std::string& id) {
     using R = RailItem;
     const bool datarunnerWasOpen = datarunnerOpen_;
-    const bool aPage = item == R::Scan || item == R::Gear || item == R::Datarunner || item == R::Plugins ||
+    const bool aPage = item == R::Scan || item == R::Gear || item == R::Shops || item == R::Datarunner || item == R::Plugins ||
                        item == R::Plugin || item == R::Community || item == R::Wallet;
     // a card over the page goes, as a click beside it would take it away;
     // the Datarunner's is a page, and goes for another page only
@@ -689,6 +697,9 @@ void MinerGUI::railPick(RailItem item, const std::string& id) {
             break;
         case R::Gear:
             showGearPage();
+            break;
+        case R::Shops:
+            showShopsPage();
             break;
         case R::Datarunner:
             // its card, the page; a second click shuts it. How it works over
@@ -735,7 +746,8 @@ void MinerGUI::railPick(RailItem item, const std::string& id) {
 }
 
 void MinerGUI::toScanPage() {
-    // the Gear page goes, the Community page or the Wallet's
+    // the Gear page goes, the Shops page, the Community page or the Wallet's
+    leaveShopsPage();
     leaveCommunityPage();
     leaveWalletPage();
     if (gearPage_) {
@@ -826,11 +838,13 @@ void MinerGUI::drawHeader(Gdiplus::Graphics& g, int cw, bool stripOnly) {
         const float x = M - scaleF(5), metaX = M - scaleF(3);
         const bool plugin = pluginPageUp();
         const bool gear = gearPageUp();
+        const bool shops = shopsPageUp();
         const bool community = communityPageUp();
         const bool wallet = walletPageUp();
         const std::wstring title =
             plugin ? shownW(pluginCurrent_.title)
-                   : std::wstring(gear ? tr(L"Gear") : community ? tr(L"Community") : wallet ? tr(L"Wallet") : tr(L"Scan"));
+                   : std::wstring(gear ? tr(L"Gear") : shops ? tr(L"Shops") : community ? tr(L"Community")
+                                  : wallet ? tr(L"Wallet") : tr(L"Scan"));
         g.DrawString(title.c_str(), -1, &titleFont, Gdiplus::RectF(x, scaleF(5), subRight - x, scaleF(31)), &oneLine,
                      &textBrush);
         if (plugin) {
@@ -842,7 +856,7 @@ void MinerGUI::drawHeader(Gdiplus::Graphics& g, int cw, bool stripOnly) {
         } else if (wallet) {
             g.DrawString(tr(L"aUEC from Game Telemetry"), -1, &metaFont,
                          Gdiplus::RectF(metaX, scaleF(33), subRight - metaX, scaleF(17)), &oneLine, &dimBrush);
-        } else if (gear) {
+        } else if (gear || shops) {
             // the game, and where the shops' distances are from
             std::string where = whereSystem_;
             if (!wherePlace_.empty()) where += (where.empty() ? "" : " - ") + wherePlace_;

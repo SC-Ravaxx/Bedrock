@@ -429,6 +429,8 @@ set(SOURCES
     src/gui/ShipFits.cpp
     src/gui/LoadoutCard.cpp
     src/gui/GearPage.cpp
+    src/gui/ShopsPage.cpp
+    src/gui/ShopRows.cpp
     src/gui/InfoCards.cpp
     src/gui/WhatsNew.cpp
     src/gui/NotesWindow.cpp
@@ -870,6 +872,8 @@ else()
             src/gui/ShipFits.cpp
             src/gui/LoadoutCard.cpp
             src/gui/GearPage.cpp
+            src/gui/ShopsPage.cpp
+            src/gui/ShopRows.cpp
             src/gui/InfoCards.cpp
             src/gui/WhatsNew.cpp
             src/gui/NotesWindow.cpp

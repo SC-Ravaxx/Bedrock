@@ -159,6 +159,7 @@ void MinerGUI::showCommunityPage() {
     endPluginTyping(false);
     pluginPage_ = false;
     gearPage_ = false;   // (one page at a time)
+    leaveShopsPage();
     leaveWalletPage();
     if (!communityPage_) {
         // the list as the page opens, from its top

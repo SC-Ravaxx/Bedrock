@@ -366,7 +366,7 @@ public:
     // nor in a phone's picture of the window.
     enum class RailItem {
         Scan, Datarunner, Refinery, Finder, Blueprints, Notes, Plugin, Plugins, Settings, Gear, Community, Wallet,
-        Missions
+        Missions, Shops
     };
     // ...a click on one, for a picture (`id`: the plugin's)
     void railPickForShot(RailItem item, const std::string& id = "") { railPick(item, id); }
@@ -634,6 +634,8 @@ public:
     // What the GUI holds of the gear's shop lists and of the player's place,
     // as the Gear page would read it
     std::shared_ptr<const UexShops> gearShopsForShot() const { return gearShops_; }
+    // ...the Shops page's search and list (ShopSegment) as a picture has them
+    void shopsForShot(const std::wstring& typed, int segment);
     std::string whereAtForShot() const { return whereSystem_ + " - " + wherePlace_; }
     // The Gear page for a picture: its list (0 laser heads, 1 modules, 2
     // gadgets) and the item whose shops are unfolded ("" none), at the top
@@ -1872,6 +1874,7 @@ private:
     // ...and the Gear page: beside the rail only - a phone's picture is the
     // scan page's
     bool gearPageUp() const { return gearPage_ && railShown(); }
+    bool shopsPageUp() const { return shopsPage_ && railShown(); }
     // ...and the Community page, and the Feedback page under its tab
     bool communityPageUp() const { return communityPage_ && railShown(); }
     bool feedbackPageUp() const { return feedbackPage_ && railShown(); }
@@ -1879,7 +1882,7 @@ private:
     bool walletPageUp() const { return (walletPage_ && railShown()) || phonePageUp_ == 1; }
     void drawRail(Gdiplus::Graphics& g, int rw, int ch);
     void railPick(RailItem item, const std::string& id);
-    void toScanPage();   // a plugin's page, the Gear page or the Community page left for the scan, typing let go
+    void toScanPage();   // a plugin's page, the Gear page, the Shops page or the Community page left for the scan, typing let go
     void railRepaint();  // a tool's window opened or shut: the rail shows it
     // A card drawn by the parent cannot cover a child window: the buttons
     // go under it (`on`) and come back as layoutControls has them
@@ -2372,8 +2375,32 @@ private:
     std::shared_ptr<const UexShops> gearShops_;
     std::shared_ptr<const ShopCatalogue> shopCatalogue_;
     std::string shopCatalogueNote_;
-    bool shopsPage_ = false;          // the Shops page is up
+    // The Shops page (shopsPage_): what is typed, which list (ShopSegment),
+    // how far down it is scrolled, and where its lists' names were drawn
+    bool shopsPage_ = false;          // the Shops page is up (showShopsPage)
     bool shopsPageOpened_ = false;    // ...and has been, in this run
+    std::wstring shopsTyped_;
+    int shopsSegment_ = 0;
+    float shopsScroll_ = 0.0f;
+    std::vector<Gdiplus::RectF> shopsSegmentHits_;
+    void showShopsPage();
+    void leaveShopsPage();
+    bool shopsTyping() const;   // the search has the caret
+    void shopsChar(HWND hwnd, wchar_t c);
+    void shopsKey(HWND hwnd, WPARAM key);
+    void scrollShops(int wheelDelta);
+    void drawShopsPage(Gdiplus::Graphics& g, int cw, int ch);
+    void pressShops(HWND hwnd, float px, float py);
+    // What a shop list's row shows on the Gear and the Shops page alike
+    // (ShopRows.cpp): the nearest shop's price at the right with "aUEC", both
+    // on `baseline`, and where it begins; the line of the nearest places in
+    // `box`, dim where `lit` says the pointer is on its words, and where they
+    // are; and the fades where a list goes on above `view` or below `bottom`
+    float drawShopPrice(Gdiplus::Graphics& g, double price, float right, float baseline, const Gdiplus::Font& priceFont,
+                        const Gdiplus::Font& unitFont);
+    Gdiplus::RectF drawShopLine(Gdiplus::Graphics& g, const std::vector<ShopInOrder>& shops, const Gdiplus::RectF& box,
+                                const Gdiplus::Font& font, const std::function<bool(const Gdiplus::RectF&)>& lit);
+    void drawListFades(Gdiplus::Graphics& g, const Gdiplus::RectF& view, float bottom, bool above, bool below);
     std::string gearShopsNote_;
     std::string wherePlace_, whereSystem_;
     // The Gear page (gearPage_): which list, how far down it is scrolled,

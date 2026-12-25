@@ -16,6 +16,7 @@ std::string MinerGUI::railKey(RailItem item, const std::string& id) {
         case R::Refinery: return "refinery";
         case R::Finder: return "finder";
         case R::Gear: return "gear";
+        case R::Shops: return "shops";
         case R::Blueprints: return "blueprints";
         case R::Missions: return "missions";
         case R::Wallet: return "wallet";

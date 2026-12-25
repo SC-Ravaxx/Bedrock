@@ -666,6 +666,13 @@ void checkRailOrder(bool& allPassed) {
         O::added(V{"missions", "scan", "blueprints"}, "missions", "blueprints") == V{"missions", "scan", "blueprints"} &&
         O::added({}, "missions", "blueprints").empty();
     allPassed &= check(joined, "a rail order saved before the Missions window: Missions under Blueprints there too");
+    // ...and one saved before the Shops page has Shops under Gear
+    const V broughtUp = O::upToDate(before);
+    const V tools9 = {"scan", "refinery", "finder", "gear", "shops", "blueprints", "missions", "wallet", "notes"};
+    allPassed &= check(O::arranged(tools9, broughtUp) == V{"scan", "refinery", "finder", "wallet", "gear", "shops",
+                                                           "blueprints", "missions", "notes"} &&
+                           O::upToDate(broughtUp) == broughtUp,
+                       "a rail order saved before the Shops page: Shops under Gear, Missions still under Blueprints");
     const bool line = O::text({"scan", "plugin:hauling"}) == "scan,plugin:hauling" &&
                       O::parse("scan, plugin:hauling,,wallet\r") == V{"scan", "plugin:hauling", "wallet"} &&
                       O::parse("").empty();

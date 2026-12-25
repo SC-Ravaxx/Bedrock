@@ -21,6 +21,7 @@ void MinerGUI::showGearPage() {
     endPluginTyping(false);
     pluginPage_ = false;
     leaveCommunityPage();   // (one page at a time)
+    leaveShopsPage();
     leaveWalletPage();
     if (!gearPage_) {
         // a fresh look: the list at its top, nothing unfolded
@@ -311,17 +312,9 @@ void MinerGUI::drawGearPage(Gdiplus::Graphics& g, int cw, int ch) {
         }
         // the nearest shop's price at the right, on the name's baseline
         const float baseline = rowY + fontAscent(nameFont);
-        const float priceRight = right;
-        float nameEnd = priceRight;
+        float nameEnd = right;
         if (!r.shops.empty()) {
-            const std::wstring price = formatNumber((int)std::lround(r.shops.front().offer.price));
-            const float unitW = lineWidth(g, tr(L"aUEC"), smallFont), priceW = lineWidth(g, price, priceFont);
-            const float unitX = priceRight - unitW, priceX = unitX - priceW;
-            g.DrawString(price.c_str(), -1, &priceFont,
-                         Gdiplus::PointF(priceX, std::round(baseline - fontAscent(priceFont))), &textBrush);
-            g.DrawString(tr(L"aUEC"), -1, &smallFont, Gdiplus::PointF(unitX, std::round(baseline - fontAscent(smallFont))),
-                         &dimBrush);
-            nameEnd = priceX;
+            nameEnd = drawShopPrice(g, r.shops.front().offer.price, right, baseline, priceFont, smallFont);
         }
         // the name, a module's effect behind it, a head's figures under it as
         // Edit ship prints them
@@ -426,37 +419,15 @@ void MinerGUI::drawGearPage(Gdiplus::Graphics& g, int cw, int ch) {
                          &middle, &lessBrush);
             hit(lessHit, 6, r.index, r.item);
         } else if (gearShops_) {
-            const std::wstring line = toW(shopLine(
-                r.shops, [&](const std::string& t) { return lineWidth(g, toW(t), smallFont) <= lineRoom; }));
-            const Gdiplus::RectF place(left, lineY, (std::min)(lineRoom, lineWidth(g, line, smallFont) + scaleF(4)),
-                                       scaleF(16));
-            g.DrawString(line.c_str(), -1, &smallFont, Gdiplus::RectF(left, lineY, lineRoom, scaleF(16)), &oneLine,
-                         seen(place) ? &dimBrush : &faintBrush);
+            const Gdiplus::RectF place = drawShopLine(g, r.shops, Gdiplus::RectF(left, lineY, lineRoom, scaleF(16)),
+                                                      smallFont, seen);
             hit(place, 5, r.index, r.item);
         }
         // the unfolded row's own lines fold it
         if (r.open) hit(own, 9, r.index, r.item);
     }
     g.Restore(unclipped);
-    // more above: the rows come in under the tabs out of the card, as they
-    // go out at its foot - no row cut off by a hard edge
-    if (gearScroll_ > 0.5f) {
-        const float fadeH = (std::min)(scaleF(28), view.Height);
-        const Gdiplus::RectF fade(cardX, view.Y, cardW, fadeH);
-        Gdiplus::LinearGradientBrush shade(Gdiplus::RectF(fade.X, fade.Y - 2, fade.Width, fadeH + 3), COL_CARD,
-                                           tint(COL_CARD, 0), Gdiplus::LinearGradientModeVertical);
-        g.FillRectangle(&shade, fade);
-    }
-    // more below: the card's foot fades out over it
-    if (gearScroll_ < scrollMost - 0.5f) {
-        const float fadeH = (std::min)(scaleF(40), view.Height);
-        const Gdiplus::RectF fade(cardX, listBottom - fadeH, cardW, fadeH);
-        Gdiplus::LinearGradientBrush shade(Gdiplus::RectF(fade.X, fade.Y - 1, fade.Width, fadeH + 3), tint(COL_CARD, 0),
-                                           COL_CARD, Gdiplus::LinearGradientModeVertical);
-        Gdiplus::GraphicsPath shape;
-        addRoundRect(shape, fade, scaleF(R_CARD));
-        g.FillPath(&shade, &shape);
-    }
+    drawListFades(g, view, listBottom, gearScroll_ > 0.5f, gearScroll_ < scrollMost - 0.5f);
     // What the item under the pointer is and does, over the list, hanging
     // from its i - or above it where the window ends first: a head's own
     // figures and an active module's uses and how long each runs, in the
