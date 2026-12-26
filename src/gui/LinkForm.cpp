@@ -5,6 +5,7 @@
 // opens it; the link's state and the rep are CommunityPage.cpp's. The keys,
 // the caret's blink and the focus go the post form's way (crewTyping).
 #include "GuiInternal.h"
+#include "Cockpit.h"
 #include "Lang.h"
 
 namespace SCMiner {
@@ -138,17 +139,12 @@ void MinerGUI::drawLinkForm(Gdiplus::Graphics& g, int cw, int ch) {
     Gdiplus::Font labelFont(&textFamily(), scaleF(Type::LABEL), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
     Gdiplus::Font nameFont(&markFamily(), scaleF(Type::STRONG), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     Gdiplus::Font textFont(&textFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font buttonFont(&markFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     Gdiplus::SolidBrush textBrush(COL_TEXT);
     Gdiplus::SolidBrush faintBrush(COL_TEXT_FAINT);
     Gdiplus::SolidBrush markBrush(tint(COL_ACCENT, 77));
     Gdiplus::StringFormat typedLine;   // (a typed space moves the caret on)
     typedLine.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap | Gdiplus::StringFormatFlagsMeasureTrailingSpaces);
     Gdiplus::StringFormat lines;       // a text fitLines broke: as it is
-    Gdiplus::StringFormat centred;
-    centred.SetAlignment(Gdiplus::StringAlignmentCenter);
-    centred.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-    centred.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
 
     const float px = scaleF(1.0f);
     const float M = (float)scale(MARGIN);
@@ -185,10 +181,10 @@ void MinerGUI::drawLinkForm(Gdiplus::Graphics& g, int cw, int ch) {
     const float cardBottom = under ? underBase + pitch * (float)(underRows.size() - 1) + scaleF(16)
                                    : linkSendRect_.GetBottom() + scaleF(20);
     const Gdiplus::RectF card(cardX, top, cardW, cardBottom - top);
-    mainscanCard(g, card, px);
+    cockpit::panel(g, px, card.X, card.Y, card.Width, card.Height);
 
     // ---- what it is, and the handle off the game - or why there is none yet
-    drawOnBaseline(g, tr(L"LINK YOUR DISCORD ACCOUNT"), nameFont, textBrush, inkL, top + scaleF(26));
+    cockpit::panelHead(g, px, card.X, card.Y, card.Width, cockpit::Icon::Discord, tr(L"LINK YOUR DISCORD ACCOUNT"));
     drawOnBaseline(g, tr(L"IN-GAME NAME  \u00B7  FROM YOUR GAME"), labelFont, faintBrush, inkL, top + scaleF(54));
     if (Crews::handleFits(crewHandle_)) {
         drawOnBaseline(g, toW(crewHandle_), nameFont, textBrush, inkL, top + scaleF(76));
@@ -233,15 +229,10 @@ void MinerGUI::drawLinkForm(Gdiplus::Graphics& g, int cw, int ch) {
     // ---- Link - off until the code can go -, Cancel, and what came of it
     const bool ready = !linking && Crews::handleFits(crewHandle_) &&
                        !DiscordLink::code(Chars::toUtf8(linkCode_.text())).empty();
-    if (ready) {
-        drawButton(g, linkSendRect_, tr(L"Link"), buttonFont, ButtonKind::Primary, isHot(hoverMain_, linkSendRect_), radius);
-    } else {
-        // nothing to send yet, or one on its way: its outline, as Post has
-        strokeRoundRect(g, linkSendRect_, radius, COL_BORDER);
-        g.DrawString(tr(L"Link"), -1, &buttonFont, linkSendRect_, &centred, &faintBrush);
-    }
-    drawButton(g, linkCancelRect_, tr(L"Cancel"), buttonFont, ButtonKind::Secondary, isHot(hoverMain_, linkCancelRect_),
-               radius);
+    cockpit::primaryButton(g, px, linkSendRect_.GetRight(), linkSendRect_.Y + linkSendRect_.Height / 2, tr(L"Link"),
+                           {.w = linkSendRect_.Width, .h = linkSendRect_.Height / px, .off = !ready, .hover = hoverMain_});
+    cockpit::button(g, px, linkCancelRect_.GetRight(), linkCancelRect_.Y + linkCancelRect_.Height / 2, tr(L"Cancel"),
+                    {.w = linkCancelRect_.Width, .h = linkCancelRect_.Height / px, .hover = hoverMain_});
     if (state.empty()) return;
     Gdiplus::SolidBrush stateBrush(stateInk);
     if (!under) {

@@ -167,8 +167,10 @@ float drawDrField(Gdiplus::Graphics& g, float px, const Gdiplus::RectF& box, con
              {.h = box.Height / px, .state = look.gone || look.amber ? K::FieldState::Plain : look.state, .hover = look.hot});
     if (look.gone) strokeRoundRect(g, box, R_CONTROL * px, COL_BORDER);
     if (look.amber) strokeRoundRect(g, box, R_CONTROL * px, COL_ACCENT);
-    const K::Style style = look.figure ? K::Style::Value : K::Style::Body;
-    const std::wstring shown = K::cut(g, px, words, style, box.Width - 16 * px);
+    // (words in a figure's field, "PER UNIT", in the small face: they fit there)
+    const bool digits = !words.empty() && iswdigit(words.front());
+    const K::Style style = !look.figure ? K::Style::Body : digits ? K::Style::Value : K::Style::Small;
+    const std::wstring shown = K::cut(g, px, words, style, box.Width - 12 * px);
     const float base = std::round(box.Y + box.Height / 2 + 4 * px);
     if (!look.figure) return K::text(g, px, box.X + 8 * px, base, shown, style, look.ink);
     K::text(g, px, box.GetRight() - 8 * px, base, shown, style, look.ink, K::Align::Right);
@@ -1233,11 +1235,15 @@ void MinerGUI::drawDatarunnerCard(Gdiplus::Graphics& g, int cw, int ch) {
     }
     listHead(shownList, panelTop, true);
     const float inkIn = scaleF(8);
+    // (the price's label reaches left of its column in the narrowest window:
+    // SCU's ends before it)
+    const float priceEnd = colX[3] + colW[3] - inkIn;
+    const float priceFrom = priceEnd - K::textWidth(g, px, K::caps(tr(L"aUEC / SCU")), K::Style::Label);
     K::columnLabels(g, px, panelTop + scaleF(K::HEAD_H),
                     {{colX[0] + inkIn, tr(L"COMMODITY")},
                      {colX[1] + inkIn, tr(L"INVENTORY")},
-                     {colX[2] + colW[2] - inkIn, tr(L"SCU"), K::Align::Right},
-                     {colX[3] + colW[3] - inkIn, tr(L"aUEC / SCU"), K::Align::Right}});
+                     {(std::min)(colX[2] + colW[2] - inkIn, priceFrom - inkIn), tr(L"SCU"), K::Align::Right},
+                     {priceEnd, tr(L"aUEC / SCU"), K::Align::Right}});
 
     g.SetClip(Gdiplus::RectF(panelX, drRows_.Y, panelW, drRows_.Height));
     for (const Item& item : items) {
