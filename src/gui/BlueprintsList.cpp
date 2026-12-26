@@ -744,7 +744,7 @@ void MinerGUI::drawCraftRecipeRow(Gdiplus::Graphics& g, int index, float x, floa
             at = K::text(g, px, at + gap * px, base, word, style, ink);
         }
     };
-    fact(toW(CRAFT_TYPES[bp.type]), K::Style::Small, COL_TEXT_FAINT, 10);
+    fact(toW(CRAFT_TYPES[bp.type]), K::Style::Small, COL_TEXT_FAINT, 13);
     if (bp.size >= 0) fact(craftWords(tr(L"  S")) + std::to_wstring(bp.size), K::Style::Count, COL_TEXT_DIM, 8);
     if (bp.grade) fact(std::wstring(1, (wchar_t)bp.grade), K::Style::Count, COL_TEXT_DIM, 6);
     if (bp.itemClass >= 0) fact(toW(CRAFT_CLASSES[bp.itemClass]), K::Style::Small, COL_TEXT_FAINT, 8);

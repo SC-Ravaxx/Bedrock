@@ -1155,6 +1155,9 @@ all	alle
 # src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail
 RESULT	ERGEBNIS
 
+# src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail
+\s stock	\s Standard
+
 # src/gui/BlueprintsRecipe.cpp  MinerGUI::paintQualityInfo
 Slot\s	Slot\s
 

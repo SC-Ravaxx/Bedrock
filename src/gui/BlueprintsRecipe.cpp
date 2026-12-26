@@ -112,7 +112,7 @@ float drawCraftResult(Gdiplus::Graphics& g, float px, float x, float y, float w,
     K::panelHead(g, px, x, y, w, K::Icon::Check, tr(L"RESULT"));
     for (size_t i = 0; i < stats.size(); i++) {
         const ValueChange& change = totals.at(stats[i]);
-        const std::wstring off = change.stock() ? std::wstring(tr(L"Stock")) : offStockText(change);
+        const std::wstring off = change.stock() ? MinerGUI::craftWords(tr(L"  stock")) : offStockText(change);
         K::keyValue(g, px, x + 16.0f * px + places[i].first,
                     y + (55.0f + (float)places[i].second * RESULT_ROW) * px, off, toW(CRAFT_STAT_NAMES[stats[i]]),
                     changeColour(change));
@@ -888,8 +888,8 @@ void MinerGUI::drawCraftPlaces(Gdiplus::Graphics& g, const CraftMaterial& mat, f
                             K::cut(g, px, first, K::Style::Small, end - moreW - x - scaleF(19)));
     const std::wstring note = toW(places[0].note);
     if (!note.empty()) {
-        const std::wstring shown = K::cut(g, px, note, K::Style::Small, end - moreW - at - scaleF(5));
-        if (!shown.empty()) at = K::text(g, px, at + scaleF(5), base, shown, K::Style::Small, COL_TEXT_FAINT);
+        const std::wstring shown = K::cut(g, px, note, K::Style::Small, end - moreW - at - scaleF(8));
+        if (!shown.empty()) at = K::text(g, px, at + scaleF(8), base, shown, K::Style::Small, COL_TEXT_FAINT);
     }
     if (more.empty()) return;
     const Gdiplus::RectF hit(at + scaleF(10), base - scaleF(15), moreW, scaleF(22));
@@ -1231,16 +1231,9 @@ void MinerGUI::paintQualityInfo(Gdiplus::Graphics& g, int cw, const Gdiplus::Rec
         // the sum, and what it comes to
         const std::wstring left = L"(" + sum + L") / " + countText(total) + L" =";
         const std::wstring result = std::to_wstring(avg) + L" \u00B7 " + (wchar_t)craftQualityGrade(avg);
-        const float base = std::round(y + scaleF(3) + fontAscent(numFont));
-        g.DrawString(left.c_str(), -1, &textFont, Gdiplus::PointF(colX[0], std::round(base - fontAscent(textFont))),
-                     &dimBrush);
-        // where the "=" ends: a measured line runs 3 % and a third of an em
-        // wider than its letters
-        const float em = scaleF(Type::BODY);
-        const float leftEnd = colX[0] + em / 6.0f + (width(left, textFont) - em / 3.0f) / 1.03f;
-        g.DrawString(result.c_str(), -1, &numFont,
-                     Gdiplus::PointF(leftEnd + scaleF(5) - em / 6.0f, std::round(base - fontAscent(numFont))),
-                     &accentBrush);
+        const float px = scaleF(1.0f), base = std::round(y + scaleF(3) + fontAscent(numFont));
+        const float end = K::text(g, px, colX[0], base, left, K::Style::Body, COL_TEXT_DIM);
+        K::text(g, px, end + scaleF(12), base, result, K::Style::Number, COL_ACCENT);   // (Linux sets letters wider)
     }
     y += rowH;
     {
