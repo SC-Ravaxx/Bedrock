@@ -4046,6 +4046,49 @@ private:
     bool startTypedNote();
     void startNaming(int mode, const std::wstring& initial);
     void commitNaming();
+    // ---- Cockpit: the notes window ----
+public:
+    // A translated line's words without the separators at its ends ("  ·  unsaved" -> "unsaved")
+    static std::wstring noteBare(const std::wstring& words);
+    static std::vector<std::wstring> noteParts(const std::wstring& line);   // ...what stands between its dots
+    // --screenshot only: the info card under its mark; the first folder picked, its delete armed; the left column
+    // moved by `by`
+    void noteInfoForShot(bool on);
+    void pickNoteFolderForShot();
+    void scrollNotesForShot(float by);
+    // How the last import left the foot: result, note and reason, apart (self-test)
+    std::wstring noteSaidForCheck() const { return noteNoticeHead_ + L"|" + noteNoticeName_ + L"|" + noteNotice_; }
+    struct NotePanel { float top = 0, height = 0; };
+    // The left column's panels, one a folder, by the rows each shows (0: shut or empty)
+    static std::vector<NotePanel> noteTreeLayout(const std::vector<int>& rows, float s);
+    static float noteScrolled(float scroll, float content, float view);   // kept inside what there is
+    // ...moved as little as it takes for `height` from `top` to be seen
+    static float noteRevealed(float scroll, float top, float height, float view);
+
+private:
+    void drawNoteFoot(Gdiplus::Graphics& g, int cw, int ch);
+    void drawNoteResult(Gdiplus::Graphics& g, int cw, int ch);
+    void clearNoteNotice() {
+        noteNotice_.clear();
+        noteNoticeHead_.clear();
+        noteNoticeName_.clear();
+    }
+    std::wstring noteNoticeHead_;   // the result in a fixed word ("Nothing was imported"), "" none
+    std::wstring noteNoticeName_;   // ...the note it was about; noteNotice_ then says why
+    void drawNoteMediaInfo(Gdiplus::Graphics& g, const Gdiplus::RectF& mark, float left, float width);
+    void drawNoteTree(Gdiplus::Graphics& g, float top, float bottom);
+    void drawNoteFolder(Gdiplus::Graphics& g, int folder, float y, float h);
+    void drawNoteTrash(Gdiplus::Graphics& g, float y, float h, const Gdiplus::RectF& view);
+    Gdiplus::RectF drawNoteDanger(Gdiplus::Graphics& g, float xr, float mid, const std::wstring& word);
+    void noteHit(const Gdiplus::RectF& r, int kind, int value);
+    int noteHitAt(const POINT& at) const;
+    void trackNoteHover(HWND hwnd, LPARAM lParam);
+    bool scrollNotesTree(const MSG& msg);
+    float noteScroll_ = 0;
+    bool noteReveal_ = false;      // the picked folder or note is to be brought into view
+    Gdiplus::RectF noteColumn_;    // what of the left column scrolls
+    POINT hoverNotes_ = {-1, -1};
+    Gdiplus::RectF noteInfo_;      // the info mark of an empty media rail, where it was last drawn
     static LRESULT CALLBACK NotesProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
     LRESULT handleNotesMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
     static std::string fromW(const std::wstring& s);

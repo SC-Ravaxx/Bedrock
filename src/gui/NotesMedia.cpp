@@ -1,5 +1,6 @@
 // Pictures kept with a note: pasting and adding them, the rail of pictures
 // beside the note, and the window that shows one picture without leaving Bedrock.
+#include "Cockpit.h"
 #include "GuiInternal.h"
 #include "Lang.h"
 
@@ -222,148 +223,161 @@ static void notesRoundCorners(Gdiplus::Graphics& g, const Gdiplus::RectF& r, flo
     g.FillPath(&brush, &corners);
 }
 
-// The rail: a heading that folds it away, the two ways in, and what the note
-// holds. Newest at the top, the way the note list itself is ordered.
+namespace {
+
+// The media panel, px at 100 % from its top edge or its sides (mockup_notes_cockpit.py)
+constexpr float MEDIA_SIDE = 12.0f;        // the buttons and the pictures from the panel's edges
+constexpr float MEDIA_BUTTONS = 57.0f;     // the two buttons' middle
+constexpr float MEDIA_BUTTON_W = 88.0f;    // each of them, while its word fits
+constexpr float MEDIA_HINT = 87.0f;        // the hint's first baseline ...
+constexpr float MEDIA_LINE = 15.0f;        // ...and the step to its next
+constexpr float MEDIA_HINT_ROOM = 156.0f;  // its width: the sheet keeps "Snipping Tool" together
+constexpr float MEDIA_RULE = 116.0f;       // the line under a two-line hint
+
+// The x that takes a picture out of its note: 8 px, today's glyph (mockup cand_remove)
+void drawNoteRemoveCross(Gdiplus::Graphics& g, float s, float cx, float cy, const Gdiplus::Color& colour) {
+    Gdiplus::Pen pen(colour, 1.5f * s);
+    pen.SetStartCap(Gdiplus::LineCapRound);
+    pen.SetEndCap(Gdiplus::LineCapRound);
+    const float half = 4.0f * s;
+    g.DrawLine(&pen, cx - half, cy - half, cx + half, cy + half);
+    g.DrawLine(&pen, cx - half, cy + half, cx + half, cy - half);
+}
+
+}  // namespace
+
+// The rail: a panel whose head folds it away, the two ways in, and what the note holds. Newest at the top, the way
+// the note list itself is ordered.
 void MinerGUI::drawMediaRail(Gdiplus::Graphics& g, float x, float top, float bottom) {
-    Gdiplus::Font headFont(&textFamily(), scaleF(Type::LABEL), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-    Gdiplus::Font subFont(&textFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font buttonFont(&markFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font smallButtonFont(&markFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::SolidBrush dimBrush(COL_TEXT_DIM);
-    Gdiplus::SolidBrush faintBrush(COL_TEXT_FAINT);
-    Gdiplus::SolidBrush accentBrush(COL_ACCENT);
-    Gdiplus::StringFormat centred;
-    centred.SetAlignment(Gdiplus::StringAlignmentCenter);
-    centred.SetLineAlignment(Gdiplus::StringAlignmentCenter);
+    namespace K = cockpit;
+    const float px = scaleF(1.0f), w = mediaRailWidth(), pad = K::PANEL_PAD * px;
+    K::panel(g, px, x, top, w, bottom - top);
 
-    const Gdiplus::RectF rail(x, top, mediaRailWidth(), bottom - top);
-    fillRoundRect(g, rail, scaleF(R_CARD), COL_CARD);
-    cardLight(g, rail, scaleF(R_CARD), scaleF(44));
-    cardEdge(g, rail, scaleF(R_CARD));
-
-    // The fold, as a chevron pointing the way the rail will go: out to the
-    // left while it is folded, back to the right while it is open
-    auto fold = [&](float cx, float cy, bool pointsLeft) {
-        Gdiplus::Pen pen(COL_TEXT_DIM, scaleF(1.6f));
-        pen.SetStartCap(Gdiplus::LineCapRound);
-        pen.SetEndCap(Gdiplus::LineCapRound);
-        pen.SetLineJoin(Gdiplus::LineJoinRound);
-        const float half = scaleF(4), dx = (pointsLeft ? -0.55f : 0.55f) * half;
-        const Gdiplus::PointF pts[3] = {Gdiplus::PointF(cx - dx, cy - half), Gdiplus::PointF(cx + dx, cy),
-                                        Gdiplus::PointF(cx - dx, cy + half)};
-        g.DrawLines(&pen, pts, 3);
-    };
-
-    // Folded: a strip with the word running down it, and how many there are
-    // on a quiet badge under it - the one thing a folded rail has to say.
-    // Not amber: a count of pictures is not a choice, and a loud disc would
-    // read as something unread waiting.
+    // Folded: a strip with the word running down it, and how many there are on a quiet badge under it - the one
+    // thing a folded rail has to say. Not amber: a count of pictures is not a choice.
     if (!notesMediaOpen_) {
+        const std::wstring word = K::caps(tr(L"MEDIA"));
+        const float wordTop = top + scaleF(34), long_ = K::textWidth(g, px, word, K::Style::Head);
+        K::chevron(g, px, x + w / 2, top + scaleF(17), K::Direction::Left);
         const Gdiplus::GraphicsState saved = g.Save();
-        g.TranslateTransform(rail.X + rail.Width / 2, rail.Y + scaleF(34));
+        g.TranslateTransform(x + w / 2 - scaleF(4), wordTop);
         g.RotateTransform(90.0f);
-        g.DrawString(tr(L"MEDIA"), -1, &headFont, Gdiplus::PointF(0, -scaleF(6)),
-                     media_.empty() ? &faintBrush : &dimBrush);
+        K::text(g, px, 0.0f, 0.0f, word, K::Style::Head, COL_TEXT_DIM);
         g.Restore(saved);
-        fold(rail.X + rail.Width / 2, rail.Y + scaleF(16), true);
         if (!media_.empty()) {
-            Gdiplus::RectF word;
-            g.MeasureString(tr(L"MEDIA"), -1, &headFont, Gdiplus::PointF(0, 0), &word);
-            const std::wstring count = std::to_wstring(media_.size());
             const float d = scaleF(16);
-            const Gdiplus::RectF badge(rail.X + (rail.Width - d) / 2, rail.Y + scaleF(34) + word.Width + scaleF(6),
-                                       d, d);
+            const Gdiplus::RectF badge(x + (w - d) / 2, wordTop + long_ + scaleF(6), d, d);
             fillRoundRect(g, badge, d / 2, COL_CARD_HI);
-            g.DrawString(count.c_str(), -1, &headFont, badge, &centred, &dimBrush);
+            K::text(g, px, x + w / 2, badge.Y + scaleF(12), std::to_wstring(media_.size()), K::Style::Count,
+                    COL_TEXT_DIM, K::Align::Centre);
         }
-        noteHits_.push_back({rail, 20, 0});
+        noteHit(Gdiplus::RectF(x, top, w, bottom - top), 20, 0);
         return;
     }
 
-    const float left = rail.X + scaleF(12);
-    const float right = rail.GetRight() - scaleF(12);
-    float y = rail.Y + scaleF(10);
-    {
-        const std::wstring text =
-            media_.empty() ? std::wstring(tr(L"MEDIA")) : tr(L"MEDIA  ·  ") + std::to_wstring(media_.size());
-        g.DrawString(text.c_str(), -1, &headFont, Gdiplus::PointF(left, y + scaleF(4)), &faintBrush);
-        fold(right - scaleF(4), y + scaleF(10), false);
-        noteHits_.push_back({Gdiplus::RectF(rail.X, rail.Y, rail.Width, scaleF(26)), 20, 0});
-    }
-    y += scaleF(28);
+    K::HeadParts parts;
+    if (!media_.empty()) parts.right = std::to_wstring(media_.size());
+    parts.rightColour = COL_TEXT_DIM;
+    parts.fold = K::Fold::Closed;   // the chevron points where the rail will go
+    noteHit(K::panelHead(g, px, x, top, w, K::Icon::Image, tr(L"MEDIA"), parts).band, 20, 0);
 
-    {
-        const float gap = scaleF(6);
-        const float wide = (right - left - gap) / 2.0f;
-        auto button = [&](const wchar_t* label, int kind, int index) {
-            const Gdiplus::RectF box(left + index * (wide + gap), y, wide, scaleF(24));
-            drawButton(g, box, label, buttonFont, ButtonKind::Secondary, false, scaleF(R_CONTROL));
-            noteHits_.push_back({box, kind, 0});
-        };
-        button(tr(L"Paste"), 21, 0);
-        button(tr(L"Add file"), 22, 1);
+    // 88 px each; a word that asks for more takes it from the other one's air
+    const float inner = w - 2 * MEDIA_SIDE * px, mid = top + MEDIA_BUTTONS * px;
+    const float paste = K::buttonWidth(g, px, tr(L"Paste")), add = K::buttonWidth(g, px, tr(L"Add file"));
+    const bool fits = paste <= MEDIA_BUTTON_W * px && add <= MEDIA_BUTTON_W * px;
+    const float spare = (inner - scaleF(6) - paste - add) / 2;
+    K::Button look;
+    look.hover = hoverNotes_;
+    look.w = fits ? MEDIA_BUTTON_W * px : paste + spare;
+    noteHit(K::button(g, px, x + MEDIA_SIDE * px + look.w, mid, tr(L"Paste"), look), 21, 0);
+    look.w = fits ? MEDIA_BUTTON_W * px : add + spare;
+    noteHit(K::button(g, px, x + w - MEDIA_SIDE * px, mid, tr(L"Add file"), look), 22, 0);
+
+    // What the last paste or pick came to, else how to paste: broken where the rail is too narrow for one line
+    const Gdiplus::Font small_ = K::font(K::Style::Small, px);
+    const std::vector<std::wstring> hint = fittedRows(fitLines(
+        g, mediaNotice_.empty() ? std::wstring(tr(L"Ctrl+V pastes from the Snipping Tool")) : mediaNotice_, small_,
+        MEDIA_HINT_ROOM * px));
+    float base = top + MEDIA_HINT * px;
+    for (const std::wstring& line : hint) {
+        K::text(g, px, x + pad, base, line, K::Style::Small, mediaNotice_.empty() ? COL_TEXT_DIM : COL_ACCENT);
+        base += MEDIA_LINE * px;
     }
-    y += scaleF(30);
-    if (!mediaNotice_.empty()) {
-        g.DrawString(mediaNotice_.c_str(), -1, &subFont,
-                     Gdiplus::RectF(left, y, right - left, scaleF(30)), nullptr, &accentBrush);
-    } else {
-        // two lines where the rail is too narrow for one
-        g.DrawString(tr(L"Ctrl+V pastes from the Snipping Tool"), -1, &subFont,
-                     Gdiplus::RectF(left, y, right - left, scaleF(30)), nullptr, &faintBrush);
-    }
-    y += scaleF(34);
+    const float rule = (std::max)(top + MEDIA_RULE * px, base - scaleF(1));
 
     if (media_.empty()) {
-        g.DrawString(tr(L"No media yet. Media stays with the note "
-                     L"when it is renamed, moved or deleted."),
-                     -1, &subFont, Gdiplus::RectF(left, y, right - left, scaleF(60)), nullptr,
-                     &faintBrush);
+        K::rowRule(g, px, x, rule, w);
+        const float after = K::text(g, px, x + pad, rule + scaleF(24), tr(L"No media yet."), K::Style::Small,
+                                    COL_TEXT_DIM);
+        const float cx = after + scaleF(13), cy = rule + scaleF(20), half = scaleF(8);
+        const bool hot = Gdiplus::RectF(cx - half, cy - half, 2 * half, 2 * half)
+                             .Contains((float)hoverNotes_.x, (float)hoverNotes_.y);
+        const Gdiplus::RectF mark = K::infoMark(g, px, cx, cy, hot ? COL_ACCENT : COL_TEXT_FAINT);
+        noteInfo_ = mark;
+        noteHit(mark, 25, 0);
+        if (hot) drawNoteMediaInfo(g, mark, x + scaleF(8), w - scaleF(16));
         return;
     }
 
+    const float left = x + MEDIA_SIDE * px;
+    float y = rule - scaleF(3);
     for (size_t i = 0; i < media_.size(); i++) {
         const auto& item = media_[i];
-        const float wide = right - left;
-        const float high = item.thumb ? wide * (float)item.thumb->GetHeight() /
-                                            (float)item.thumb->GetWidth()
+        const float high = item.thumb ? inner * (float)item.thumb->GetHeight() / (float)item.thumb->GetWidth()
                                       : scaleF(40);
-        if (y + high + scaleF(20) > rail.GetBottom() - scaleF(6)) {
+        if (y + high + scaleF(26) > bottom - scaleF(6)) {
             const std::wstring more = L"+" + std::to_wstring((int)(media_.size() - i)) +
                                       tr(L" more in the note's folder");
-            g.DrawString(more.c_str(), -1, &subFont,
-                         Gdiplus::RectF(left, y, wide, scaleF(28)), nullptr, &faintBrush);
+            float line = y + scaleF(12);
+            for (const std::wstring& row : fittedRows(fitLines(g, more, small_, w - 2 * pad))) {
+                K::text(g, px, x + pad, line, row, K::Style::Small, COL_TEXT_FAINT);
+                line += MEDIA_LINE * px;
+            }
             break;
         }
-        const Gdiplus::RectF frame(left, y, wide, high);
+        const Gdiplus::RectF frame(left, y, inner, high);
         if (item.thumb) {
             g.DrawImage(item.thumb.get(), frame);
-            notesRoundCorners(g, frame, scaleF(R_CONTROL), COL_CARD);
-            strokeRoundRect(g, frame, scaleF(R_CONTROL), COL_GLASS_RIM);
+            notesRoundCorners(g, frame, scaleF(R_CARD), K::panelFace());
+            strokeRoundRect(g, frame, scaleF(R_CARD), COL_GLASS_RIM);
         } else {
-            fillRoundRect(g, frame, scaleF(R_CONTROL), COL_CARD_HI);
-            g.DrawString(tr(L"Cannot be displayed"), -1, &subFont, frame, &centred, &faintBrush);
+            fillRoundRect(g, frame, scaleF(R_CARD), COL_CARD_HI);
+            K::text(g, px, x + w / 2, y + high / 2 + scaleF(4), tr(L"Cannot be displayed"), K::Style::Small,
+                    COL_TEXT_FAINT, K::Align::Centre);
         }
-        noteHits_.push_back({frame, 23, (int)i});
-        g.DrawString(item.when.c_str(), -1, &subFont,
-                     Gdiplus::PointF(left + scaleF(2), y + high + scaleF(5)), &faintBrush);
+        noteHit(frame, 23, (int)i);
+        const float dated = y + high + scaleF(18);
+        K::iconValue(g, px, x + pad, dated, K::Icon::Clock, item.when);
         // The cross, and while it is armed the word for what it will do
-        const bool armed = (mediaConfirm_ == (int)i);
-        const float crossW = armed ? scaleF(66) : scaleF(18);
-        const Gdiplus::RectF cross(right - crossW, y + high + scaleF(3), crossW, scaleF(18));
-        if (armed) {
-            drawButton(g, cross, tr(L"Remove?"), smallButtonFont, ButtonKind::Danger, false, scaleF(R_CONTROL));
+        if (mediaConfirm_ == (int)i) {
+            noteHit(drawNoteDanger(g, x + w - MEDIA_SIDE * px, dated - scaleF(4), tr(L"Remove?")), 24, (int)i);
         } else {
-            // drawn, like the chevrons, so it sits true in its box
-            Gdiplus::Pen pen(COL_TEXT_FAINT, scaleF(1.3f));
-            pen.SetStartCap(Gdiplus::LineCapRound);
-            pen.SetEndCap(Gdiplus::LineCapRound);
-            const float cx = cross.X + cross.Width / 2, cy = cross.Y + cross.Height / 2, h = scaleF(3.0f);
-            g.DrawLine(&pen, cx - h, cy - h, cx + h, cy + h);
-            g.DrawLine(&pen, cx - h, cy + h, cx + h, cy - h);
+            const float cx = x + w - pad - scaleF(4), cy = dated - scaleF(4), half = scaleF(9);
+            const Gdiplus::RectF cross(cx - half, cy - half, 2 * half, 2 * half);
+            const bool hot = cross.Contains((float)hoverNotes_.x, (float)hoverNotes_.y);
+            drawNoteRemoveCross(g, px, cx, cy, hot ? COL_TEXT : COL_TEXT_DIM);
+            noteHit(cross, 24, (int)i);
         }
-        noteHits_.push_back({cross, 24, (int)i});
-        y += high + scaleF(24);
+        y = dated + scaleF(14);
+    }
+}
+
+// What stands behind the info mark of an empty rail: a card under it, inside the rail
+void MinerGUI::drawNoteMediaInfo(Gdiplus::Graphics& g, const Gdiplus::RectF& mark, float left, float width) {
+    namespace K = cockpit;
+    const float px = scaleF(1.0f);
+    const std::vector<std::wstring> rows = fittedRows(
+        fitLines(g, tr(L"Media stays with the note when it is renamed, moved or deleted."),
+                 K::font(K::Style::Small, px), width - scaleF(16)));
+    const Gdiplus::RectF card(left, mark.GetBottom() + scaleF(6), width,
+                              (float)rows.size() * MEDIA_LINE * px + scaleF(12));
+    dropShadow(g, card, scaleF(R_CONTROL), scaleF(10));
+    fillRoundRect(g, card, scaleF(R_CONTROL), COL_CARD_HI);
+    strokeRoundRect(g, card, scaleF(R_CONTROL), K::boxInk());
+    float base = card.Y + scaleF(17);
+    for (const std::wstring& row : rows) {
+        K::text(g, px, card.X + scaleF(8), base, row, K::Style::Small, COL_TEXT);
+        base += MEDIA_LINE * px;
     }
 }
 

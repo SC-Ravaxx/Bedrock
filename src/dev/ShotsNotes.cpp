@@ -47,6 +47,10 @@ void ShotRun::shootNotes() {
     gui.openNoteForShot();
     pump();
     shoot(gui.notesHandle(), "notes.png", true);
+    gui.noteInfoForShot(true);
+    pump();
+    shoot(gui.notesHandle(), "notes_info.png", true);
+    gui.noteInfoForShot(false);
     // ...and the media rail with something on it. A picture this run has
     // already written is used, so the shot needs nothing from outside.
     {
@@ -141,6 +145,29 @@ void ShotRun::shootNotes() {
     gui.startNamingForShot();
     pump();
     shoot(gui.notesHandle(), "notes_naming.png", true);
+    shootNotesStates();
+}
+
+// A folder picked with nothing open and its delete armed; then an import that worked, big enough that the left
+// column scrolls
+void ShotRun::shootNotesStates() {
+    gui.pickNoteFolderForShot();
+    pump();
+    shoot(gui.notesHandle(), "notes_folder.png", true);
+    const std::filesystem::path many = data / "import_many.txt";
+    {
+        std::ofstream out(many, std::ios::binary);
+        out << "BEDROCK NOTES 1\n";
+        for (int i = 1; i <= 13; i++) {
+            out << "NOTE\tSurveys\tSurvey " << (i < 10 ? "0" : "") << i << "\t1\nRocks seen on the day side.\n";
+        }
+    }
+    gui.importForShot(many.wstring());
+    pump();
+    shoot(gui.notesHandle(), "notes_done.png", true);
+    gui.scrollNotesForShot(5000.0f);
+    pump();
+    shoot(gui.notesHandle(), "notes_scrolled.png", true);
 }
 
 }  // namespace SCMiner::dev_detail

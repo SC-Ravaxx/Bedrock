@@ -305,6 +305,43 @@ void checkTranslateLink(bool& allPassed) {
                                 "folder on GitHub; a click on a chip opens nothing");
 }
 
+// The Notes window in the Cockpit look: where the left column's panels stand, and how far it scrolls
+void checkNotesLook(bool& allPassed) {
+    using SCMiner::MinerGUI;
+    const auto at = MinerGUI::noteTreeLayout({1, 0, 2}, 1.0f);
+    allPassed &= check(at.size() == 3 && at[0].height == 85.0f && at[1].height == 34.0f && at[2].height == 129.0f &&
+                           at[1].top == 97.0f && at[2].top == 143.0f,
+                       "Notes: a folder's panel is its head and 44 px a note, 34 px shut, 12 px apart");
+    allPassed &= check(MinerGUI::noteScrolled(500.0f, 800.0f, 540.0f) == 260.0f &&
+                           MinerGUI::noteScrolled(-44.0f, 800.0f, 540.0f) == 0.0f &&
+                           MinerGUI::noteScrolled(44.0f, 300.0f, 540.0f) == 0.0f,
+                       "Notes: the left column scrolls no further than its content");
+    allPassed &= check(MinerGUI::noteRevealed(0.0f, 600.0f, 44.0f, 540.0f) == 104.0f &&
+                           MinerGUI::noteRevealed(300.0f, 97.0f, 34.0f, 540.0f) == 97.0f &&
+                           MinerGUI::noteRevealed(50.0f, 143.0f, 44.0f, 540.0f) == 50.0f,
+                       "Notes: the picked note is scrolled into view, and no more than that");
+    allPassed &= check(MinerGUI::noteBare(L"  \u00B7  unsaved") == L"unsaved" &&
+                           MinerGUI::noteBare(L" - Nothing was imported") == L"Nothing was imported" &&
+                           MinerGUI::noteBare(L"Nothing could be written - ") == L"Nothing could be written" &&
+                           MinerGUI::noteBare(L"  \u00B7  ").empty(),
+                       "Notes: a line's words stand without the separators that joined them");
+    const auto hints = MinerGUI::noteParts(L"Type  \u00B7  Drag  \u00B7  Link it");
+    allPassed &= check(hints == std::vector<std::wstring>{L"Type", L"Drag", L"Link it"} &&
+                           MinerGUI::noteParts(L"No dot here") == std::vector<std::wstring>{L"No dot here"},
+                       "Notes: the foot's hints are the parts between their dots");
+    // a refused import: what happened, which note and why stand apart for the foot's strip
+    const std::filesystem::path bad = std::filesystem::temp_directory_path() / "bedrock_selftest_notes_refused.txt";
+    std::ofstream(bad, std::ios::binary) << "BEDROCK NOTES 1\nNOTE\tRoutes\tShared by a friend\t2\n"
+                                            "Try the far side first.\nThe [[Quantanium]] there.\n";
+    const auto gui = std::make_unique<MinerGUI>();
+    gui->importForShot(bad.wstring());
+    std::error_code ec;
+    std::filesystem::remove(bad, ec);
+    allPassed &= check(gui->noteSaidForCheck() == L"Nothing was imported|Shared by a friend|Line 2: [[Quantanium]] "
+                                                  L"is not a known ore, location or recipe",
+                       "Notes: a refused import says the result, the note and the reason apart");
+}
+
 void checkNotes(bool& allPassed) {
     // --- Notes out to a file and back in: the format has to survive a note
     //     that talks about the format ---
