@@ -2479,16 +2479,23 @@ private:
     void drawShopsPage(Gdiplus::Graphics& g, int cw, int ch);
     void pressShops(HWND hwnd, float px, float py);
     // What a shop list's row shows on the Gear and the Shops page alike
-    // (ShopRows.cpp): the nearest shop's price at the right with "aUEC", both
-    // on `baseline`, and where it begins; the line of the nearest places in
-    // `box`, dim where `lit` says the pointer is on its words, and where they
-    // are; every shop in a panel, `shopPanelHeight` tall, and where its Less
-    // takes a click; and the fades where a list goes on above `view` or below
-    // `bottom`
-    float drawShopPrice(Gdiplus::Graphics& g, double price, float right, float baseline, const Gdiplus::Font& priceFont,
-                        const Gdiplus::Font& unitFont);
-    Gdiplus::RectF drawShopLine(Gdiplus::Graphics& g, const std::vector<ShopInOrder>& shops, const Gdiplus::RectF& box,
-                                const Gdiplus::Font& font, const std::function<bool(const Gdiplus::RectF&)>& lit);
+    // (ShopRows.cpp): the nearest shop's price ending at `right` on
+    // `baseline`, and where it begins; the line of the nearest places from
+    // `x`, `room` wide, brighter where `lit` says the pointer is on its words
+    // (gives back where they are; no shop known: says so); every shop in a
+    // table, `shopPanelHeight` tall, and where its Less takes a click; and
+    // the fades where a list goes on above `view` or below `bottom`
+    static constexpr float SHOP_PRICE_COLUMN = 62.0f;   // px at 100 %: what a list keeps at its right for the price
+    // ...and where such a row's lines stand, px at 100 % (gear_shops_cockpit)
+    struct ShopRow {
+        static constexpr float TWO_LINES = 48.0f;   // a name's line and the shop line
+        static constexpr float ONE_LINE = 30.0f;    // a name's line alone
+        static constexpr float NAME_BASE = 20.0f, LINE_BASE = 39.0f;
+        static constexpr float TABLE_TOP = 32.0f, TABLE_UNDER = 6.0f, TABLE_SIDE = 8.0f;   // an unfolded row's shops
+    };
+    float drawShopPrice(Gdiplus::Graphics& g, double price, float right, float baseline);
+    Gdiplus::RectF drawShopLine(Gdiplus::Graphics& g, const std::vector<ShopInOrder>& shops, const std::string& item,
+                                float x, float base, float room, const std::function<bool(const Gdiplus::RectF&)>& lit);
     float shopPanelHeight(size_t shops) const;
     Gdiplus::RectF drawShopPanel(Gdiplus::Graphics& g, const std::vector<ShopInOrder>& shops,
                                  const Gdiplus::RectF& panel, const std::function<bool(const Gdiplus::RectF&)>& lit);

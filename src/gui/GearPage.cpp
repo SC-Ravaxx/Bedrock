@@ -1,20 +1,38 @@
 // The Gear page: where to buy heads, modules and gadgets, nearest shop
 // first, with the ship picker on top. Fitting is done in the Edit ship card.
-#include "GuiInternal.h"
+#include "Cockpit.h"
 #include "Lang.h"
 
 namespace SCMiner {
 
+namespace K = cockpit;
+
+namespace {
+
+// The page's places, px at 100 % (gear_shops_cockpit)
+constexpr float SHIP_PANEL_H = 77.0f;
+constexpr float SHIP_MID = 22.0f;      // the field's and Edit ship's middle under the head
+constexpr float SHIP_FIELD_W = 244.0f;
+constexpr float PART_GAP = 8.0f;       // ship panel, tabs, list panel
+constexpr float TABS_H = 28.0f;        // today's tab row
+constexpr float ROWS_TOP = K::HEAD_H + 2.0f + K::LABEL_ROW;   // head, its rule, the column labels
+constexpr float PANEL_FOOT = 4.0f;     // under the last row ...
+constexpr float MARKED_FOOT = 10.0f;   // ...one with a ground of its own stays clear of the cut corner
+constexpr float MARK_AT = 11.0f, MARK_UP = 4.5f;   // the i: from the name's end, over its baseline
+constexpr float NAME_GAP = 8.0f;       // between a name and what follows it
+constexpr float MARK_ROOM = MARK_AT + 6.0f;
+// Power, Range and Slots: each column at least this wide, or its label and a gap
+constexpr float RANGE_COLUMN = 50.0f, SLOTS_COLUMN = 44.0f, LABEL_GAP = 10.0f, PRICE_GAP = 14.0f;
+
+}  // namespace
+
 // ---- the Gear page --------------------------------------------------------
 // A page of the main window, right of the rail (RailItem::Gear). At its head
 // the ship as the scan page has it - the same field drops the same list of
-// fits, Edit ship opens the same sheet - with its heads and a chip for each
-// module slot of the one shown: a click picks the slot, an x empties it.
+// fits, Edit ship opens the same sheet.
 // Under it the laser heads the ship takes, the modules and the gadgets, each
 // with what the nearest shop asks and which shops are nearest, as UEX's
-// community lists them (WhereToBuy.h). Fit on a head does what a click on
-// its row in Edit ship does; a module's Swap or Fit puts it into the slot
-// picked; a gadget's Fit does what a click on it in Edit ship does.
+// community lists them (WhereToBuy.h).
 
 void MinerGUI::showGearPage() {
     closeOtherSheets(gearPage_);   // the scan page's lists and cards go
@@ -80,91 +98,57 @@ void MinerGUI::pressShipPicker(float px, float py) {
     setShipPickerOpen(false);   // anywhere else closes it
 }
 
-// The small i behind a gadget's name: a ring, and the letter drawn in it as
-// shapes - a face would set it by its box, not its ink, off the middle
-static void drawInfoMark(Gdiplus::Graphics& g, const Gdiplus::RectF& r, const Gdiplus::Color& ink) {
-    const float s = r.Width / 12.0f;
-    Gdiplus::Pen ring(ink, 1.1f * s);
-    g.DrawEllipse(&ring, r.X + 0.55f * s, r.Y + 0.55f * s, r.Width - 1.1f * s, r.Height - 1.1f * s);
-    Gdiplus::SolidBrush brush(ink);
-    const float cx = r.X + r.Width / 2, cy = r.Y + r.Height / 2;
-    g.FillEllipse(&brush, cx - 0.85f * s, cy - 3.6f * s, 1.7f * s, 1.7f * s);
-    g.FillRectangle(&brush, cx - 0.75f * s, cy - 1.0f * s, 1.5f * s, 4.4f * s);
-}
-
 void MinerGUI::drawGearPage(Gdiplus::Graphics& g, int cw, int ch) {
-    Gdiplus::Font labelFont(&textFamily(), scaleF(Type::LABEL), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
     Gdiplus::Font fieldFont(&markFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font nameFont(&markFamily(), scaleF(Type::STRONG), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     Gdiplus::Font smallFont(&textFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font priceFont(&numeralFamily(), scaleF(Type::NUMBER), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
     Gdiplus::Font figureFont(&numeralFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     Gdiplus::SolidBrush textBrush(COL_TEXT);
     Gdiplus::SolidBrush dimBrush(COL_TEXT_DIM);
     Gdiplus::SolidBrush faintBrush(COL_TEXT_FAINT);
     Gdiplus::SolidBrush greenBrush(COL_GREEN);
-    Gdiplus::StringFormat oneLine;
-    oneLine.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-    oneLine.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
-    Gdiplus::StringFormat middle;
-    middle.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-    middle.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-    middle.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
-    Gdiplus::StringFormat rightMiddle;
-    rightMiddle.SetAlignment(Gdiplus::StringAlignmentFar);
-    rightMiddle.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-    rightMiddle.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-    Gdiplus::StringFormat centred;
-    centred.SetAlignment(Gdiplus::StringAlignmentCenter);
-    centred.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-    centred.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
 
     gearHits_.clear();
     const float px = scaleF(1.0f);
     const float M = (float)scale(MARGIN);
     const float cardX = M - scaleF(6), cardW = (float)cw - 2 * M + scaleF(12);
-    const float left = M + scaleF(6), right = (float)cw - M - scaleF(6), wide = right - left;
+    const float left = cardX + K::PANEL_PAD * px, right = cardX + cardW - K::PANEL_PAD * px;
     const float radius = scaleF(R_CONTROL);
 
     // ---- the ship: its field and Edit ship. What it carries is changed in
     // Edit ship, not here; the lists below mark it in green
     const float top = (float)scale(LY_CONTEXT);
-    const float fieldY = top + scaleF(26), fieldH = scaleF(28);
-    const Gdiplus::RectF shipCard(cardX, top, cardW, fieldY + fieldH + scaleF(16) - top);
-    mainscanCard(g, shipCard, px);
-
-    g.DrawString(tr(L"SHIP"), -1, &labelFont, Gdiplus::PointF(left, top + scaleF(10)), &faintBrush);
-    shipField_ = Gdiplus::RectF(left, fieldY, std::round(wide * 0.56f), fieldH);
-    mainscanField(g, shipField_, px, isHot(hoverMain_, shipField_), shipPickerOpen_, false);
+    K::panel(g, px, cardX, top, cardW, SHIP_PANEL_H * px);
+    const float shipMid = K::panelHead(g, px, cardX, top, cardW, K::Icon::Ship, tr(L"SHIP")).content + SHIP_MID * px;
     const std::wstring shipName = ship_ ? fitTitle() : std::wstring(tr(L"Select ship"));
-    g.DrawString(shipName.c_str(), -1, &fieldFont,
-                 Gdiplus::RectF(left + scaleF(11), fieldY, shipField_.Width - scaleF(35), fieldH), &middle,
-                 ship_ ? &textBrush : &faintBrush);
-    // Edit ship, as on the scan page: an outline in the quiet ink while
-    // there is no ship to edit
-    const float buttonW = scaleF(70);
-    loadoutButton_ = Gdiplus::RectF(right - buttonW, fieldY, buttonW, fieldH);
-    if (ship_) {
-        drawButton(g, loadoutButton_, tr(L"Edit ship"), fieldFont, ButtonKind::Secondary, isHot(hoverMain_, loadoutButton_),
-                   radius);
-    } else {
-        strokeRoundRect(g, loadoutButton_, radius, COL_BORDER);
-        g.DrawString(tr(L"Edit ship"), -1, &fieldFont, loadoutButton_, &centred, &faintBrush);
-    }
+    shipField_ = K::dropdown(g, px, left, shipMid, shipName,
+                             {.w = SHIP_FIELD_W * px, .empty = !ship_, .open = shipPickerOpen_, .hover = hoverMain_});
+    loadoutButton_ = K::button(g, px, right, shipMid, tr(L"Edit ship"), {.off = !ship_, .hover = hoverMain_});
 
-    // ---- the list: the laser heads the ship takes, the modules or the
-    // gadgets, each with what the nearest shop asks
+    // ---- the three lists: the laser heads the ship takes, the modules or
+    // the gadgets, each with what the nearest shop asks
     struct Row {
-        std::wstring name, effect, stats;
+        std::wstring name, effect;
+        std::wstring power, range, slots;   // a head's figures
         std::string item;      // its name at UEX
         int index = -1;        // in its table
-        bool fitted = false;   // on the ship: framed green
+        bool fitted = false;   // on the ship: marked green
         bool open = false;     // its shops unfolded under it
         std::vector<ShopInOrder> shops;   // one per place, the nearest first
         float pitch = 0;
     };
     const int tab = std::clamp(gearTab_, 0, 2);
     const bool headsList = tab == 0;
+    const float tabsY = top + (SHIP_PANEL_H + PART_GAP) * px;
+    {
+        std::vector<Segment> segs(3);
+        segs[0].text = tr(L"Laser heads");
+        segs[1].text = tr(L"Modules");
+        segs[2].text = tr(L"Gadgets");
+        segs[(size_t)tab].on = true;
+        const std::vector<Gdiplus::RectF> places =
+            drawSegmented(g, cardX, tabsY, TABS_H * px, segs, fieldFont, figureFont, scaleF(10), px, hoverMain_);
+        for (size_t k = 0; k < places.size(); k++) gearHits_.push_back({places[k], 0, (int)k, std::string()});
+    }
     // what the ship carries, on any of its heads: the one shown is
     // loadout_, the others as they were stored
     std::vector<const MiningLoadout*> carried;
@@ -181,10 +165,11 @@ void MinerGUI::drawGearPage(Gdiplus::Graphics& g, int cw, int ch) {
             r.name = toW(l.name);
             r.item = l.name;
             r.index = i;
-            wchar_t stats[96];
-            printInto(stats, 96, l.slots == 1 ? tr(L"%.0f  ·  %.0f m  ·  %d slot") : tr(L"%.0f  ·  %.0f m  ·  %d slots"),
-                          l.fracture, l.fullRange, l.slots);
-            r.stats = stats;
+            r.power = std::to_wstring((int)std::lround(l.fracture));
+            wchar_t metres[32];
+            printInto(metres, 32, tr(L"%.0f m"), l.fullRange);
+            r.range = metres;
+            r.slots = std::to_wstring((int)l.slots);
             for (const MiningLoadout* on : carried) r.fitted |= on->laser == &l;
             rows.push_back(std::move(r));
         }
@@ -219,52 +204,61 @@ void MinerGUI::drawGearPage(Gdiplus::Graphics& g, int cw, int ch) {
             rows.push_back(std::move(r));
         }
     }
-    // a row's height: its name, its figures under a head's, its shop line.
-    // Unfolded, the row keeps its own lines - ownH from where its frame
-    // starts, 6 over its name - and its shops go into a panel of their own
-    // under it (drawShopPanel)
-    const float ownH = scaleF(headsList ? 56.0f : 40.0f);
+    // a row's height: its name's line and, with the lists there, its shop
+    // line. Unfolded, its shops go into a table under the name's line
+    float priceW = 0;
     for (Row& r : rows) {
         if (gearShops_) r.shops = onePerPlace(nearestFirst(gearShops_->offersFor(r.item), whereSystem_, wherePlace_));
         r.open = !r.shops.empty() && r.item == gearOpen_;
-        r.pitch = r.open ? ownH + shopPanelHeight(r.shops.size()) + scaleF(14) : scaleF(headsList ? 66.0f : 49.0f);
+        r.pitch = r.open ? (ShopRow::TABLE_TOP + ShopRow::TABLE_UNDER) * px + shopPanelHeight(r.shops.size())
+                         : (gearShops_ ? ShopRow::TWO_LINES : ShopRow::ONE_LINE) * px;
+        if (!r.shops.empty()) {
+            priceW = (std::max)(priceW, K::textWidth(g, px, formatNumber((int)std::lround(r.shops.front().offer.price)),
+                                                     K::Style::Number));
+        }
     }
+    // the columns of a head's figures, from the price leftwards
+    const float slotsRight = right - (std::max)(SHOP_PRICE_COLUMN * px, priceW + PRICE_GAP * px);
+    const auto labelW = [&](const wchar_t* word) {
+        return K::textWidth(g, px, K::caps(word), K::Style::Label) + LABEL_GAP * px;
+    };
+    const float rangeRight = slotsRight - (std::max)(SLOTS_COLUMN * px, labelW(tr(L"Slots")));
+    const float powerRight = rangeRight - (std::max)(RANGE_COLUMN * px, labelW(tr(L"Range")));
 
-    // The card as tall as its rows, as far as the window's foot; what does
+    // The panel as tall as its rows, as far as the window's foot; what does
     // not fit is scrolled to (WM_MOUSEWHEEL), held to the list's length here
-    const float listTop = shipCard.GetBottom() + scaleF(12);
+    const float listTop = tabsY + (TABS_H + PART_GAP) * px;
     const bool status = !gearShops_;
-    const float rowsTop = listTop + scaleF(50);
+    const float rowsTop = listTop + ROWS_TOP * px;
     float rowsH = status ? scaleF(26) : 0.0f;
     for (const Row& r : rows) rowsH += r.pitch;
-    const float natural = rowsTop + rowsH + scaleF(2);
+    const bool marked = !rows.empty() && (rows.back().fitted || rows.back().open);
+    const float natural = rowsTop + rowsH + (marked ? MARKED_FOOT : PANEL_FOOT) * px;
     const float listBottom = (std::max)(listTop + scaleF(80), (std::min)(natural, (float)ch - scaleF(12)));
     const float scrollMost = (std::max)(0.0f, natural - listBottom);
     gearScroll_ = std::clamp(gearScroll_, 0.0f, scrollMost);
-    const Gdiplus::RectF listCard(cardX, listTop, cardW, listBottom - listTop);
-    mainscanCard(g, listCard, px);
-
-    // the three lists, and at the right where the figures come from - over
-    // the heads with the size of head the ship takes
+    K::panel(g, px, cardX, listTop, cardW, listBottom - listTop);
+    // the head: what the list holds - over the heads, the size of head the
+    // ship takes - and where the figures come from
     {
-        std::vector<Segment> segs(3);
-        segs[0].text = tr(L"Laser heads");
-        segs[1].text = tr(L"Modules");
-        segs[2].text = tr(L"Gadgets");
-        segs[(size_t)tab].on = true;
-        const float segY = listTop + scaleF(12), segH = scaleF(28);
-        const std::vector<Gdiplus::RectF> places =
-            drawSegmented(g, left - scaleF(2), segY, segH, segs, fieldFont, figureFont, scaleF(10), px, hoverMain_);
-        for (size_t k = 0; k < places.size(); k++) gearHits_.push_back({places[k], 0, (int)k, std::string()});
-        std::wstring source = tr(L"UEX");
-        if (headsList && ship_) source = tr(L"SIZE ") + std::to_wstring((int)ship_->size) + tr(L"  ·  UEX");
-        g.DrawString(source.c_str(), -1, &labelFont, Gdiplus::RectF(left, segY, wide, segH), &rightMiddle, &faintBrush);
+        std::wstring title = tr(tab == 1 ? L"Modules" : tab == 2 ? L"Gadgets" : L"Laser heads");
+        if (headsList && ship_) title = tr(L"SIZE ") + std::to_wstring((int)ship_->size);
+        const K::Icon sign = tab == 1 ? K::Icon::Layers : tab == 2 ? K::Icon::Rock : K::Icon::Laser;
+        const float labelsTop =
+            K::panelHead(g, px, cardX, listTop, cardW, sign, title, {.sub = tr(L"UEX")}).content + px;
+        std::vector<K::Column> columns = {{right, tr(L"aUEC"), K::Align::Right}};
+        if (headsList) {
+            columns.push_back({powerRight, tr(L"Power"), K::Align::Right});
+            columns.push_back({rangeRight, tr(L"Range"), K::Align::Right});
+            columns.push_back({slotsRight, tr(L"Slots"), K::Align::Right});
+        }
+        K::columnLabels(g, px, labelsTop, columns);
     }
 
-    // The rows, clipped to the card under the tabs: hits only where a row
+    // The rows, clipped to the panel under its labels: hits only where a row
     // shows, and only there does it light up under the pointer
-    const float viewTop = std::round(listTop + scaleF(44));
-    const Gdiplus::RectF view(cardX, viewTop, cardW, std::round(listBottom) - viewTop);
+    const float viewTop = std::round(rowsTop - px);
+    const Gdiplus::RectF view(cardX, viewTop, cardW, std::round(listBottom) - 1.0f - viewTop);
     const auto seen = [&](const Gdiplus::RectF& r) {
         return isHot(hoverMain_, r) && view.Contains((float)hoverMain_.x, (float)hoverMain_.y);
     };
@@ -274,100 +268,84 @@ void MinerGUI::drawGearPage(Gdiplus::Graphics& g, int cw, int ch) {
     };
     const Gdiplus::GraphicsState unclipped = g.Save();
     g.SetClip(view);
-    // the gadget whose i is under the pointer, and where its i is
+    // the item whose i is under the pointer, and where its i is
     int infoFor = -1;
     Gdiplus::RectF infoIcon;
-    const float capMiddle = inkMiddle(tr(L"H"), markFamily(), Gdiplus::FontStyleRegular, scaleF(Type::STRONG));
     float y = rowsTop - gearScroll_;
     if (status) {
         // the lists not there yet, or not to be had
         const std::wstring words =
             gearShopsNote_.empty() ? std::wstring(tr(L"Loading from UEX")) : tr(L"UEX unreachable: ") + shownW(gearShopsNote_);
-        g.DrawString(words.c_str(), -1, &smallFont, Gdiplus::RectF(left, y - scaleF(2), wide, scaleF(16)), &oneLine,
-                     &faintBrush);
+        K::text(g, px, left, y + scaleF(16), K::cut(g, px, words, K::Style::Small, right - left), K::Style::Small,
+                COL_TEXT_FAINT);
         y += scaleF(26);
     }
-    for (const Row& r : rows) {
-        const float rowY = y;
+    for (size_t i = 0; i < rows.size(); i++) {
+        const Row& r = rows[i];
+        const float rowY = std::round(y);
         y += r.pitch;
-        if (rowY + r.pitch < view.Y || rowY - scaleF(6) > view.GetBottom()) continue;
-        // The row's own lines and, round them alone, its frame: green where
-        // the ship carries it. Unfolded, a click on them folds it, and
-        // under the pointer they are framed
-        const Gdiplus::RectF own(cardX + scaleF(6), rowY - scaleF(6), cardW - scaleF(12),
-                                 r.open ? ownH : r.pitch - scaleF(6));
+        if (rowY + r.pitch < view.Y || rowY > view.GetBottom()) continue;
+        if (i) K::rowRule(g, px, cardX, rowY - 1.0f, cardW);
+        // The row's ground: green where the ship carries it. Unfolded, a
+        // click on its name's line folds it, and under the pointer it is lit
+        const Gdiplus::RectF own(cardX + 1.0f, rowY, cardW - 2.0f, r.open ? ShopRow::ONE_LINE * px : r.pitch - 1.0f);
         const bool rowLit = r.open && seen(own);
         if (r.fitted) {
-            if (rowLit) fillRoundRect(g, own, radius, tint(COL_GREEN, 16));
-            selectionFrame(g, own, radius, COL_GREEN);
+            K::rowGround(g, px, cardX, rowY, cardW, r.open ? ShopRow::ONE_LINE * px : r.pitch, K::RowKind::Yours);
+            if (rowLit) {
+                Gdiplus::SolidBrush deeper(tint(COL_GREEN, 16));
+                g.FillRectangle(&deeper, own);
+            }
         } else if (rowLit) {
-            strokeRoundRect(g, own, radius, COL_HOVER);
+            K::rowGround(g, px, cardX, rowY, cardW, ShopRow::ONE_LINE * px, K::RowKind::Hovered);
         }
-        // the nearest shop's price at the right, on the name's baseline
-        const float baseline = rowY + fontAscent(nameFont);
+        // the nearest shop's price at the right, on the name's baseline, and a
+        // head's figures in their columns as Edit ship prints them
+        const float base = rowY + ShopRow::NAME_BASE * px;
         float nameEnd = right;
-        if (!r.shops.empty()) {
-            nameEnd = drawShopPrice(g, r.shops.front().offer.price, right, baseline, priceFont, smallFont);
+        if (!r.shops.empty()) nameEnd = drawShopPrice(g, r.shops.front().offer.price, right, base);
+        if (headsList) {
+            K::text(g, px, powerRight, base, r.power, K::Style::Count, COL_TEXT_DIM, K::Align::Right);
+            K::text(g, px, rangeRight, base, r.range, K::Style::Count, COL_TEXT_DIM, K::Align::Right);
+            K::text(g, px, slotsRight, base, r.slots, K::Style::Count, COL_TEXT_DIM, K::Align::Right);
+            nameEnd = powerRight - K::textWidth(g, px, r.power, K::Style::Count);
         }
-        // the name, a module's effect behind it, a head's figures under it as
-        // Edit ship prints them
-        const float nameRoom = (std::max)(scaleF(40), nameEnd - scaleF(10) - left);
-        g.DrawString(r.name.c_str(), -1, &nameFont, Gdiplus::RectF(left, rowY, nameRoom, scaleF(20)), &oneLine,
-                     r.fitted ? &greenBrush : &textBrush);
-        // the i, right behind the name, on its capitals' middle: under the
-        // pointer it lights, and what the item is and does comes up over
-        // the list (drawn last, below)
-        const float nameW = lineWidth(g, r.name, nameFont);
-        float effectX = left + nameW + scaleF(3);
-        if (r.index >= 0) {
-            const float d = scaleF(12);
-            const float iconX = std::round(left + nameW + scaleF(2));
-            if (iconX + d < left + nameRoom) {
-                const Gdiplus::RectF icon(iconX, std::round(rowY + capMiddle - d / 2), d, d);
-                const Gdiplus::RectF iconHit(icon.X - scaleF(4), icon.Y - scaleF(4), d + scaleF(8), d + scaleF(8));
-                const bool asked = seen(iconHit);
-                drawInfoMark(g, icon, asked ? COL_ACCENT : COL_TEXT_FAINT);
-                if (asked) {
-                    infoFor = r.index;
-                    infoIcon = icon;
-                }
-                hit(iconHit, 10, r.index, r.item);
-                effectX = icon.GetRight() + scaleF(5);
-            }
+        // the name, and the i right behind it: under the pointer it lights,
+        // and what the item is and does comes up over the list (drawn last)
+        const float room = nameEnd - NAME_GAP * px - MARK_ROOM * px - left;
+        const std::wstring name = K::cut(g, px, r.name, K::Style::Strong, room);
+        const float end = K::text(g, px, left, base, name, K::Style::Strong, r.fitted ? COL_GREEN : COL_TEXT);
+        const float cx = std::round(end + MARK_AT * px), cy = base - MARK_UP * px;
+        const Gdiplus::RectF iconHit(cx - scaleF(10), cy - scaleF(10), scaleF(20), scaleF(20));
+        const bool asked = seen(iconHit);
+        const Gdiplus::RectF icon = K::infoMark(g, px, cx, cy, asked ? COL_ACCENT : COL_TEXT_FAINT);
+        if (asked) {
+            infoFor = r.index;
+            infoIcon = icon;
         }
+        hit(iconHit, 10, r.index, r.item);
+        // a module's effect behind it
         if (!r.effect.empty()) {
-            if (effectX < left + nameRoom - scaleF(24)) {
-                Gdiplus::SolidBrush effectBrush(r.fitted ? tint(COL_GREEN, 190) : COL_TEXT_DIM);
-                g.DrawString(r.effect.c_str(), -1, &smallFont,
-                             Gdiplus::RectF(effectX, std::round(baseline - fontAscent(smallFont)), left + nameRoom - effectX,
-                                            scaleF(16)),
-                             &oneLine, &effectBrush);
+            const float from = icon.GetRight() + NAME_GAP * px;
+            const float effectRoom = nameEnd - NAME_GAP * px - from;
+            if (effectRoom > scaleF(24)) {
+                K::text(g, px, from, base, K::cut(g, px, r.effect, K::Style::Small, effectRoom), K::Style::Small,
+                        r.fitted ? tint(COL_GREEN, 190) : COL_TEXT_DIM);
             }
         }
-        if (!r.stats.empty()) {
-            g.DrawString(r.stats.c_str(), -1, &smallFont, Gdiplus::PointF(left, rowY + scaleF(19)), &dimBrush);
-        }
-        // where it is sold: the nearest places, as many as the line holds -
-        // a click unfolds every shop under it
-        const float lineY = rowY + scaleF(headsList ? 34.0f : 19.0f);
-        const float lineRoom = right - left;
-        if (gearShops_ && r.shops.empty()) {
-            // none known: made, not bought, where the game has a blueprint
-            // of it (Clearcut, Deluge, Overrun, the Golem's Pitman)
-            g.DrawString(noShopWords(r.item), -1, &smallFont, Gdiplus::RectF(left, lineY, lineRoom, scaleF(16)), &oneLine,
-                         &faintBrush);
-        } else if (r.open) {
-            // Unfolded: the shops in a panel of their own under the row. Less
-            // in the panel's foot folds it again, as a click on the row does
-            const Gdiplus::RectF panel(left, rowY + ownH, wide, shopPanelHeight(r.shops.size()));
-            hit(drawShopPanel(g, r.shops, panel, seen), 6, r.index, r.item);
+        // where it is sold: the nearest places, as many as the line holds - a
+        // click unfolds every shop under the name's line
+        if (r.open) {
+            // Less in the table's foot folds it again, as a click on the row does
+            const Gdiplus::RectF table(cardX + ShopRow::TABLE_SIDE * px, rowY + ShopRow::TABLE_TOP * px,
+                                       cardW - 2 * ShopRow::TABLE_SIDE * px, shopPanelHeight(r.shops.size()));
+            hit(drawShopPanel(g, r.shops, table, seen), 6, r.index, r.item);
+            hit(own, 9, r.index, r.item);
         } else if (gearShops_) {
-            const Gdiplus::RectF place = drawShopLine(g, r.shops, Gdiplus::RectF(left, lineY, lineRoom, scaleF(16)),
-                                                      smallFont, seen);
-            hit(place, 5, r.index, r.item);
+            const Gdiplus::RectF line =
+                drawShopLine(g, r.shops, r.item, left, rowY + ShopRow::LINE_BASE * px, right - left, seen);
+            if (!r.shops.empty()) hit(line, 5, r.index, r.item);
         }
-        // the unfolded row's own lines fold it
-        if (r.open) hit(own, 9, r.index, r.item);
     }
     g.Restore(unclipped);
     drawListFades(g, view, listBottom, gearScroll_ > 0.5f, gearScroll_ < scrollMost - 0.5f);

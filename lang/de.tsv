@@ -1831,10 +1831,8 @@ Select ship	Schiff wählen
 Edit ship	Loadout
 
 # src/gui/GearPage.cpp  MinerGUI::drawGearPage
-%.0f  ·  %.0f m  ·  %d slot	%.0f  ·  %.0f m  ·  %d Slot
 
 # src/gui/GearPage.cpp  MinerGUI::drawGearPage
-%.0f  ·  %.0f m  ·  %d slots	%.0f  ·  %.0f m  ·  %d Slots
 
 # src/gui/GearPage.cpp  MinerGUI::drawGearPage
 Laser heads	Laserköpfe
@@ -1852,7 +1850,6 @@ UEX
 SIZE\s	GRÖSSE\s
 
 # src/gui/GearPage.cpp  MinerGUI::drawGearPage
-\s ·  UEX	
 
 # src/gui/GearPage.cpp  MinerGUI::drawGearPage
 Loading from UEX	Wird von UEX geladen

@@ -1,144 +1,167 @@
 // What a row of a shop list shows on the Gear page and the Shops page alike:
-// the nearest shop's price, the line of the nearest places, the panel of every
+// the nearest shop's price, the line of the nearest places, the table of every
 // shop once unfolded, and the fades where the list scrolls on.
-#include "GuiInternal.h"
+#include "Cockpit.h"
+#include "CraftedOnly.h"
 #include "Lang.h"
 
 namespace SCMiner {
 
+namespace K = cockpit;
+
 namespace {
 
-// The panel of an unfolded row: a line a shop, Less in its foot
-constexpr float SHOP_PANEL_PAD = 7.0f;
-constexpr float SHOP_PANEL_STEP = 17.0f;
-constexpr float SHOP_PANEL_LESS = 16.0f;
+// The shop line, in px at 100 % (gear_shops_cockpit): a pin, then a place and how far it is, pair by pair
+constexpr float PIN_SIZE = 13.0f;
+constexpr float PIN_OUT = 2.0f;     // the pin's left edge before the row's words
+constexpr float PIN_UP = 11.0f;     // its top over the baseline
+constexpr float PIN_WORDS = 16.0f;  // from the row's words to the first place
+constexpr float SHOP_GAP = 12.0f;   // between two places
+constexpr float AWAY_GAP = 5.0f;    // between a place and its distance
+constexpr float LINE_UP = 12.0f, LINE_H = 16.0f;   // what the line takes a click on, round its baseline
+
+// The table of an unfolded row: a line a shop, Less in its foot
+constexpr float TABLE_PAD = 4.0f;    // over the first line, and under the last
+constexpr float TABLE_STEP = 17.0f;
+constexpr float TABLE_BASE = 13.0f;  // a line's baseline from its top
+constexpr float TABLE_FOOT = 26.0f;  // Less
+constexpr float TABLE_IN = 8.0f;     // the words from the table's edges
+constexpr float TABLE_ROUND = 8.0f;
+constexpr float SYSTEM_GAP = 8.0f;
+constexpr float PRICE_GAP = 14.0f;   // left of a price wider than its column
+
+std::wstring moreWords(size_t more) { return fill(tr(L"{0} more"), {std::to_wstring(more)}); }
+
+// How wide the line is that names the first `take` of the shops and counts the rest
+float shopLineWidth(Gdiplus::Graphics& g, float px, const std::vector<ShopInOrder>& shops, size_t take) {
+    float width = PIN_WORDS * px;
+    for (size_t i = 0; i < take; i++) {
+        const std::wstring away = toW(gigametres(shops[i].metres));
+        width += (i ? SHOP_GAP * px : 0.0f) + K::textWidth(g, px, toW(shopPlace(shops[i].offer)), K::Style::Small);
+        if (!away.empty()) width += AWAY_GAP * px + K::textWidth(g, px, away, K::Style::Count);
+    }
+    if (take < shops.size()) {
+        width += SHOP_GAP * px + K::textWidth(g, px, moreWords(shops.size() - take), K::Style::Small);
+    }
+    return width;
+}
 
 }  // namespace
 
-float MinerGUI::drawShopPrice(Gdiplus::Graphics& g, double price, float right, float baseline,
-                              const Gdiplus::Font& priceFont, const Gdiplus::Font& unitFont) {
-    Gdiplus::SolidBrush textBrush(COL_TEXT);
-    Gdiplus::SolidBrush dimBrush(COL_TEXT_DIM);
-    const std::wstring figure = formatNumber((int)std::lround(price));
-    const float unitW = lineWidth(g, tr(L"aUEC"), unitFont), priceW = lineWidth(g, figure, priceFont);
-    const float unitX = right - unitW, priceX = unitX - priceW;
-    g.DrawString(figure.c_str(), -1, &priceFont, Gdiplus::PointF(priceX, std::round(baseline - fontAscent(priceFont))),
-                 &textBrush);
-    g.DrawString(tr(L"aUEC"), -1, &unitFont, Gdiplus::PointF(unitX, std::round(baseline - fontAscent(unitFont))),
-                 &dimBrush);
-    return priceX;
+float MinerGUI::drawShopPrice(Gdiplus::Graphics& g, double price, float right, float baseline) {
+    return K::text(g, scaleF(1.0f), right, baseline, formatNumber((int)std::lround(price)), K::Style::Number, COL_TEXT,
+                   K::Align::Right);
 }
 
+// Where it is sold: as many places as `room` holds, a step brighter under the pointer. With no shop known, that it is
+// made and not bought, or that UEX knows none
 Gdiplus::RectF MinerGUI::drawShopLine(Gdiplus::Graphics& g, const std::vector<ShopInOrder>& shops,
-                                      const Gdiplus::RectF& box, const Gdiplus::Font& font,
+                                      const std::string& item, float x, float base, float room,
                                       const std::function<bool(const Gdiplus::RectF&)>& lit) {
-    Gdiplus::SolidBrush dimBrush(COL_TEXT_DIM);
-    Gdiplus::SolidBrush faintBrush(COL_TEXT_FAINT);
-    Gdiplus::StringFormat oneLine;
-    oneLine.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-    oneLine.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
-    const std::wstring line =
-        toW(shopLine(shops, [&](const std::string& t) { return lineWidth(g, toW(t), font) <= box.Width; }));
-    const Gdiplus::RectF words(box.X, box.Y, (std::min)(box.Width, lineWidth(g, line, font) + scaleF(4)), box.Height);
-    g.DrawString(line.c_str(), -1, &font, box, &oneLine, lit(words) ? &dimBrush : &faintBrush);
+    const float px = scaleF(1.0f);
+    if (shops.empty()) {
+        if (hasBlueprint(item)) {
+            K::iconValue(g, px, x - PIN_OUT * px, base, K::Icon::Hourglass, noShopWords(item), COL_TEXT_FAINT);
+        } else {
+            K::text(g, px, x, base, noShopWords(item), K::Style::Small, COL_TEXT_FAINT);
+        }
+        return Gdiplus::RectF();
+    }
+    const size_t take = shopsNamed(shops.size(), [&](size_t n) { return shopLineWidth(g, px, shops, n) <= room; });
+    const Gdiplus::RectF words(x - PIN_OUT * px, base - LINE_UP * px,
+                               (std::min)(room, shopLineWidth(g, px, shops, take)) + PIN_OUT * px, LINE_H * px);
+    const bool hot = lit(words);
+    const Gdiplus::Color ink = hot ? COL_TEXT : COL_TEXT_DIM, faint = hot ? COL_TEXT_DIM : COL_TEXT_FAINT;
+    K::icon(g, px, K::Icon::Pin, x - PIN_OUT * px, base - PIN_UP * px, faint, PIN_SIZE);
+    float at = x + PIN_WORDS * px;
+    for (size_t i = 0; i < take; i++) {
+        const std::wstring away = toW(gigametres(shops[i].metres));
+        if (i) at += SHOP_GAP * px;
+        // (the nearest is named however narrow the line: it is cut to it)
+        const float awayW = away.empty() ? 0.0f : AWAY_GAP * px + K::textWidth(g, px, away, K::Style::Count);
+        const std::wstring place =
+            K::cut(g, px, toW(shopPlace(shops[i].offer)), K::Style::Small, x + room - at - awayW);
+        at = K::text(g, px, at, base, place, K::Style::Small, ink);
+        if (!away.empty()) at = K::text(g, px, at + AWAY_GAP * px, base, away, K::Style::Count, faint);
+    }
+    if (take < shops.size()) {
+        K::text(g, px, at + SHOP_GAP * px, base, moreWords(shops.size() - take), K::Style::Small, faint);
+    }
     return words;
 }
 
 float MinerGUI::shopPanelHeight(size_t shops) const {
-    return scaleF(SHOP_PANEL_PAD) + scaleF(SHOP_PANEL_STEP) * (float)shops + scaleF(6) + scaleF(SHOP_PANEL_LESS) +
-           scaleF(9);
+    return scaleF(TABLE_PAD + TABLE_STEP * (float)shops + TABLE_PAD + TABLE_FOOT);
 }
 
-// Every shop in a panel of its own, a tone under the card - a line a shop,
+// Every shop in a table of its own, a tone under the panel - a line a shop,
 // nearest first: the place, its system after it where that is not the player's
 // (a gateway's name carries its own), how far, what it asks
 Gdiplus::RectF MinerGUI::drawShopPanel(Gdiplus::Graphics& g, const std::vector<ShopInOrder>& shops,
-                                       const Gdiplus::RectF& panel,
+                                       const Gdiplus::RectF& table,
                                        const std::function<bool(const Gdiplus::RectF&)>& lit) {
-    Gdiplus::Font labelFont(&textFamily(), scaleF(Type::LABEL), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-    Gdiplus::Font smallFont(&textFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font figureFont(&numeralFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::SolidBrush dimBrush(COL_TEXT_DIM);
-    Gdiplus::SolidBrush faintBrush(COL_TEXT_FAINT);
-    Gdiplus::SolidBrush shopBrush(tint(COL_TEXT, 210));   // a shop: a step under the name's ink
-    Gdiplus::StringFormat middle;
-    middle.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-    middle.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-    middle.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
-    Gdiplus::StringFormat rightMiddle;
-    rightMiddle.SetAlignment(Gdiplus::StringAlignmentFar);
-    rightMiddle.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-    rightMiddle.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-
-    fillRoundRect(g, panel, scaleF(R_CONTROL), COL_BG);
-    const float step = scaleF(SHOP_PANEL_STEP);
-    const float textX = panel.X + scaleF(12);
-    const float figuresRight = panel.GetRight() - scaleF(14);
-    float priceW = 0, awayW = 0;
+    const float px = scaleF(1.0f);
+    fillRoundRect(g, table, TABLE_ROUND * px, COL_BG);
+    const float textX = table.X + TABLE_IN * px, right = table.GetRight() - TABLE_IN * px;
+    float priceW = 0;
     for (const ShopInOrder& s : shops) {
-        priceW = (std::max)(priceW, lineWidth(g, formatNumber((int)std::lround(s.offer.price)), figureFont));
-        awayW = (std::max)(awayW, lineWidth(g, toW(gigametres(s.metres)), smallFont));
-    }
-    const float awayRight = figuresRight - priceW - scaleF(40);
-    const float placeRight = (std::max)(textX + scaleF(60), awayRight - awayW - scaleF(12));
-    float y = panel.Y + scaleF(SHOP_PANEL_PAD);
-    for (const ShopInOrder& s : shops) {
-        const std::wstring place = toW(shopPlace(s.offer));
-        const Gdiplus::RectF line(textX, y, placeRight - textX, step);
-        g.DrawString(place.c_str(), -1, &smallFont, line, &middle, &shopBrush);
-        if (!s.home && !s.offer.system.empty() && place.find(L'(') == std::wstring::npos) {
-            const float systemX = textX + lineWidth(g, place, smallFont);
-            if (systemX < placeRight - scaleF(24)) {
-                const std::wstring system = L"  \u00B7  " + toW(s.offer.system);
-                g.DrawString(system.c_str(), -1, &smallFont, Gdiplus::RectF(systemX, y, placeRight - systemX, step),
-                             &middle, &faintBrush);
-            }
-        }
-        const std::wstring away = toW(gigametres(s.metres));
-        g.DrawString(away.c_str(), -1, &smallFont, Gdiplus::RectF(placeRight, y, awayRight - placeRight, step),
-                     &rightMiddle, &dimBrush);
         const std::wstring price = formatNumber((int)std::lround(s.offer.price));
-        g.DrawString(price.c_str(), -1, &figureFont, Gdiplus::RectF(awayRight, y, figuresRight - awayRight, step),
-                     &rightMiddle, &shopBrush);
-        y += step;
+        priceW = (std::max)(priceW, K::textWidth(g, px, price, K::Style::Count));
     }
-    // Less, behind a small triangle pointing up (drawn: the text faces have no
-    // glyph for it), with room above it; its click reaches down to the panel's
-    // foot
-    const Gdiplus::RectF less(textX, y + scaleF(6), lineWidth(g, tr(L"LESS"), labelFont) + scaleF(14),
-                              scaleF(SHOP_PANEL_LESS));
-    const Gdiplus::RectF lessHit(panel.X, y + scaleF(2), less.GetRight() + scaleF(10) - panel.X,
-                                 panel.GetBottom() - y - scaleF(2));
-    Gdiplus::SolidBrush lessBrush(lit(lessHit) ? COL_TEXT : COL_TEXT_DIM);
-    const float mid = less.Y + less.Height / 2;
-    Gdiplus::GraphicsPath tip;
-    tip.AddLine(textX + scaleF(1), mid + scaleF(2), textX + scaleF(7), mid + scaleF(2));
-    tip.AddLine(textX + scaleF(7), mid + scaleF(2), textX + scaleF(4), mid - scaleF(2));
-    tip.CloseFigure();
-    g.FillPath(&lessBrush, &tip);
-    g.DrawString(tr(L"LESS"), -1, &labelFont, Gdiplus::RectF(textX + scaleF(11), less.Y, less.Width, less.Height),
-                 &middle, &lessBrush);
+    const float awayRight = right - (std::max)(SHOP_PRICE_COLUMN * px, priceW + PRICE_GAP * px);
+    float y = table.Y + TABLE_PAD * px;
+    for (const ShopInOrder& s : shops) {
+        const float base = y + TABLE_BASE * px;
+        const std::wstring away = toW(gigametres(s.metres));
+        const float placeRight = awayRight - K::textWidth(g, px, away, K::Style::Count) - SHOP_GAP * px;
+        const std::wstring place = toW(shopPlace(s.offer));
+        const float end = K::text(g, px, textX, base, K::cut(g, px, place, K::Style::Small, placeRight - textX),
+                                  K::Style::Small);
+        if (!s.home && !s.offer.system.empty() && place.find(L'(') == std::wstring::npos) {
+            const float from = end + SYSTEM_GAP * px;
+            K::text(g, px, from, base, K::cut(g, px, toW(s.offer.system), K::Style::Small, placeRight - from),
+                    K::Style::Small, COL_TEXT_FAINT);
+        }
+        K::text(g, px, awayRight, base, away, K::Style::Count, COL_TEXT_DIM, K::Align::Right);
+        K::text(g, px, right, base, formatNumber((int)std::lround(s.offer.price)), K::Style::Count, COL_TEXT,
+                K::Align::Right);
+        y += TABLE_STEP * px;
+    }
+    // Less, behind a chevron pointing back up; its click reaches down to the
+    // table's foot
+    const std::wstring less = K::caps(tr(L"LESS"));
+    const Gdiplus::RectF lessHit(table.X, y + TABLE_PAD * px,
+                                 K::textWidth(g, px, less, K::Style::Label) + 30.0f * px,
+                                 table.GetBottom() - y - TABLE_PAD * px);
+    const Gdiplus::Color ink = lit(lessHit) ? COL_TEXT : COL_TEXT_DIM;
+    K::chevron(g, px, textX + 4.0f * px, y + 14.5f * px, K::Direction::Up, ink);
+    K::text(g, px, textX + 12.0f * px, y + 18.0f * px, less, K::Style::Label, ink);
     return lessHit;
 }
 
+// Where a list goes on, its rows fade into the panel instead of ending at a hard edge: under the head above `view`,
+// and at the panel's foot at `bottom`, round its cut corner
 void MinerGUI::drawListFades(Gdiplus::Graphics& g, const Gdiplus::RectF& view, float bottom, bool above, bool below) {
-    // more above: the rows come in under the card's head, as they go out at
-    // its foot - no row cut off by a hard edge
+    const float px = scaleF(1.0f);
+    const Gdiplus::Color face = K::panelFace();
+    const float left = view.X + 1.0f, wide = view.Width - 2.0f;   // inside the panel's outline
     if (above) {
         const float fadeH = (std::min)(scaleF(28), view.Height);
-        const Gdiplus::RectF fade(view.X, view.Y, view.Width, fadeH);
-        Gdiplus::LinearGradientBrush shade(Gdiplus::RectF(fade.X, fade.Y - 2, fade.Width, fadeH + 3), COL_CARD,
-                                           tint(COL_CARD, 0), Gdiplus::LinearGradientModeVertical);
-        g.FillRectangle(&shade, fade);
+        Gdiplus::LinearGradientBrush shade(Gdiplus::RectF(left, view.Y - 2, wide, fadeH + 3), face, tint(face, 0),
+                                           Gdiplus::LinearGradientModeVertical);
+        g.FillRectangle(&shade, Gdiplus::RectF(left, view.Y, wide, fadeH));
     }
-    // more below: the card's foot fades out over it
     if (below) {
         const float fadeH = (std::min)(scaleF(40), view.Height);
-        const Gdiplus::RectF fade(view.X, bottom - fadeH, view.Width, fadeH);
-        Gdiplus::LinearGradientBrush shade(Gdiplus::RectF(fade.X, fade.Y - 1, fade.Width, fadeH + 3), tint(COL_CARD, 0),
-                                           COL_CARD, Gdiplus::LinearGradientModeVertical);
+        const float foot = std::round(bottom) - 1.0f, top = foot - fadeH, right = left + wide, cut = K::PANEL_CUT * px;
+        Gdiplus::LinearGradientBrush shade(Gdiplus::RectF(left, top - 1, wide, fadeH + 3), tint(face, 0), face,
+                                           Gdiplus::LinearGradientModeVertical);
         Gdiplus::GraphicsPath shape;
-        addRoundRect(shape, fade, scaleF(R_CARD));
+        shape.AddLine(left, top, right, top);
+        shape.AddLine(right, top, right, foot - cut);
+        shape.AddLine(right, foot - cut, right - cut, foot);
+        shape.AddLine(right - cut, foot, left, foot);
+        shape.CloseFigure();
         g.FillPath(&shade, &shape);
     }
 }

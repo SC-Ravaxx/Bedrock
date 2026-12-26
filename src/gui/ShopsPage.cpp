@@ -1,6 +1,6 @@
 // The Shops page: a search over every item and ship UEX lists a shop for, and
 // the blueprints no shop sells (ShopSearch.h), each with its nearest shop.
-#include "GuiInternal.h"
+#include "Cockpit.h"
 #include "Lang.h"
 #include "ShopSearch.h"
 #include "TextField.h"
@@ -8,42 +8,30 @@
 
 namespace SCMiner {
 
+namespace K = cockpit;
+
 namespace {
 
 // The longest name UEX listed on 25 December 2026 has 56 letters
 constexpr size_t SHOPS_TYPED_MOST = 64;
-// As a head's row on the Gear page: closed, and its own lines once unfolded
-constexpr float SHOPS_ROW_PITCH = 66.0f;
-constexpr float SHOPS_ROW_OWN = 56.0f;
-
-// "Blueprint" behind a small sheet, on a pill: Bedrock has a blueprint of the
-// entry, which a click opens. `lit` under the pointer; `s` the window's scale.
-void drawBlueprintPill(Gdiplus::Graphics& g, const Gdiplus::RectF& pill, const wchar_t* word, const Gdiplus::Font& font,
-                       bool lit, float s) {
-    fillRoundRect(g, pill, pill.Height / 2.0f, lit ? COL_HOVER : COL_CARD_HI);
-    Gdiplus::Pen pen(lit ? COL_TEXT : COL_TEXT_DIM, 1.2f * s);
-    pen.SetStartCap(Gdiplus::LineCapRound);
-    pen.SetEndCap(Gdiplus::LineCapRound);
-    const float x = pill.X + 8 * s, y = pill.Y + 3 * s;
-    Gdiplus::GraphicsPath sheet;
-    addRoundRect(sheet, Gdiplus::RectF(x + 1 * s, y + 0.8f * s, 8 * s, 10.4f * s), 1.6f * s);
-    g.DrawPath(&pen, &sheet);
-    g.DrawLine(&pen, x + 3.4f * s, y + 4.4f * s, x + 6.6f * s, y + 4.4f * s);
-    g.DrawLine(&pen, x + 3.4f * s, y + 7.2f * s, x + 6.6f * s, y + 7.2f * s);
-    Gdiplus::StringFormat middle;
-    middle.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-    middle.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-    Gdiplus::SolidBrush ink(lit ? COL_TEXT : COL_TEXT_DIM);
-    g.DrawString(word, -1, &font, Gdiplus::RectF(pill.X + 21 * s, pill.Y, pill.Width - 21 * s, pill.Height), &middle,
-                 &ink);
-}
+// The page's places, px at 100 % (gear_shops_cockpit): rows as a head's on the Gear page
+constexpr float FIELD_DOWN = 4.0f;       // the search field under the header
+constexpr float TABS_DOWN = 40.0f;       // ...the tabs, today's row
+constexpr float TABS_H = 28.0f;
+constexpr float LIST_DOWN = 76.0f;       // ...the list's panel
+constexpr float ROWS_TOP = K::HEAD_H + 2.0f + K::LABEL_ROW;
+constexpr float PANEL_FOOT = 4.0f;       // under the last row
+constexpr float CATEGORY_AT = 202.0f;    // the category's left edge in the panel
+constexpr float NAME_GAP = 8.0f;
+constexpr float DRAWN_WIDER = 1.04f;     // a long name is drawn up to this much wider than textWidth (KIT_API)
+constexpr float CATEGORY_LEAST = 24.0f;  // less room than this says nothing
 
 }  // namespace
 
 // ---- the Shops page --------------------------------------------------------
-// A page of the main window, right of the rail (RailItem::Shops). One card:
-// the search field, which has the caret while the page is up, the four lists
-// under it, and the entries found, each as a head's row on the Gear page; a
+// A page of the main window, right of the rail (RailItem::Shops): the search
+// field, which has the caret while the page is up, the four lists under it,
+// and the panel of the entries found, each as a head's row on the Gear page; a
 // click on one unfolds every shop of it.
 
 void MinerGUI::showShopsPage() {
@@ -109,40 +97,19 @@ std::wstring MinerGUI::shopsStatus() const {
 }
 
 void MinerGUI::drawShopsPage(Gdiplus::Graphics& g, int cw, int ch) {
-    Gdiplus::Font labelFont(&textFamily(), scaleF(Type::LABEL), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-    Gdiplus::Font bodyFont(&textFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     Gdiplus::Font segmentFont(&markFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font nameFont(&markFamily(), scaleF(Type::STRONG), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font pillFont(&markFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font smallFont(&textFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font priceFont(&numeralFamily(), scaleF(Type::NUMBER), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
     Gdiplus::Font figureFont(&numeralFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::SolidBrush textBrush(COL_TEXT);
-    Gdiplus::SolidBrush dimBrush(COL_TEXT_DIM);
-    Gdiplus::SolidBrush faintBrush(COL_TEXT_FAINT);
-    Gdiplus::StringFormat oneLine;
-    oneLine.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-    oneLine.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
-    Gdiplus::StringFormat middle;
-    middle.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-    middle.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-    Gdiplus::StringFormat rightMiddle;
-    rightMiddle.SetAlignment(Gdiplus::StringAlignmentFar);
-    rightMiddle.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-    rightMiddle.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
 
     shopsSegmentHits_.clear();
     shopsHits_.clear();
     const float px = scaleF(1.0f);
     const float M = (float)scale(MARGIN);
     const float cardX = M - scaleF(6), cardW = (float)cw - 2 * M + scaleF(12);
-    const float left = M + scaleF(6), right = (float)cw - M - scaleF(6), wide = right - left;
-    const float radius = scaleF(R_CONTROL);
+    const float left = cardX + K::PANEL_PAD * px, right = cardX + cardW - K::PANEL_PAD * px;
 
     const float top = (float)scale(LY_CONTEXT);
-    const float fieldY = top + scaleF(12), fieldH = scaleF(32);
-    const float segY = fieldY + fieldH + scaleF(10), segH = scaleF(28);
-    const float rowsTop = segY + scaleF(38);
+    const float tabsY = top + TABS_DOWN * px;
+    const float listTop = top + LIST_DOWN * px;
     const ShopSegment segment = static_cast<ShopSegment>(shopsSegment_);
     const std::string typed = Chars::toUtf8(Chars::fromWide(shopsTyped_));
     // nothing typed: no rows, only how many entries the list holds
@@ -155,7 +122,7 @@ void MinerGUI::drawShopsPage(Gdiplus::Graphics& g, int cw, int ch) {
     };
     // the unfolded entry, if the search still holds it: taller than the rest
     // by its panel
-    const float pitch = scaleF(SHOPS_ROW_PITCH), ownH = scaleF(SHOPS_ROW_OWN);
+    const float pitch = ShopRow::TWO_LINES * px;
     size_t open = rows;
     std::vector<ShopInOrder> openShops;
     for (size_t i = 0; i < rows && !shopsOpen_.empty(); i++) {
@@ -164,33 +131,16 @@ void MinerGUI::drawShopsPage(Gdiplus::Graphics& g, int cw, int ch) {
         openShops = shopsOf(*found[i]);
         break;
     }
-    const float openExtra = open < rows ? ownH + shopPanelHeight(openShops.size()) + scaleF(14) - pitch : 0.0f;
+    const float openExtra =
+        open < rows
+            ? (ShopRow::TABLE_TOP + ShopRow::TABLE_UNDER) * px + shopPanelHeight(openShops.size()) - pitch
+            : 0.0f;
 
-    // The card as tall as its rows, as far as the window's foot; what does
-    // not fit is scrolled to (WM_MOUSEWHEEL), held to the list's length here
-    const std::wstring status = shopsStatus();
-    const float statusH = status.empty() ? 0.0f : scaleF(26);
-    const float natural = rowsTop + statusH + pitch * (float)rows + openExtra + scaleF(2);
-    const float listBottom = (std::min)(natural, (float)ch - scaleF(12));
-    const float scrollMost = (std::max)(0.0f, natural - listBottom);
-    shopsScroll_ = std::clamp(shopsScroll_, 0.0f, scrollMost);
-    mainscanCard(g, Gdiplus::RectF(cardX, top, cardW, listBottom - top), px);
+    // ---- the field, outlined while it has the caret
+    K::searchField(g, px, cardX, top + FIELD_DOWN * px, cardW, shopsTyped_,
+                   {.hint = tr(L"Search items and ships"), .focus = shopsTyping(), .hover = hoverMain_});
 
-    // ---- the field, the amber ring while it has the caret
-    const Gdiplus::RectF box(left - scaleF(2), fieldY, wide + scaleF(4), fieldH);
-    fillRoundRect(g, box, radius, COL_CARD_HI);
-    const Gdiplus::RectF words(box.X + scaleF(10), box.Y, box.Width - scaleF(20), box.Height);
-    if (shopsTyped_.empty()) {
-        g.DrawString(tr(L"Search items and ships"), -1, &bodyFont, words, &middle, &faintBrush);
-    } else {
-        g.DrawString(shopsTyped_.c_str(), -1, &bodyFont, words, &middle, &textBrush);
-    }
-    if (shopsTyping()) {
-        strokeRoundRect(g, box, radius, tint(COL_ACCENT, 200));
-        drawSearchCaret(g, shopsTyped_, bodyFont, words, middle, box, px);
-    }
-
-    // ---- the four lists, and at the right how many and whose
+    // ---- the four lists
     {
         std::vector<Segment> segs(4);
         segs[0].text = tr(L"All");
@@ -198,23 +148,46 @@ void MinerGUI::drawShopsPage(Gdiplus::Graphics& g, int cw, int ch) {
         segs[2].text = tr(L"Ship parts");
         segs[3].text = tr(L"Ships");
         segs[(size_t)shopsSegment_].on = true;
-        shopsSegmentHits_ = drawSegmented(g, box.X, segY, segH, segs, segmentFont, figureFont, scaleF(10), px,
-                                          hoverMain_);
-        if (shopCatalogue_) {
-            const std::wstring count = fill(searching ? tr(L"{0} FOUND  \u00B7  UEX") : tr(L"{0} ITEMS  \u00B7  UEX"),
-                                            {formatNumber((long long)found.size())});
-            g.DrawString(count.c_str(), -1, &labelFont, Gdiplus::RectF(left, segY, wide, segH), &rightMiddle,
-                         &faintBrush);
-        }
+        shopsSegmentHits_ =
+            drawSegmented(g, cardX, tabsY, TABS_H * px, segs, segmentFont, figureFont, scaleF(10), px, hoverMain_);
     }
 
-    // ---- the rows, clipped to the card under the lists: hits only where a
+    // The panel as tall as its rows, as far as the window's foot; what does
+    // not fit is scrolled to (WM_MOUSEWHEEL), held to the list's length here
+    const std::wstring status = shopsStatus();
+    const float statusH = status.empty() ? 0.0f : scaleF(26);
+    // (with nothing listed and nothing to say the panel is its head alone)
+    const bool bare = !rows && status.empty();
+    const float rowsTop = listTop + (rows ? ROWS_TOP : K::HEAD_H + 8.0f) * px;
+    const float natural = bare ? listTop + K::HEAD_H * px
+                               : rowsTop + statusH + pitch * (float)rows + openExtra + PANEL_FOOT * px;
+    const float listBottom = (std::min)(natural, (float)ch - scaleF(12));
+    const float scrollMost = (std::max)(0.0f, natural - listBottom);
+    shopsScroll_ = std::clamp(shopsScroll_, 0.0f, scrollMost);
+    K::panel(g, px, cardX, listTop, cardW, listBottom - listTop);
+    // the head: how many and whose
+    {
+        std::wstring title = tr(L"UEX");
+        std::wstring source;
+        if (shopCatalogue_) {
+            source = title;
+            title = fill(searching ? tr(L"{0} FOUND") : tr(L"{0} ITEMS"), {formatNumber((long long)found.size())});
+        }
+        const float content = K::panelHead(g, px, cardX, listTop, cardW, K::Icon::Bag, title,
+                                           {.sub = source, .rule = !bare})
+                                  .content;
+        if (rows) K::columnLabels(g, px, content + px, {{right, tr(L"aUEC"), K::Align::Right}});
+    }
+    if (bare) return;
+
+    // ---- the rows, clipped to the panel under its labels: hits only where a
     // row shows, and only there does it light up under the pointer
-    const float viewTop = std::round(segY + scaleF(32));
-    const Gdiplus::RectF view(cardX, viewTop, cardW, (std::max)(0.0f, std::round(listBottom) - viewTop));
+    const float viewTop = std::round(rowsTop - px);
+    const Gdiplus::RectF view(cardX, viewTop, cardW, (std::max)(0.0f, std::round(listBottom) - 1.0f - viewTop));
     const auto seen = [&](const Gdiplus::RectF& r) {
         return isHot(hoverMain_, r) && view.Contains((float)hoverMain_.x, (float)hoverMain_.y);
     };
+    const bool pointerInView = view.Contains((float)hoverMain_.x, (float)hoverMain_.y);
     const auto hit = [&](const Gdiplus::RectF& r, int blueprint, const std::string& item) {
         const float y0 = (std::max)(r.Y, view.Y), y1 = (std::min)(r.GetBottom(), view.GetBottom());
         if (y1 - y0 >= 1.0f) shopsHits_.push_back({Gdiplus::RectF(r.X, y0, r.Width, y1 - y0), blueprint, item});
@@ -223,63 +196,72 @@ void MinerGUI::drawShopsPage(Gdiplus::Graphics& g, int cw, int ch) {
     g.SetClip(view);
     float y = rowsTop - shopsScroll_;
     if (!status.empty()) {
-        g.DrawString(status.c_str(), -1, &smallFont, Gdiplus::RectF(left, y - scaleF(2), wide, scaleF(16)), &oneLine,
-                     &faintBrush);
+        K::text(g, px, left, y + scaleF(16), K::cut(g, px, status, K::Style::Small, right - left), K::Style::Small,
+                COL_TEXT_FAINT);
         y += statusH;
     }
     shopsOpenExtra_ = openExtra;
     for (size_t i = 0; i < rows; i++) {
-        const float rowY = y;
+        const float rowY = std::round(y);
         const float rowH = i == open ? pitch + openExtra : pitch;
         y += rowH;
         if (i == open) shopsOpenY_ = rowY;
-        if (rowY + rowH < view.Y || rowY - scaleF(6) > view.GetBottom()) continue;
+        if (rowY + rowH < view.Y || rowY > view.GetBottom()) continue;
         const ShopEntry& e = *found[i];
         const std::vector<ShopInOrder> shops = i == open ? openShops : shopsOf(e);
+        if (i) K::rowRule(g, px, cardX, rowY - 1.0f, cardW);
+        const float base = rowY + ShopRow::NAME_BASE * px;
         // the row's own lines, which a click unfolds and folds again
-        const Gdiplus::RectF own(cardX + scaleF(6), rowY - scaleF(6), cardW - scaleF(12),
-                                 i == open ? ownH : pitch - scaleF(6));
-        // the Blueprint pill at the right of the category, a click of its own
-        Gdiplus::RectF pill;
+        const Gdiplus::RectF own(cardX + 1.0f, rowY, cardW - 2.0f, i == open ? ShopRow::ONE_LINE * px : pitch - 1.0f);
+        // the Blueprint chip, a click of its own, left of the price's column
+        // (or of a price wider than that)
         const wchar_t* blueprintWord = tr(L"Blueprint");
+        float chipRight = right - SHOP_PRICE_COLUMN * px;
+        if (!shops.empty()) {
+            const std::wstring price = formatNumber((int)std::lround(shops.front().offer.price));
+            chipRight = (std::min)(chipRight,
+                                   right - K::textWidth(g, px, price, K::Style::Number) - NAME_GAP * px);
+        }
+        const POINT pointer = pointerInView ? hoverMain_ : POINT{-1, -1};
+        const K::Chip how{.icon = K::Icon::Document, .align = K::Align::Right, .hover = pointer};
+        Gdiplus::RectF pill;
+        float chipLeft = chipRight;
+        bool pillLit = false;
         if (e.blueprint >= 0) {
-            const float pillW = std::round(lineWidth(g, blueprintWord, pillFont) + scaleF(28));
-            pill = Gdiplus::RectF(std::round(right - scaleF(2) - pillW), std::round(rowY + scaleF(18)), pillW,
-                                  scaleF(18));
+            chipLeft = chipRight - K::chipWidth(g, px, blueprintWord, how);
+            // (as the chip covers it, for the light of the row under it)
+            pillLit = seen(Gdiplus::RectF(chipLeft, base - scaleF(13), chipRight - chipLeft, scaleF(18)));
+        }
+        const bool rowLit = !shops.empty() && !pillLit && seen(own);
+        if (i == open && rowLit) K::rowGround(g, px, cardX, rowY, cardW, ShopRow::ONE_LINE * px, K::RowKind::Hovered);
+        if (e.blueprint >= 0) {
+            pill = K::chip(g, px, chipRight, base, blueprintWord, how);
             hit(pill, e.blueprint, e.name);
         }
-        const bool pillLit = e.blueprint >= 0 && seen(pill);
-        const bool rowLit = !shops.empty() && !pillLit && seen(own);
-        if (i == open && rowLit) strokeRoundRect(g, own, radius, COL_HOVER);
-        // the name, the nearest shop's price at the right on its baseline
-        float nameEnd = right;
         if (!shops.empty()) {
-            nameEnd = drawShopPrice(g, shops.front().offer.price, right, rowY + fontAscent(nameFont), priceFont,
-                                    smallFont);
+            drawShopPrice(g, shops.front().offer.price, right, base);
             hit(own, -1, e.name);
         }
-        g.DrawString(toW(e.name).c_str(), -1, &nameFont,
-                     Gdiplus::RectF(left, rowY, (std::max)(scaleF(40), nameEnd - scaleF(10) - left), scaleF(20)),
-                     &oneLine, &textBrush);
-        // what it is, and whether Bedrock has a blueprint of it
-        float categoryEnd = right;
-        if (e.blueprint >= 0) {
-            drawBlueprintPill(g, pill, blueprintWord, pillFont, pillLit, px);
-            categoryEnd = pill.X - scaleF(8);
-        }
+        // the name, and what it is: in its column, or behind a longer name
+        const float end = (e.blueprint >= 0 ? chipLeft : chipRight) - NAME_GAP * px;
+        const std::wstring name = K::cut(g, px, toW(e.name), K::Style::Strong, (end - left) / DRAWN_WIDER);
+        K::text(g, px, left, base, name, K::Style::Strong);
         const std::wstring category = e.segment == ShopSegment::Ships ? std::wstring(tr(L"Ship")) : toW(e.category);
-        g.DrawString(category.c_str(), -1, &smallFont,
-                     Gdiplus::RectF(left, rowY + scaleF(19), categoryEnd - left, scaleF(16)), &oneLine, &dimBrush);
+        const float nameEnd = left + K::textWidth(g, px, name, K::Style::Strong) * DRAWN_WIDER;
+        const float from = (std::max)(cardX + CATEGORY_AT * px, nameEnd + NAME_GAP * px);
+        const float room = end - from;
+        if (room >= CATEGORY_LEAST * px) {
+            K::text(g, px, from, base, K::cut(g, px, category, K::Style::Small, room), K::Style::Small, COL_TEXT_DIM);
+        }
         // where it is sold, or that it is made and not bought; unfolded,
         // every shop of it
-        const Gdiplus::RectF line(left, rowY + scaleF(34), wide, scaleF(16));
-        if (shops.empty()) {
-            g.DrawString(noShopWords(e.name), -1, &smallFont, line, &oneLine, &faintBrush);
-        } else if (i == open) {
-            const Gdiplus::RectF panel(left, rowY + ownH, wide, shopPanelHeight(shops.size()));
-            hit(drawShopPanel(g, shops, panel, seen), -1, e.name);
+        if (i == open) {
+            const Gdiplus::RectF table(cardX + ShopRow::TABLE_SIDE * px, rowY + ShopRow::TABLE_TOP * px,
+                                       cardW - 2 * ShopRow::TABLE_SIDE * px, shopPanelHeight(shops.size()));
+            hit(drawShopPanel(g, shops, table, seen), -1, e.name);
         } else {
-            drawShopLine(g, shops, line, smallFont, [&](const Gdiplus::RectF&) { return rowLit; });
+            drawShopLine(g, shops, e.name, left, rowY + ShopRow::LINE_BASE * px, right - left,
+                         [&](const Gdiplus::RectF&) { return rowLit; });
         }
     }
     g.Restore(unclipped);
