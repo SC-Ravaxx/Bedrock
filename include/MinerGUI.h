@@ -615,6 +615,23 @@ public:
     // The address a click of the tour's `kind` opens in the browser; none
     // for a click that stays in Bedrock
     static const wchar_t* tourLinkUrl(int kind);
+    // The What's New card's list, every release newest first, as the card draws it (WhatsNew.cpp)
+    struct ReleaseLine {
+        enum Kind { Version, Group, Item, Note, Gap };
+        Kind kind;
+        std::wstring text;    // a Version's number
+        std::wstring date;    // a Version's
+        float gap = 0.0f;     // a Gap's height, px at 100 %
+    };
+    static std::vector<ReleaseLine> releaseNotes();
+    // ...a panel for each release and where its lines start, px at 100 % from the list's top; `rows`: how many
+    // each line is wrapped into (a break counts only before a line of its release)
+    struct ReleasePanel { float top = 0.0f, height = 0.0f; };
+    struct ReleaseLayout { std::vector<ReleasePanel> panels; std::vector<float> tops; float height = 0.0f; };
+    static ReleaseLayout layoutReleases(const std::vector<ReleaseLine>& lines, const std::vector<int>& rows);
+    static constexpr float RELEASE_ROOM = 400.0f;   // a line's room in a panel, px at 100 %
+    // ...and two facts a translation sets in one line, apart at "  \u00B7  " (one without it: all in the first)
+    static std::pair<std::wstring, std::wstring> splitAtDot(const std::wstring& words);
     // A laser put on a head - by the HUD or picked on the card: the figure a
     // crafted one prints on itself goes aside with the laser that leaves,
     // into `kept`, and comes back with one that returns

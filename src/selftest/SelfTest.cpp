@@ -188,6 +188,7 @@ int runSelfTest() {
     checkOverlayHalfPixelType(allPassed);
     checkFormatNumber(allPassed);
     checkStateColumn(allPassed);
+    checkWhatsNewPanels(allPassed);
     checkTourLinks(allPassed);
     checkExplainedTour(allPassed);
     checkExplainedAtStart(allPassed);

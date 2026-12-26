@@ -1,12 +1,68 @@
 // The update news window and 3.0's tour in it: the pages, the live rock
 // view demo, the pictures and the window's messages - and Bedrock explained,
 // a tour of its own in the same frame.
-#include "GuiInternal.h"
+#include "Cockpit.h"
+#include "TypedLine.h"
 #include "Lang.h"
 
 #include <array>
 
 namespace SCMiner {
+namespace K = cockpit;
+
+// The window's panels, px at 100 % (sheets whatsnew_news_cockpit, tour_explained_cockpit)
+namespace {
+
+constexpr float PICTURE_PAD = 14.0f;     // a picture panel's edge to what stands in it
+constexpr float CAPTION_BAND = 32.0f;    // ...its caption under a rule at its foot
+
+// The tour's and Bedrock explained's page, px at 100 %
+constexpr float COLUMN_X = 16.0f, COLUMN_W = 454.0f;   // the words' panels
+constexpr float TEXT_X = 32.0f, TEXT_W = 420.0f;       // ...their text: the width its lines broke at before
+constexpr float PANELS_TOP = 74.0f;                    // the first panel, under the page's title
+constexpr float PANELS_APART = 12.0f;
+constexpr float PANEL_END = 10.0f;                     // under a panel's last thing
+constexpr float PICTURE_X = 486.0f, PICTURE_W = 536.0f;   // the picture's panel, and the widest a picture is in it
+constexpr float FOOT_MID = 47.0f;                      // Back and Next, above the window's foot
+constexpr float STATE_ROW = 20.0f;                     // a channel's row
+
+// The band of a text page's panel, its sentence as written (the kit's panel_head is one line of capitals): the
+// icon, the sentence in as many rows as it needs, the rule. Gives back the band's height
+float drawProseHead(Gdiplus::Graphics& g, float s, float x, float y, float w, const K::Sign& sign,
+                    const std::wstring& words, const Gdiplus::Font& font, bool paint) {
+    const float wordsX = x + (K::PANEL_PAD + 22) * s;
+    const std::vector<std::wstring> rows = fittedRows(fitLines(g, words, font, x + w - K::PANEL_PAD * s - wordsX));
+    const float band = (K::HEAD_H + 22 * (float)(rows.size() - 1)) * s;
+    if (!paint) return band;
+    if (sign.which == K::Icon::Discord) {
+        K::discordMark(g, x + (K::PANEL_PAD - 1) * s, y + 8 * s, 16 * s);
+    } else {
+        K::icon(g, s, sign, x + K::PANEL_PAD * s, y + 9 * s, COL_ACCENT);
+    }
+    Gdiplus::SolidBrush ink(COL_TEXT);
+    for (size_t i = 0; i < rows.size(); i++) {
+        drawOnBaseline(g, rows[i], font, ink, wordsX, y + (22 + 22 * (float)i) * s);
+    }
+    K::rowRule(g, s, x, y + band, w);
+    return band;
+}
+
+// A button with nothing to do yet, on a panel or the page: its word alone, faint
+void drawOffWord(Gdiplus::Graphics& g, float s, float middle, float mid, const std::wstring& word) {
+    K::text(g, s, middle, mid + 4 * s, word, K::Style::Button, COL_TEXT_FAINT, K::Align::Centre);
+}
+
+// A picture's panel, its caption under a rule at its foot where it has one; gives back where the picture's room ends
+float drawPicturePanel(Gdiplus::Graphics& g, float s, const Gdiplus::RectF& panel, const std::wstring& caption) {
+    K::panel(g, s, panel.X, panel.Y, panel.Width, panel.Height);
+    if (caption.empty()) return panel.GetBottom() - PICTURE_PAD * s;
+    const float rule = panel.GetBottom() - CAPTION_BAND * s;
+    K::rowRule(g, s, panel.X, rule, panel.Width);
+    K::text(g, s, panel.X + K::PANEL_PAD * s, rule + 20 * s, caption, K::Style::Small, COL_TEXT_FAINT);
+    return rule - 12 * s;
+}
+
+}  // namespace
 
 // ---------------------------------------------------------------------------
 // The update news: a window of its own, once, after the update. The rock
@@ -316,29 +372,49 @@ void MinerGUI::paintNews(HDC hdc) {
         // both - worked out first, because what stands on the right runs
         // down to them. A tab for each release, the newest first, the one on
         // show selected; the arrow keys turn the page as well.
-        const float bw = scaleF(110), bh = scaleF(34);
-        newsButton_ = Gdiplus::RectF(M, (float)ch - scaleF(30) - bh, bw, bh);
+        const float px = scaleF(1.0f);
+        const float bh = scaleF(34);   // the thank-you's button, and its caption's line
         if (newsThanks_) {
             // 2.6.7's thank-you is one page, and the way on is to what's new
-            newsButton_.Width = scaleF(150);
+            newsButton_ = Gdiplus::RectF(M, (float)ch - scaleF(30) - bh, scaleF(150), bh);
             drawButton(g, newsButton_, tr(L"See what\u2019s new"), buttonFont, ButtonKind::Primary, false,
                        scaleF(R_CONTROL));
             newsTabs_[0] = newsTabs_[1] = Gdiplus::RectF();
         } else {
             // (No hover is followed in this window, so the buttons never light.)
-            drawButton(g, newsButton_, tr(L"OK"), buttonFont, ButtonKind::Primary, false, scaleF(R_CONTROL));
-            const wchar_t* tabNames[2] = {L"2.5", L"2.0"};
-            float tx = newsButton_.GetRight() + scaleF(12);
-            for (int i = 0; i < 2; i++) {
-                newsTabs_[i] = Gdiplus::RectF(tx, newsButton_.Y, scaleF(56), bh);
-                drawButton(g, newsTabs_[i], tabNames[i], buttonFont,
-                           newsPage_ == i ? ButtonKind::Selected : ButtonKind::Secondary, false, scaleF(R_CONTROL));
-                tx = newsTabs_[i].GetRight() + scaleF(6);
-            }
-            g.DrawString(tr(L"Esc to close"), -1, &smallFont,
-                         Gdiplus::RectF(tx + scaleF(8), newsButton_.Y, M + textW - tx - scaleF(8), bh), &leftMid,
-                         &faintBrush);
+            const float mid = (float)ch - scaleF(42);
+            newsButton_ = K::primaryButton(g, px, scaleF(134), mid, tr(L"OK"), {.w = scaleF(110)});
+            const K::SegmentPlaces tabs =
+                K::segmented(g, px, scaleF(146), mid, {L"2.5", L"2.0"}, {.on = {newsPage_}});
+            for (int i = 0; i < 2; i++) newsTabs_[i] = tabs.segments[(size_t)i];
+            K::text(g, px, tabs.box.GetRight() + scaleF(14), mid + scaleF(4), tr(L"Esc to close"), K::Style::Small,
+                    COL_TEXT_FAINT);
         }
+
+        // Paragraphs of a panel: their text at x 36, measured first, because the panel lies under them
+        struct Para {
+            const wchar_t* text;
+            const Gdiplus::Font* font;
+            Gdiplus::Brush* brush;
+            float after;
+        };
+        const auto heightOf = [&](const Para& one) {
+            Gdiplus::RectF measured;
+            g.MeasureString(one.text, -1, one.font, Gdiplus::RectF(0, 0, textW, 3000.0f), &measured);
+            return measured.Height;
+        };
+        const auto paras = [&](const std::vector<Para>& list, float top) {
+            for (const Para& one : list) {
+                const Gdiplus::RectF box(scaleF(36) - lineLead(*one.font), top, textW, 3000.0f);
+                g.DrawString(one.text, -1, one.font, box, nullptr, one.brush);
+                top += heightOf(one) + scaleF(one.after);
+            }
+        };
+        const auto heightOfAll = [&](const std::vector<Para>& list) {
+            float all = 0;
+            for (const Para& one : list) all += heightOf(one) + (&one == &list.back() ? 0.0f : scaleF(one.after));
+            return all;
+        };
 
         if (newsThanks_) {
             // 2.6.7: thank you, to everyone using Bedrock - a letter rather
@@ -434,44 +510,49 @@ void MinerGUI::paintNews(HDC hdc) {
                 g.MeasureString(L"Bedrock", -1, &titleFont, at, &name);
                 g.DrawString(L"2.5", -1, &titleFont, Gdiplus::PointF(at.X + name.Width, y), &accentBrush);
             }
-            y += scaleF(44);
-            para(tr(L"Your blueprints in the game\u2019s contracts."), leadFont, textBrush, 16);
-            para(tr(L"Tick \u201CShow them in the game\u2019s contracts\u201D at the top of the Blueprints "
-                 L"window. From the next game start, contracts that pay out blueprints "
-                 L"show [BP] in their title, and the description lists every blueprint "
-                 L"they can award. Blueprints you do not own yet are shown in blue."),
-                 bodyFont, dimBrush, 16);
-            para(tr(L"How it works: Star Citizen reads its texts from a language file at startup. Bedrock "
-                 L"writes that file - the game\u2019s own English text from your game files, with "
-                 L"only these lists added - and updates it whenever you receive a new blueprint."),
-                 bodyFont, dimBrush, 16);
-            para(tr(L"Other language packs stay in use, translations too. In an English pack, contracts with "
-                 L"Bedrock\u2019s marks show Bedrock\u2019s text; a translation keeps its own, with the marks added. "
-                 L"The original is saved beside it as global.ini.before-bedrock and comes back when you untick the "
-                 L"box."),
-                 bodyFont, dimBrush, 16);
-            para(tr(L"Bedrock also has a new look: every window has been redesigned with cards and frosted glass."),
-                 bodyFont, dimBrush, 16);
+            const std::vector<Para> text = {
+                {tr(L"Tick \u201CShow them in the game\u2019s contracts\u201D at the top of the Blueprints "
+                    L"window. From the next game start, contracts that pay out blueprints "
+                    L"show [BP] in their title, and the description lists every blueprint "
+                    L"they can award. Blueprints you do not own yet are shown in blue."),
+                 &bodyFont, &dimBrush, 16},
+                {tr(L"How it works: Star Citizen reads its texts from a language file at startup. Bedrock "
+                    L"writes that file - the game\u2019s own English text from your game files, with "
+                    L"only these lists added - and updates it whenever you receive a new blueprint."),
+                 &bodyFont, &dimBrush, 16},
+                {tr(L"Other language packs stay in use, translations too. In an English pack, contracts with "
+                    L"Bedrock\u2019s marks show Bedrock\u2019s text; a translation keeps its own, with the marks added. "
+                    L"The original is saved beside it as global.ini.before-bedrock and comes back when you untick the "
+                    L"box."),
+                 &bodyFont, &dimBrush, 16},
+                {tr(L"Bedrock also has a new look: every window has been redesigned with cards and frosted glass."),
+                 &bodyFont, &dimBrush, 16},
+            };
+            const float wordsTop = scaleF(78);
+            K::panel(g, px, scaleF(24), wordsTop, scaleF(432),
+                     scaleF(K::HEAD_H + 13) + heightOfAll(text) + scaleF(14));
+            const K::Head head = K::panelHead(g, px, scaleF(24), wordsTop, scaleF(432), K::Icon::Document,
+                                              tr(L"Your blueprints in the game\u2019s contracts."), {.keepCase = true});
+            paras(text, head.content + scaleF(12));
 
             // What it looks like where it is read: a picture of a contract in the
-            // mobiGlas, on a pane of glass the way 2.0's rock view stands, and as
-            // large as the room beside the words allows. It says what it shows
-            // along the bottom, level with the buttons.
+            // mobiGlas, in a panel that says what it shows in its head, as large
+            // as the room beside the words allows.
             if (Gdiplus::Bitmap* shot = newsPicture()) {
-                const float pad = scaleF(14);
-                const float top = scaleF(32);
-                const float roomLeft = M + textW + scaleF(36);
-                const float maxW = (float)cw - scaleF(30) - roomLeft - 2 * pad;
-                const float maxH = newsButton_.Y - scaleF(10) - (top + pad);
+                const Gdiplus::RectF panel(scaleF(466), scaleF(32), (float)cw - scaleF(30 + 466),
+                                           (float)ch - scaleF(30 + 32));
+                K::panel(g, px, panel.X, panel.Y, panel.Width, panel.Height);
+                const float top = K::panelHead(g, px, panel.X, panel.Y, panel.Width, K::Icon::Image,
+                                               tr(L"In game: blueprints in blue are not owned yet."),
+                                               {.keepCase = true})
+                                      .content +
+                                  scaleF(12);
+                const float maxW = panel.Width - scaleF(2 * PICTURE_PAD);
+                const float maxH = panel.GetBottom() - scaleF(13) - top;
                 const float k = (std::min)(maxW / (float)shot->GetWidth(), maxH / (float)shot->GetHeight());
                 const float w = (float)shot->GetWidth() * k, h = (float)shot->GetHeight() * k;
-                const float x = (float)cw - scaleF(30) - pad - w;
-                const Gdiplus::RectF pane(x - pad, top, w + 2 * pad, newsButton_.GetBottom() - top);
-                refplanGlassPane(g, pane, scaleF(R_CARD), scaleF(14), COL_BG);
                 g.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
-                g.DrawImage(shot, Gdiplus::RectF(x, top + pad, w, h));
-                g.DrawString(tr(L"In game: blueprints in blue are not owned yet."), -1, &smallFont,
-                             Gdiplus::RectF(x, newsButton_.Y, w, bh), &leftMid, &faintBrush);
+                g.DrawImage(shot, Gdiplus::RectF(panel.X + (panel.Width - w) / 2.0f, top, w, h));
             }
         } else {
             // 2.0. The name in the ink of every title, the number that is the news
@@ -484,55 +565,46 @@ void MinerGUI::paintNews(HDC hdc) {
                 g.MeasureString(L"Bedrock", -1, &titleFont, at, &name);
                 g.DrawString(L"2.0", -1, &titleFont, Gdiplus::PointF(at.X + name.Width, y), &accentBrush);
             }
-            y += scaleF(44);
-            para(tr(L"A major update, so a larger window for the release notes."), subFont, dimBrush, 18);
+            const std::vector<Para> text = {
+                {tr(L"A major update, so a larger window for the release notes."),
+                 &subFont, &dimBrush, 18},
+                {tr(L"Scanning is faster and more stable. The search for signature markers does "
+                    L"the same work in a fifth of the time, so a scan takes about half as long "
+                    L"as before. Readings are now verified: a signature must be read identically "
+                    L"several times before it counts, and a rock's figures are read by two independent "
+                    L"readers and only shown once they are stable over several scans."),
+                 &bodyFont, &dimBrush, 16},
+                {tr(L"The main addition: scan a rock, and Bedrock tells you whether it can be broken."),
+                 &leadFont, &textBrush, 6},
+                {tr(L"Solo or with a crew, with which laser head, at what laser power, whether a gadget "
+                    L"is required or recommended, and what would break it if nothing on board can. The "
+                    L"window switches to the rock automatically while the scan panel is open, and back "
+                    L"to the signatures when it closes. The compact overlay shows the same result."),
+                 &bodyFont, &dimBrush, 16},
+                {tr(L"Set up your ship under EDIT SHIP first: its laser heads, their modules and the crafted "
+                    L"bonus shown on the item. The result is only as accurate as the loadout data."),
+                 &bodyFont, &dimBrush, 16},
+                {tr(L"The calculation is calibrated against real rocks and comes close to the game. It "
+                    L"is not perfect yet: treat the laser power as a starting point, not a guarantee."),
+                 &bodyFont, &dimBrush, 16},
+                {tr(L"Known issue: rock detection can take a moment, sometimes longer. "
+                    L"A fix without cost to scanning speed is in progress."),
+                 &bodyFont, &dimBrush, 16},
+            };
+            const float wordsTop = scaleF(74);
+            K::panel(g, px, scaleF(24), wordsTop, scaleF(444), heightOfAll(text) + scaleF(24));
+            paras(text, wordsTop + scaleF(12));
 
-            para(tr(L"Scanning is faster and more stable. The search for signature markers does "
-                 L"the same work in a fifth of the time, so a scan takes about half as long "
-                 L"as before. Readings are now verified: a signature must be read identically "
-                 L"several times before it counts, and a rock's figures are read by two independent "
-                 L"readers and only shown once they are stable over several scans."),
-                 bodyFont, dimBrush, 16);
-
-            para(tr(L"The main addition: scan a rock, and Bedrock tells you whether it can be broken."), leadFont,
-                 textBrush, 6);
-            para(tr(L"Solo or with a crew, with which laser head, at what laser power, whether a gadget "
-                 L"is required or recommended, and what would break it if nothing on board can. The "
-                 L"window switches to the rock automatically while the scan panel is open, and back "
-                 L"to the signatures when it closes. The compact overlay shows the same result."),
-                 bodyFont, dimBrush, 16);
-
-            para(tr(L"Set up your ship under EDIT SHIP first: its laser heads, their modules and the crafted "
-                 L"bonus shown on the item. The result is only as accurate as the loadout data."),
-                 bodyFont, dimBrush, 16);
-
-            para(tr(L"The calculation is calibrated against real rocks and comes close to the game. It "
-                 L"is not perfect yet: treat the laser power as a starting point, not a guarantee."),
-                 bodyFont, dimBrush, 16);
-
-            para(tr(L"Known issue: rock detection can take a moment, sometimes longer. "
-                 L"A fix without cost to scanning speed is in progress."),
-                 bodyFont, dimBrush, 16);
-
-            // the rock view, on the right, with an example in it - on a pane of
-            // glass of its own, lifted off the page by its shadow: a look into
-            // the main window rather than more of this one. It runs from the
-            // title's line down to the button's, and says what it shows along
-            // the bottom, level with the words beside the button. It stands as
-            // far off the view at the sides as at the top, so its rim and the
-            // view's own cards read as one frame round the other rather than as
-            // a doubled line.
+            // the rock view, on the right, with an example in it - in a panel
+            // of its own: a look into the main window rather than more of
+            // this one, saying what it shows along its foot
             const int demoW = scale(WINDOW_WIDTH);
             const float demoX = (float)cw - (float)demoW - scaleF(30);
-            const float demoY = scaleF(46);
-            const Gdiplus::RectF pane(demoX - scaleF(4), demoY - scaleF(14), (float)demoW + scaleF(8),
-                                      newsButton_.Y + bh - (demoY - scaleF(14)));
-            refplanGlassPane(g, pane, scaleF(R_CARD), scaleF(14), COL_BG);
-            drawRockDemo(g, demoX, demoY, demoW);
-            g.DrawString(tr(L"Example: MOLE, 12 m from a 22,593 kg tin deposit"), -1, &smallFont,
-                         Gdiplus::RectF(demoX + (float)scale(MARGIN), newsButton_.Y,
-                                        (float)demoW - 2.0f * (float)scale(MARGIN), bh),
-                         &leftMid, &faintBrush);
+            drawPicturePanel(g, px,
+                             Gdiplus::RectF(demoX - scaleF(4), scaleF(32), (float)demoW + scaleF(8),
+                                            (float)ch - scaleF(30 + 32)),
+                             tr(L"Example: MOLE, 12 m from a 22,593 kg tin deposit"));
+            drawRockDemo(g, demoX, scaleF(46), demoW);
         }
     }
     showPage(hdc, memDC, paged);
@@ -644,7 +716,7 @@ LRESULT MinerGUI::handleNewsMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM 
 // ---------------------------------------------------------------------------
 // 3.1's tour, in the news window: twelve pages, each the words on the left and
 // on the right what they are about - a picture of Bedrock's own, or the rock
-// view itself, drawn live - on a pane of glass that stays put from page to
+// view itself, drawn live - in a panel that stays put from page to
 // page, saying what it shows along the bottom, level with the buttons. Back
 // and Next turn the pages, as do the dots beside them and the arrow keys.
 // The first two pages offer a switch of the Settings' each - Game Telemetry,
@@ -890,8 +962,6 @@ void MinerGUI::drawTour(Gdiplus::Graphics& g, int cw, int ch) {
     Gdiplus::Font leadFont(&textFamily(), fontPixels(scaleF(16)), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
     Gdiplus::Font bodyFont(&textFamily(), fontPixels(scaleF(14)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     Gdiplus::Font itemFont(&markFamily(), fontPixels(scaleF(16)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font smallFont(&textFamily(), fontPixels(scaleF(10)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font buttonFont(&markFamily(), fontPixels(scaleF(12)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     Gdiplus::SolidBrush textBrush(COL_TEXT);
     Gdiplus::SolidBrush dimBrush(COL_TEXT_DIM);
     Gdiplus::SolidBrush faintBrush(COL_TEXT_FAINT);
@@ -926,27 +996,29 @@ void MinerGUI::drawTour(Gdiplus::Graphics& g, int cw, int ch) {
     // out first, because what stands on the right runs down to it. Back is
     // there on the first page too, quiet, so Next never moves under the
     // pointer; Next is Done on the last page.
-    const float M = scaleF(30);
-    // the words' column on the left, the pane on the right of it
-    const float textW = scaleF(420);
-    const float roomLeft = M + textW + scaleF(36);
-    const float bw = scaleF(110), bh = scaleF(34);
-    const float by = (float)ch - scaleF(30) - bh;
-    const Gdiplus::RectF back(M, by, bw, bh);
-    const Gdiplus::RectF next(back.GetRight() + scaleF(10), by, bw, bh);
-    drawButton(g, back, tr(L"Back"), buttonFont, page > 0 ? ButtonKind::Secondary : ButtonKind::Ghost,
-               page > 0 && isHot(hover, back), scaleF(R_CONTROL));
-    if (page > 0) tourHits_.push_back({back, 1, page - 1});
-    drawButton(g, next, last ? tr(L"Done") : tr(L"Next"), buttonFont, offering ? ButtonKind::Secondary : ButtonKind::Primary,
-               isHot(hover, next),
-               scaleF(R_CONTROL));
+    const float px = scaleF(1.0f);
+    const float M = scaleF(30);   // the title's
+    const float textX = scaleF(TEXT_X), textW = scaleF(TEXT_W);
+    const float mid = (float)ch - scaleF(FOOT_MID);
+    const float bw = scaleF(110);
+    Gdiplus::RectF back(scaleF(COLUMN_X), mid - scaleF(K::CONTROL_H / 2), bw, scaleF(K::CONTROL_H));
+    if (page > 0) {
+        back = K::button(g, px, back.GetRight(), mid, tr(L"Back"), {.w = bw, .hover = hover});
+        tourHits_.push_back({back, 1, page - 1});
+    } else {
+        drawOffWord(g, px, back.X + bw / 2, mid, tr(L"Back"));
+    }
+    const float nextEnd = back.GetRight() + scaleF(10) + bw;
+    const std::wstring onward = last ? tr(L"Done") : tr(L"Next");
+    const Gdiplus::RectF next = offering ? K::button(g, px, nextEnd, mid, onward, {.w = bw, .hover = hover})
+                                         : K::primaryButton(g, px, nextEnd, mid, onward, {.w = bw, .hover = hover});
     tourHits_.push_back({next, 2, page + 1});
     // a dot for each page, the one shown in amber; a dot is a way to its page
     // - closer together past nine pages, so "Esc to close" still fits
     float dx = next.GetRight() + scaleF(18);
-    const float dotW = scaleF(pages > 9 ? 10 : 13), dotD = scaleF(7);
+    const float dotW = scaleF(pages > 9 ? 10 : 13), dotD = scaleF(7), bh = scaleF(34);
     for (int i = 0; i < pages; i++) {
-        const Gdiplus::RectF spot(dx, by, dotW, bh);
+        const Gdiplus::RectF spot(dx, mid - bh / 2.0f, dotW, bh);
         const bool on = i == page;
         Gdiplus::SolidBrush dot(on ? COL_ACCENT : isHot(hover, spot) ? COL_TEXT_DIM : COL_TEXT_FAINT);
         g.FillEllipse(&dot, spot.X + (dotW - dotD) / 2.0f, spot.Y + (bh - dotD) / 2.0f, dotD, dotD);
@@ -954,388 +1026,432 @@ void MinerGUI::drawTour(Gdiplus::Graphics& g, int cw, int ch) {
         dx += dotW;
     }
     // ...and how to leave, where it fits before the pane
-    Gdiplus::RectF esc;
-    g.MeasureString(tr(L"Esc to close"), -1, &smallFont, Gdiplus::PointF(0, 0), &esc);
-    if (dx + scaleF(14) + esc.Width <= roomLeft - scaleF(10))
-        g.DrawString(tr(L"Esc to close"), -1, &smallFont, Gdiplus::RectF(dx + scaleF(14), by, esc.Width + scaleF(4), bh),
-                     &leftMid, &faintBrush);
+    const float roomLeft = scaleF(PICTURE_X);
+    if (dx + scaleF(14) + K::textWidth(g, px, tr(L"Esc to close"), K::Style::Small) <= roomLeft - scaleF(10))
+        K::text(g, px, dx + scaleF(14), mid + scaleF(4), tr(L"Esc to close"), K::Style::Small, COL_TEXT_FAINT);
 
-    // The words, on the left: the title - the first page's in two colours,
-    // as 2.5's was: the name, and the tour's word in amber - then the paragraphs
-    float y = scaleF(24);
+    // The words, on the left: the title, then panels round the paragraphs.
+    // A panel lies under its words, so a page is laid out twice: once to
+    // find where each panel ends, then drawn (`paint`).
+    bool paint = false;
+    float y = 0, end = 0;   // where the next thing starts, and the foot of the lowest one
+    float panelTop = 0;
+    std::vector<float> panelEnds;
+    size_t panelAt = 0;
     const auto title = [&](const wchar_t* words) {
-        const Gdiplus::PointF at(M - scaleF(2), y);
+        const Gdiplus::PointF at(M - scaleF(2), scaleF(24));
+        if (!paint) return;
         if (page == 0) {
             g.DrawString(L"Bedrock", -1, &titleFont, at, &textBrush);
             Gdiplus::RectF name;
             g.MeasureString(L"Bedrock", -1, &titleFont, at, &name);
             g.DrawString(newsExplained_ ? tr(L"explained") : L"3.1", -1, &titleFont,
-                         Gdiplus::PointF(at.X + name.Width, y), &accentBrush);
+                         Gdiplus::PointF(at.X + name.Width, at.Y), &accentBrush);
         } else {
             g.DrawString(words, -1, &titleFont, at, &textBrush);
         }
-        y += scaleF(48);
+    };
+    const auto openPanel = [&](const K::Sign& sign, const wchar_t* lead, float width) {
+        panelTop = y;
+        if (paint) K::panel(g, px, scaleF(COLUMN_X), y, width, panelEnds[panelAt] - y);
+        if (lead) {
+            y += drawProseHead(g, px, scaleF(COLUMN_X), y, width, sign, lead, leadFont, paint) + scaleF(8);
+        } else {
+            y += scaleF(12);
+        }
+        end = y;
+    };
+    const auto closePanel = [&]() {
+        if (!paint) panelEnds.push_back((std::max)(end + scaleF(PANEL_END), panelTop + scaleF(K::HEAD_H)));
+        y = panelEnds[panelAt++] + scaleF(PANELS_APART);
     };
     const auto para = [&](const wchar_t* text, const Gdiplus::Font& font, Gdiplus::Brush& brush, float after,
                           float width) {
-        const Gdiplus::RectF box(M, y, width, 3000.0f);
+        const Gdiplus::RectF box(textX - lineLead(font), y, width, 3000.0f);
         Gdiplus::RectF measured;
         g.MeasureString(text, -1, &font, box, &measured);
-        g.DrawString(text, -1, &font, box, nullptr, &brush);
-        y += measured.Height + scaleF(after);
+        if (paint) g.DrawString(text, -1, &font, box, nullptr, &brush);
+        end = y + measured.Height;
+        y = end + scaleF(after);
+    };
+    // a link in the accent, a hit of its kind
+    const auto link = [&](const wchar_t* words, int kind) {
+        Gdiplus::RectF w;
+        g.MeasureString(words, -1, &bodyFont, Gdiplus::PointF(0, 0), &w);
+        const Gdiplus::RectF at(textX - lineLead(bodyFont), y, lineWidth(g, words, bodyFont), w.Height);
+        if (paint) {
+            Gdiplus::SolidBrush brush(isHot(hover, at) ? COL_ACCENT_HI : COL_ACCENT);
+            g.DrawString(words, -1, &bodyFont, Gdiplus::PointF(at.X, at.Y), &brush);
+            tourHits_.push_back({at, kind, page});
+        }
+        end = y = at.GetBottom();
     };
 
-    // What the page is about, on the right: a pane of glass the same on
-    // every page, from the title's line down to the buttons' foot, with its
-    // caption along the bottom, level with the buttons
-    const Gdiplus::RectF pane(roomLeft, scaleF(32), (float)cw - scaleF(30) - roomLeft, by + bh - scaleF(32));
-    const float pad = scaleF(14);
-    const auto caption = [&](const std::wstring& words) {
-        g.DrawString(words.c_str(), -1, &smallFont,
-                     Gdiplus::RectF(pane.X + pad + scaleF(2), by, pane.Width - 2 * pad, bh), &leftMid, &faintBrush);
-    };
-    // a picture of Bedrock's own, as large as the pane allows above its
-    // caption - the whole pane where it has none - in its middle
-    const auto picture = [&](const char* name, std::unique_ptr<Gdiplus::Bitmap>& kept, const wchar_t* words) {
-        refplanGlassPane(g, pane, scaleF(R_CARD), scaleF(14), COL_BG);
+    // What the page is about, on the right: a panel the same on every page,
+    // from the title's line down to the buttons' foot, with its caption
+    // along the foot
+    const Gdiplus::RectF pane(roomLeft, scaleF(32), (float)cw - scaleF(COLUMN_X) - roomLeft,
+                              (float)ch - scaleF(30 + 32));
+    const float pad = scaleF(PICTURE_PAD);
+    // a picture of Bedrock's own, as large as the panel allows above its
+    // caption - the whole panel where it has none - in its middle
+    const auto picture = [&](const char* name, std::unique_ptr<Gdiplus::Bitmap>& kept, const wchar_t* caption) {
+        if (!paint) return;
+        const float bottom = drawPicturePanel(g, px, pane, caption ? caption : L"");
         if (Gdiplus::Bitmap* shot = carriedPicture(name, kept)) {
-            const float bottom = words && *words ? by - scaleF(10) : pane.GetBottom() - pad;
-            const float maxW = pane.Width - 2 * pad, maxH = bottom - (pane.Y + pad);
+            const float maxW = scaleF(PICTURE_W), maxH = bottom - (pane.Y + pad);
             const float k = (std::min)(maxW / (float)shot->GetWidth(), maxH / (float)shot->GetHeight());
             const float w = (float)shot->GetWidth() * k, h = (float)shot->GetHeight() * k;
             g.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
             g.DrawImage(shot, Gdiplus::RectF(pane.X + (pane.Width - w) / 2.0f, pane.Y + pad + (maxH - h) / 2.0f, w, h));
         }
-        if (words && *words) caption(words);
     };
 
     // A switch the page offers, under its words: a large button of the
     // page's own that says to click it - Next steps back beside it - and how
-    // it stands below it, in the Settings' own words. Greyed out, while there
-    // is nothing to turn on yet, it names what it would do
-    Gdiplus::Font actionFont(&markFamily(), fontPixels(scaleF(15)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    // it stands below it, in the Settings' own words. With nothing to turn
+    // on yet it only names what it would do
     Gdiplus::Font statusFont(&textFamily(), fontPixels(scaleF(12)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     const auto offer = [&](const wchar_t* words, bool can, int kind) {
-        const float w = (std::max)(lineWidth(g, words, actionFont) + scaleF(56), scaleF(300));
-        const Gdiplus::RectF b(M, y, w, scaleF(46));
-        drawButton(g, b, words, actionFont, can ? ButtonKind::Primary : ButtonKind::Ghost, can && isHot(hover, b),
-                   scaleF(R_CONTROL));
-        if (can) tourHits_.push_back({b, kind, page});
-        y = b.GetBottom() + scaleF(12);
+        const float high = scaleF(46), right = textX + textW + scaleF(2);
+        if (paint && can) {
+            tourHits_.push_back({K::primaryButton(g, px, right, y + high / 2, words,
+                                                  {.w = right - textX, .h = 46, .hover = hover}),
+                                 kind, page});
+        } else if (paint) {
+            drawOffWord(g, px, (textX + right) / 2, y + high / 2, words);
+        }
+        end = y + high;
+        y = end + scaleF(12);
     };
-    // the rows of the channels' states: their values after the widest name
+    // the rows of the channels' states: their lights after the widest name
     float stateColumn = scaleF(48);
     const auto state = [&](const std::wstring& name, const std::wstring& first, Gdiplus::Color firstInk,
                            const std::wstring& rest, Gdiplus::Color restInk) {
-        if (!name.empty()) g.DrawString(name.c_str(), -1, &smallFont, Gdiplus::PointF(M, y + scaleF(3)), &faintBrush);
-        const float x = name.empty() ? M : M + stateColumn;
-        Gdiplus::SolidBrush firstBrush(firstInk);
-        g.DrawString(first.c_str(), -1, &statusFont, Gdiplus::PointF(x, y), &firstBrush);
-        if (!rest.empty()) {
-            Gdiplus::SolidBrush restBrush(restInk);
-            g.DrawString(rest.c_str(), -1, &statusFont, Gdiplus::PointF(x + lineWidth(g, first, statusFont), y),
-                         &restBrush);
+        if (name.empty()) {   // a sentence on a line of its own
+            Gdiplus::SolidBrush brush(firstInk);
+            para(first.c_str(), statusFont, brush, 4, textW);
+            return;
         }
-        y += scaleF(20);
+        const float base = y + scaleF(14);
+        if (paint) {
+            K::groupLabel(g, px, textX, base, name);
+            const float right =
+                K::stateLight(g, px, textX + stateColumn, base, first, firstInk, K::Align::Left);
+            const auto [plain, after] = splitAtDot(rest);   // the rest without the dot it had after the state
+            K::text(g, px, right + scaleF(16), base, plain.empty() ? after : plain, K::Style::Small, restInk);
+        }
+        end = y + scaleF(STATE_ROW - 3);
+        y += scaleF(STATE_ROW);
     };
 
-    // Bedrock explained: a page of words from EXPLAINED, and its picture
-    if (newsExplained_) {
-        const ExplainedPage& words = EXPLAINED[(size_t)page];
-        // The page on the language file: Bedrock's file offered as a button
-        // of the page's own while neither box is ticked, then the two boxes
-        // of Settings > Star Citizen with what the last write said - each
-        // click as theirs (tourLanguageFileClicked)
-        Gdiplus::Font rowFont(&markFamily(), fontPixels(scaleF(13)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-        const auto tickRow = [&](const wchar_t* label, bool on, int kind) {
-            const Gdiplus::RectF row(M, y, textW, scaleF(34));
-            fillRoundRect(g, row, scaleF(R_CONTROL), isHot(hover, row) ? COL_HOVER : COL_CARD_HI);
-            const float boxS = scaleF(13);
-            const Gdiplus::RectF box(row.X + scaleF(12), row.Y + std::round((row.Height - boxS) / 2.0f), boxS, boxS);
-            const Gdiplus::PointF tick[3] = {{scaleF(3), scaleF(6.8f)}, {scaleF(5.5f), scaleF(9.2f)},
-                                             {scaleF(10), scaleF(4.2f)}};
-            drawTickBox(g, box, scaleF(3), on, true, COL_ACCENT, scaleF(1.9f), tick);
-            const float tx = box.GetRight() + scaleF(10);
-            g.DrawString(label, -1, &rowFont, Gdiplus::RectF(tx, row.Y, row.GetRight() - scaleF(10) - tx, row.Height),
-                         &leftMid, &textBrush);
-            tourHits_.push_back({row, kind, page});
-            y = row.GetBottom() + scaleF(6);
-        };
-        const auto languageFile = [&]() {
-            if (languageFileOffered) {
-                offer(tr(L"Use Bedrock\u2019s language file"), true, TOUR_LANGUAGE_OFFER);
-            } else {
-                tickRow(tr(L"Show blueprints in the game's contracts"), gameTextsOn_, TOUR_CONTRACTS_BOX);
-                tickRow(tr(L"Show class and grade in component names"), gameNamesOn_, TOUR_NAMES_BOX);
-                if (!gameTextsNote_.empty()) {
-                    y += scaleF(2);
-                    para(shownW(gameTextsNote_).c_str(), statusFont, faintBrush, 0, textW);
+    Gdiplus::Font rowFont(&markFamily(), fontPixels(scaleF(13)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    const auto words = [&]() {
+        y = scaleF(PANELS_TOP);
+        panelAt = 0;
+        const float column = scaleF(COLUMN_W);
+        // Bedrock explained: a page of words from EXPLAINED, and its picture
+        if (newsExplained_) {
+            const ExplainedPage& said = EXPLAINED[(size_t)page];
+            // The page on the language file: Bedrock's file offered as a button
+            // of the page's own while neither box is ticked, then the two boxes
+            // of Settings > Star Citizen with what the last write said - each
+            // click as theirs (tourLanguageFileClicked)
+            const auto tickRow = [&](const wchar_t* label, bool on, int kind) {
+                const Gdiplus::RectF row(textX, y, textW, scaleF(34));
+                if (paint) {
+                    fillRoundRect(g, row, scaleF(R_CONTROL), isHot(hover, row) ? COL_HOVER : COL_CARD_HI);
+                    const Gdiplus::RectF box = K::checkbox(g, px, row.X + scaleF(12), row.Y + scaleF(11), on);
+                    const float tx = box.GetRight() + scaleF(10);
+                    const Gdiplus::RectF room(tx, row.Y, row.GetRight() - scaleF(10) - tx, row.Height);
+                    g.DrawString(label, -1, &rowFont, room, &leftMid, &textBrush);
+                    tourHits_.push_back({row, kind, page});
                 }
-                y += scaleF(6);
-            }
-            para(tr(L"Also at the top of the Blueprints window and under Settings \u203A Star Citizen."), statusFont,
-                 faintBrush, 18, textW);
-        };
-        title(words.title ? tr(words.title) : nullptr);
-        if (words.lead) para(tr(words.lead), leadFont, textBrush, 14, textW);
-        for (int i = 0; i < (int)words.paragraphs.size(); i++) {
-            if (i == words.languageFileBefore) languageFile();
-            if (const wchar_t* one = words.paragraphs[(size_t)i]) para(tr(one), bodyFont, dimBrush, 14, textW);
-        }
-        if (words.foot) para(tr(words.foot), statusFont, faintBrush, 0, textW);
-        picture(EXPLAINED_PICTURES[page], explainedShots_[page], words.caption ? tr(words.caption) : L"");
-        return;
-    }
-
-    switch (page) {
-        case 0: {
-            title(nullptr);
-            para(tr(L"Turn on Game Telemetry."), leadFont, textBrush, 14, textW);
-            para(tr(L"Star Citizen 5.0 shares live game data with apps on your PC, if you let it. Bedrock needs it for "
-                 L"the Wallet: your aUEC balance, live, and what each change was. It also tells the scan at once "
-                 L"which ship and seat you\u2019re in, the MOLE\u2019s turrets included."),
-                 bodyFont, dimBrush, 14, textW);
-            para(tr(L"The game has it off by default. One click and Bedrock turns it on in the game\u2019s settings, "
-                 L"after a backup of them. While Star Citizen is running, it\u2019s done the moment you close the game."),
-                 bodyFont, dimBrush, 18, textW);
-            if (!telemetryOffered && !(telemetryAny && telemetryAllOn) && telemetryWanted_ != 1)
-                offer(tr(L"Turn on Game Telemetry"), false, 5);
-            if (telemetryOffered) offer(tr(L"Click here to turn it on"), true, 5);
-            if (!telemetryKnown_ || telemetryChannels_.empty()) {
-                state(L"", !telemetryKnown_ ? tr(L"Looking at the game\u2026") : tr(L"No Star Citizen found"), COL_TEXT_DIM,
-                      L"", COL_TEXT);
-            }
-            {
-                std::vector<std::wstring> names;
-                for (const GameTelemetry::Channel& c : telemetryChannels_) names.push_back(toW(c.name));
-                stateColumn = valueColumn(g, names, smallFont, scaleF(48), scaleF(12));
-            }
-            for (size_t i = 0; telemetryKnown_ && i < telemetryChannels_.size(); i++) {
-                const GameTelemetry::Channel& c = telemetryChannels_[i];
-                const std::wstring name = toW(c.name);
-                const bool waits = telemetryWanted_ >= 0 && c.hasOption && c.on != (telemetryWanted_ == 1);
-                if (!c.hasOption) {
-                    state(name, tr(L"Not in this game version"), COL_TEXT_DIM, L"", COL_TEXT);
-                } else if (waits) {
-                    state(name,
-                          !telemetryGameRunning_       ? tr(L"Writing\u2026")
-                          : telemetryWanted_ == 1 ? tr(L"Turns on when Star Citizen closes")
-                                                  : tr(L"Turns off when Star Citizen closes"),
-                          COL_YELLOW, L"", COL_TEXT);
-                } else if (c.on && telemetryRefusedPort_ > 0 && c.name == telemetryRefusedChannel_) {
-                    state(name, tr(L"On"), COL_GREEN,
-                          tr(L"  \u00B7  Port ") + std::to_wstring(telemetryRefusedPort_) + tr(L" blocked, nothing comes in"),
-                          COL_RED);
-                } else if (c.on) {
-                    state(name, tr(L"On"), COL_GREEN, c.external ? tr(L"  \u00B7  Other PCs too") : tr(L"  \u00B7  Local only"),
-                          COL_TEXT);
-                } else {
-                    state(name, tr(L"Off"), COL_TEXT_DIM, L"", COL_TEXT);
-                }
-            }
-            if (!telemetryNote_.empty()) state(L"", shownW(telemetryNote_), COL_RED, L"", COL_TEXT);
-            y += scaleF(8);
-            para(tr(L"Also under Settings \u203A Star Citizen."), statusFont, faintBrush, 0, textW);
-            // ...and under it Bedrock's Discord, with a link to it
-            y += scaleF(22);
-            para(tr(L"Bedrock Discord"), itemFont, textBrush, 4, textW);
-            para(tr(L"#crew-finder shows the crews posted in Bedrock. Type /link there and enter the code under "
-                 L"Community \u203A Link account: your crew shows a check and your rep, and a named crew gets its "
-                 L"own voice channel under Crew Voice. Ask in #help, share\u00A0ideas\u00A0in\u00A0#ideas."),
-                 bodyFont, dimBrush, 8, textW);
-            {
-                const wchar_t* join = tr(L"Join the Bedrock Discord");
-                Gdiplus::RectF w;
-                g.MeasureString(join, -1, &bodyFont, Gdiplus::PointF(0, 0), &w);
-                const Gdiplus::RectF link(M, y, lineWidth(g, join, bodyFont), w.Height);
-                Gdiplus::SolidBrush linkBrush(isHot(hover, link) ? COL_ACCENT_HI : COL_ACCENT);
-                g.DrawString(join, -1, &bodyFont, Gdiplus::PointF(link.X, link.Y), &linkBrush);
-                tourHits_.push_back({link, 7, page});
-                y = link.GetBottom();
-            }
-            picture(TOUR_PICTURES[page], tourShots_[page], tr(L"The Wallet, with Game Telemetry on"));
-            break;
-        }
-        case 1:
-            title(tr(L"Start with the RSI Launcher"));
-            para(tr(L"Let Bedrock start with the RSI Launcher."), leadFont, textBrush, 14, textW);
-            para(tr(L"Star Citizen reads its texts from a language file, once, when it starts. Bedrock writes that file "
-                 L"when it shows your blueprints in the game\u2019s contracts, or class and grade in component "
-                 L"names."),
-                 bodyFont, dimBrush, 14, textW);
-            para(tr(L"After every patch the file has to be written anew before the game starts, or the game shows its "
-                 L"texts as they were before the patch. Started with the launcher, Bedrock is running while it "
-                 L"patches and writes the file anew once the patch is through."),
-                 bodyFont, dimBrush, 18, textW);
-            if (!launcherStartAvailable_) {
-                state(L"", tr(L"Only on Windows"), COL_TEXT_DIM, L"", COL_TEXT);
-            } else if (launcherStartOn_) {
-                state(L"", tr(L"On \u2013 Bedrock starts with the RSI Launcher"), COL_GREEN, L"", COL_TEXT);
-            } else {
-                offer(tr(L"Click here to turn it on"), true, 6);
-            }
-            if (!launcherStartNote_.empty()) state(L"", shownW(launcherStartNote_), COL_RED, L"", COL_TEXT);
-            y += scaleF(8);
-            para(tr(L"Windows then starts Bedrock at sign-in, without a window, and it opens with the launcher. Off "
-                 L"again under Settings \u203A General."),
-                 statusFont, faintBrush, 0, textW);
-            picture(TOUR_PICTURES[page], tourShots_[page], tr(L"Settings \u203A Star Citizen and General"));
-            break;
-        case 2:
-            title(tr(L"Wallet"));
-            para(tr(L"Your aUEC, live from the game."), leadFont, textBrush, 14, textW);
-            para(tr(L"A page of its own in the sidebar: your balance and every change, with what it was \u2013 a "
-                 L"contract, a purchase or a sale with how many and the price of one, a refinery order, an "
-                 L"insurance claim and the ship it was for."),
-                 bodyFont, dimBrush, 14, textW);
-            para(tr(L"By day, with what you made per hour played, a summary of where your money came from and went, "
-                 L"and what your refinery orders are worth. On your phone too."),
-                 bodyFont, dimBrush, 14, textW);
-            para(tr(L"Needs Game Telemetry."), statusFont, faintBrush, 0, textW);
-            picture(TOUR_PICTURES[page], tourShots_[page], L"");
-            break;
-        case 3: {
-            title(tr(L"Star Citizen 5.0"));
-            para(tr(L"Bedrock reads 5.0\u2019s new mining HUD."), leadFont, textBrush, 14, textW);
-            para(tr(L"Every reader is new for it: the rock panel with mass, resistance, instability and what the rock "
-                 L"is made of, the signatures, the laser\u2019s range and your loadout. A text reader of Bedrock\u2019s "
-                 L"own, trained on 5.0\u2019s lettering, reads the panel line by line."),
-                 bodyFont, dimBrush, 14, textW);
-            para(tr(L"In the Prospector, the MOLE from its pilot seat and its turrets, the Golem and the Gatac Hyun. "
-                 L"And it knows Nyx I\u2019s rocks, new in 5.0, with signatures of their own."),
-                 bodyFont, dimBrush, 14, textW);
-            // the rock view itself, drawn live on the pane
-            refplanGlassPane(g, pane, scaleF(R_CARD), scaleF(14), COL_BG);
-            const int demoW = (std::min)(scale(WINDOW_WIDTH), (int)(pane.Width - 2 * pad));
-            drawRockDemo(g, pane.X + (pane.Width - (float)demoW) / 2.0f, pane.Y + pad, demoW, 0,
-                         pane.GetBottom() - pad);
-            break;
-        }
-        case 4:
-            title(tr(L"Community"));
-            para(tr(L"Find a crew \u2013 in Bedrock and on the Bedrock Discord."), leadFont, textBrush, 14, textW);
-            para(tr(L"Community at the foot of the sidebar lists the crews looking for players right now, with their "
-                 L"ship, place and time zone."),
-                 bodyFont, dimBrush, 14, textW);
-            para(tr(L"Post your crew adds yours: your in-game name from the game\u2019s log, your Discord name, a crew "
-                 L"name and a line about your plans. It shows in Bedrock and in #crew-finder on the Discord until "
-                 L"you remove it or close Bedrock."),
-                 bodyFont, dimBrush, 14, textW);
-            para(tr(L"Type /link in the Discord and enter its code under Link account: your crew then shows a check and "
-                 L"your rep, and a named crew gets a voice channel, Join voice."),
-                 bodyFont, dimBrush, 14, textW);
-            para(tr(L"Join opens the Bedrock Discord. Feedback is the page\u2019s second tab."), statusFont, faintBrush, 0,
-                 textW);
-            picture(TOUR_PICTURES[page], tourShots_[page], tr(L"Example crews"));
-            break;
-        case 5:
-            title(tr(L"Missions"));
-            para(tr(L"Every contract in the game \u2013 now the ones without blueprints too."), leadFont, textBrush, 14,
-                 textW);
-            para(tr(L"Look up any contract you see on the board: who offers it, the rank it needs, the standing it "
-                 L"brings, where it runs and its briefing."),
-                 bodyFont, dimBrush, 14, textW);
-            para(tr(L"And its cooldowns: how long you\u2019re blocked after completing or abandoning it, and when "
-                 L"it\u2019s offered again."),
-                 bodyFont, dimBrush, 14, textW);
-            para(tr(L"An opened contract shows the ones before and after it, rank by rank. The Missions window opens "
-                 L"under Blueprints in the sidebar, or with G; the Grind Planner is its second tab."),
-                 bodyFont, dimBrush, 14, textW);
-            picture(TOUR_PICTURES[page], tourShots_[page], tr(L"A contract without blueprints, opened"));
-            break;
-        case 6:
-            title(tr(L"Fabricator"));
-            para(tr(L"The blueprints you own, read at the fabricator."), leadFont, textBrush, 14, textW);
-            para(tr(L"At a fabricator kiosk, turn on its Owned filter and point at each blueprint: Bedrock reads the name "
-                 L"and marks it owned in your library \u2013 at stations and aboard ships."),
-                 bodyFont, dimBrush, 14, textW);
-            para(tr(L"The foot of the main window counts the new ones as you go, and in Blueprints each says Seen at the "
-                 L"fabricator with the date."),
-                 bodyFont, dimBrush, 14, textW);
-            picture(TOUR_PICTURES[page], tourShots_[page], L"");
-            break;
-        case 7:
-            title(tr(L"Hauling"));
-            para(tr(L"A new plugin: what to carry where."), leadFont, textBrush, 14, textW);
-            para(tr(L"Pick your ship and the money you want to spend: Hauling shows the five routes that pay most at "
-                 L"UEX\u2019s prices, through the jump points too \u2013 where to buy, where to sell, what it costs "
-                 L"and what it makes. Or pick one commodity and see where it\u2019s cheapest and where it pays most."),
-                 bodyFont, dimBrush, 14, textW);
-            para(tr(L"It knows each ship\u2019s cargo grids and the boxes that really fit: a Freelancer MAX takes "
-                 L"120 SCU as 2 \u00D7 32, 8 \u00D7 4 and 12 \u00D7 2 SCU boxes."),
-                 bodyFont, dimBrush, 14, textW);
-            para(tr(L"Install it under Plugins in the sidebar."), statusFont, faintBrush, 0, textW);
-            picture(TOUR_PICTURES[page], tourShots_[page], tr(L"Example prices"));
-            break;
-        case 8:
-            title(tr(L"Your sidebar"));
-            para(tr(L"Sort the sidebar yourself."), leadFont, textBrush, 14, textW);
-            para(tr(L"Drag the tools and plugins into the order you like \u2013 the ones you use most at the top. "
-                 L"Bedrock keeps your order."),
-                 bodyFont, dimBrush, 14, textW);
-            para(tr(L"Plugins have icons of their own, and each a Show box under Plugins, for the ones you\u2019d rather "
-                 L"not see there."),
-                 bodyFont, dimBrush, 14, textW);
-            picture(TOUR_PICTURES[page], tourShots_[page], L"");
-            break;
-        case 9:
-            title(tr(L"Datarunner"));
-            para(tr(L"UEX now gets the terminal as you saw it."), leadFont, textBrush, 14, textW);
-            para(tr(L"Each picture that goes to UEX is one look at the terminal, whole \u2013 no longer pieced together "
-                 L"from parts of several looks. The people at UEX who check them can put their reading glasses away."),
-                 bodyFont, dimBrush, 14, textW);
-            para(tr(L"A row goes only where the picture shows it whole, and no picture is made while a window lies over "
-                 L"the terminal."),
-                 bodyFont, dimBrush, 14, textW);
-            para(tr(L"It reads 5.0\u2019s terminals, at the People\u2019s Service Stations too. All pictures of a visit to "
-                 L"a terminal go with one Send. Sure pictures can go to UEX without a click: tick Send without a click "
-                 L"in the Ore Finder, under UEX Datarunner. It\u2019s off by default."),
-                 bodyFont, dimBrush, 14, textW);
-            picture(TOUR_PICTURES[page], tourShots_[page], L"");
-            break;
-        case 10:
-            title(tr(L"Languages"));
-            para(tr(L"Bedrock in German and Simplified Chinese."), leadFont, textBrush, 14, textW);
-            para(tr(L"Choose the language in Settings \u203A General \u2013 it applies from the next start."), bodyFont,
-                 dimBrush, 14, textW);
-            para(tr(L"The Chinese translation is by Stiyl-Magnus \u2013 thank you!"), bodyFont, dimBrush, 14, textW);
-            picture(TOUR_PICTURES[page], tourShots_[page], L"");
-            break;
-        default: {
-            // The rest of 3.1, each a name and a line, across the window -
-            // nothing beside them to look at
-            title(tr(L"Also in 3.1"));
-            const float wide = (float)cw - 2 * M;
-            const auto item = [&](const wchar_t* name, const wchar_t* line) {
-                para(name, itemFont, textBrush, 4, wide);
-                para(line, bodyFont, dimBrush, 18, wide);
+                end = row.GetBottom();
+                y = end + scaleF(6);
             };
-            item(tr(L"Settings"), tr(L"A page each: General, Colours, Overlay, Phone or tablet and Star Citizen."));
-            item(tr(L"Phone or tablet"), tr(L"The Wallet and your plugins on your phone too."));
-            item(tr(L"Game Telemetry"), tr(L"Settings \u203A Star Citizen says when the game\u2019s server didn\u2019t start, and "
-                                    L"which port is blocked."));
-            item(tr(L"Plugins"), tr(L"Plugins can now use UEX\u2019s prices, your wallet, your ship and its cargo grids "
-                             L"\u2013 Hauling does."));
-            item(tr(L"Sound for target ores"),
-                 tr(L"Settings \u203A General: Play a sound for target ores \u2013 a ping when the signature scan finds an "
-                 L"ore you are looking for. Choose sound takes a WAV or MP3 of your own, 5\u00A0seconds at most."));
-            item(tr(L"LIVE and PTU"), tr(L"Switch between LIVE and the PTU while Bedrock runs: within half a minute it reads "
-                                  L"the game you\u2019re playing."));
-            item(tr(L"Linux on Wayland"),
-                 tr(L"Star Citizen on the Wayland desktop itself is read through the desktop\u2019s screen sharing. Not "
-                 L"yet tried with the game: if you play on Wayland, tell us in #help on the Bedrock Discord whether it "
-                 L"works \u2013 with your desktop and GPU."));
-            // ...and every change, on the card
-            const wchar_t* all = tr(L"See all changes");
-            Gdiplus::RectF w;
-            g.MeasureString(all, -1, &bodyFont, Gdiplus::PointF(0, 0), &w);
-            const Gdiplus::RectF link(M, y + scaleF(4), lineWidth(g, all, bodyFont), w.Height);
-            Gdiplus::SolidBrush linkBrush(isHot(hover, link) ? COL_ACCENT_HI : COL_ACCENT);
-            g.DrawString(all, -1, &bodyFont, Gdiplus::PointF(link.X, link.Y), &linkBrush);
-            tourHits_.push_back({link, 4, page});
-            break;
+            const auto languageFile = [&]() {
+                if (languageFileOffered) {
+                    offer(tr(L"Use Bedrock\u2019s language file"), true, TOUR_LANGUAGE_OFFER);
+                } else {
+                    tickRow(tr(L"Show blueprints in the game's contracts"), gameTextsOn_, TOUR_CONTRACTS_BOX);
+                    tickRow(tr(L"Show class and grade in component names"), gameNamesOn_, TOUR_NAMES_BOX);
+                    if (!gameTextsNote_.empty()) {
+                        y += scaleF(2);
+                        para(shownW(gameTextsNote_).c_str(), statusFont, faintBrush, 0, textW);
+                    }
+                    y += scaleF(6);
+                }
+                para(tr(L"Also at the top of the Blueprints window and under Settings \u203A Star Citizen."), statusFont,
+                     faintBrush, 18, textW);
+            };
+            title(said.title ? tr(said.title) : nullptr);
+            openPanel(K::Icon::Layers, said.lead ? tr(said.lead) : nullptr, column);
+            for (int i = 0; i < (int)said.paragraphs.size(); i++) {
+                if (i == said.languageFileBefore) languageFile();
+                if (const wchar_t* one = said.paragraphs[(size_t)i]) para(tr(one), bodyFont, dimBrush, 14, textW);
+            }
+            if (said.foot) para(tr(said.foot), statusFont, faintBrush, 0, textW);
+            closePanel();
+            picture(EXPLAINED_PICTURES[page], explainedShots_[page], said.caption ? tr(said.caption) : L"");
+            return;
         }
-    }
+
+        switch (page) {
+            case 0: {
+                title(nullptr);
+                openPanel(K::Icon::Pulse, tr(L"Turn on Game Telemetry."), column);
+                para(tr(L"Star Citizen 5.0 shares live game data with apps on your PC, if you let it. Bedrock needs it for "
+                     L"the Wallet: your aUEC balance, live, and what each change was. It also tells the scan at once "
+                     L"which ship and seat you\u2019re in, the MOLE\u2019s turrets included."),
+                     bodyFont, dimBrush, 14, textW);
+                para(tr(L"The game has it off by default. One click and Bedrock turns it on in the game\u2019s settings, "
+                     L"after a backup of them. While Star Citizen is running, it\u2019s done the moment you close the game."),
+                     bodyFont, dimBrush, 18, textW);
+                if (!telemetryOffered && !(telemetryAny && telemetryAllOn) && telemetryWanted_ != 1)
+                    offer(tr(L"Turn on Game Telemetry"), false, 5);
+                if (telemetryOffered) offer(tr(L"Click here to turn it on"), true, 5);
+                if (!telemetryKnown_ || telemetryChannels_.empty()) {
+                    state(L"", !telemetryKnown_ ? tr(L"Looking at the game\u2026") : tr(L"No Star Citizen found"),
+                          COL_TEXT_DIM, L"", COL_TEXT);
+                }
+                stateColumn = scaleF(48);
+                for (const GameTelemetry::Channel& c : telemetryChannels_) {
+                    const float named = K::textWidth(g, px, K::caps(toW(c.name)), K::Style::Label) + scaleF(12);
+                    stateColumn = (std::max)(stateColumn, named);
+                }
+                for (size_t i = 0; telemetryKnown_ && i < telemetryChannels_.size(); i++) {
+                    const GameTelemetry::Channel& c = telemetryChannels_[i];
+                    const std::wstring name = toW(c.name);
+                    const bool waits = telemetryWanted_ >= 0 && c.hasOption && c.on != (telemetryWanted_ == 1);
+                    if (!c.hasOption) {
+                        state(name, tr(L"Not in this game version"), COL_TEXT_DIM, L"", COL_TEXT);
+                    } else if (waits) {
+                        state(name,
+                              !telemetryGameRunning_       ? tr(L"Writing\u2026")
+                              : telemetryWanted_ == 1 ? tr(L"Turns on when Star Citizen closes")
+                                                      : tr(L"Turns off when Star Citizen closes"),
+                              COL_YELLOW, L"", COL_TEXT);
+                    } else if (c.on && telemetryRefusedPort_ > 0 && c.name == telemetryRefusedChannel_) {
+                        state(name, tr(L"On"), COL_GREEN,
+                              tr(L"  \u00B7  Port ") + std::to_wstring(telemetryRefusedPort_) +
+                                  tr(L" blocked, nothing comes in"),
+                              COL_RED);
+                    } else if (c.on) {
+                        state(name, tr(L"On"), COL_GREEN,
+                              c.external ? tr(L"  \u00B7  Other PCs too") : tr(L"  \u00B7  Local only"), COL_TEXT);
+                    } else {
+                        state(name, tr(L"Off"), COL_TEXT_DIM, L"", COL_TEXT);
+                    }
+                }
+                if (!telemetryNote_.empty()) state(L"", shownW(telemetryNote_), COL_RED, L"", COL_TEXT);
+                y += scaleF(8);
+                para(tr(L"Also under Settings \u203A Star Citizen."), statusFont, faintBrush, 0, textW);
+                closePanel();
+                // ...and under it Bedrock's Discord, with a link to it
+                openPanel(K::Icon::Discord, tr(L"Bedrock Discord"), column);
+                para(tr(L"#crew-finder shows the crews posted in Bedrock. Type /link there and enter the code under "
+                     L"Community \u203A Link account: your crew shows a check and your rep, and a named crew gets its "
+                     L"own voice channel under Crew Voice. Ask in #help, share\u00A0ideas\u00A0in\u00A0#ideas."),
+                     bodyFont, dimBrush, 8, textW);
+                link(tr(L"Join the Bedrock Discord"), 7);
+                closePanel();
+                picture(TOUR_PICTURES[page], tourShots_[page], tr(L"The Wallet, with Game Telemetry on"));
+                break;
+            }
+            case 1:
+                title(tr(L"Start with the RSI Launcher"));
+                openPanel(K::Icon::Power, tr(L"Let Bedrock start with the RSI Launcher."), column);
+                para(tr(L"Star Citizen reads its texts from a language file, once, when it starts. Bedrock writes that file "
+                     L"when it shows your blueprints in the game\u2019s contracts, or class and grade in component "
+                     L"names."),
+                     bodyFont, dimBrush, 14, textW);
+                para(tr(L"After every patch the file has to be written anew before the game starts, or the game shows its "
+                     L"texts as they were before the patch. Started with the launcher, Bedrock is running while it "
+                     L"patches and writes the file anew once the patch is through."),
+                     bodyFont, dimBrush, 18, textW);
+                if (!launcherStartAvailable_) {
+                    state(L"", tr(L"Only on Windows"), COL_TEXT_DIM, L"", COL_TEXT);
+                } else if (launcherStartOn_) {
+                    state(L"", tr(L"On \u2013 Bedrock starts with the RSI Launcher"), COL_GREEN, L"", COL_TEXT);
+                } else {
+                    offer(tr(L"Click here to turn it on"), true, 6);
+                }
+                if (!launcherStartNote_.empty()) state(L"", shownW(launcherStartNote_), COL_RED, L"", COL_TEXT);
+                y += scaleF(8);
+                para(tr(L"Windows then starts Bedrock at sign-in, without a window, and it opens with the launcher. Off "
+                     L"again under Settings \u203A General."),
+                     statusFont, faintBrush, 0, textW);
+                closePanel();
+                picture(TOUR_PICTURES[page], tourShots_[page], tr(L"Settings \u203A Star Citizen and General"));
+                break;
+            case 2:
+                title(tr(L"Wallet"));
+                openPanel(K::Icon::Coin, tr(L"Your aUEC, live from the game."), column);
+                para(tr(L"A page of its own in the sidebar: your balance and every change, with what it was \u2013 a "
+                     L"contract, a purchase or a sale with how many and the price of one, a refinery order, an "
+                     L"insurance claim and the ship it was for."),
+                     bodyFont, dimBrush, 14, textW);
+                para(tr(L"By day, with what you made per hour played, a summary of where your money came from and went, "
+                     L"and what your refinery orders are worth. On your phone too."),
+                     bodyFont, dimBrush, 14, textW);
+                para(tr(L"Needs Game Telemetry."), statusFont, faintBrush, 0, textW);
+                closePanel();
+                picture(TOUR_PICTURES[page], tourShots_[page], L"");
+                break;
+            case 3: {
+                title(tr(L"Star Citizen 5.0"));
+                openPanel(K::Icon::Laser, tr(L"Bedrock reads 5.0\u2019s new mining HUD."), column);
+                para(tr(L"Every reader is new for it: the rock panel with mass, resistance, instability and what the rock "
+                     L"is made of, the signatures, the laser\u2019s range and your loadout. A text reader of Bedrock\u2019s "
+                     L"own, trained on 5.0\u2019s lettering, reads the panel line by line."),
+                     bodyFont, dimBrush, 14, textW);
+                para(tr(L"In the Prospector, the MOLE from its pilot seat and its turrets, the Golem and the Gatac Hyun. "
+                     L"And it knows Nyx I\u2019s rocks, new in 5.0, with signatures of their own."),
+                     bodyFont, dimBrush, 14, textW);
+                closePanel();
+                // the rock view itself, drawn live on the panel
+                if (paint) {
+                    K::panel(g, px, pane.X, pane.Y, pane.Width, pane.Height);
+                    const int demoW = (std::min)(scale(WINDOW_WIDTH), (int)scaleF(PICTURE_W));
+                    drawRockDemo(g, pane.X + (pane.Width - (float)demoW) / 2.0f, pane.Y + pad, demoW, 0,
+                                 pane.GetBottom() - pad);
+                }
+                break;
+            }
+            case 4:
+                title(tr(L"Community"));
+                openPanel(K::Icon::Person, tr(L"Find a crew \u2013 in Bedrock and on the Bedrock Discord."), column);
+                para(tr(L"Community at the foot of the sidebar lists the crews looking for players right now, with their "
+                     L"ship, place and time zone."),
+                     bodyFont, dimBrush, 14, textW);
+                para(tr(L"Post your crew adds yours: your in-game name from the game\u2019s log, your Discord name, a crew "
+                     L"name and a line about your plans. It shows in Bedrock and in #crew-finder on the Discord until "
+                     L"you remove it or close Bedrock."),
+                     bodyFont, dimBrush, 14, textW);
+                para(tr(L"Type /link in the Discord and enter its code under Link account: your crew then shows a check and "
+                     L"your rep, and a named crew gets a voice channel, Join voice."),
+                     bodyFont, dimBrush, 14, textW);
+                para(tr(L"Join opens the Bedrock Discord. Feedback is the page\u2019s second tab."), statusFont, faintBrush, 0,
+                     textW);
+                closePanel();
+                picture(TOUR_PICTURES[page], tourShots_[page], tr(L"Example crews"));
+                break;
+            case 5:
+                title(tr(L"Missions"));
+                openPanel(K::Icon::Layers, tr(L"Every contract in the game \u2013 now the ones without blueprints too."),
+                          column);
+                para(tr(L"Look up any contract you see on the board: who offers it, the rank it needs, the standing it "
+                     L"brings, where it runs and its briefing."),
+                     bodyFont, dimBrush, 14, textW);
+                para(tr(L"And its cooldowns: how long you\u2019re blocked after completing or abandoning it, and when "
+                     L"it\u2019s offered again."),
+                     bodyFont, dimBrush, 14, textW);
+                para(tr(L"An opened contract shows the ones before and after it, rank by rank. The Missions window opens "
+                     L"under Blueprints in the sidebar, or with G; the Grind Planner is its second tab."),
+                     bodyFont, dimBrush, 14, textW);
+                closePanel();
+                picture(TOUR_PICTURES[page], tourShots_[page], tr(L"A contract without blueprints, opened"));
+                break;
+            case 6:
+                title(tr(L"Fabricator"));
+                openPanel(K::Icon::Cube, tr(L"The blueprints you own, read at the fabricator."), column);
+                para(tr(L"At a fabricator kiosk, turn on its Owned filter and point at each blueprint: Bedrock reads the name "
+                     L"and marks it owned in your library \u2013 at stations and aboard ships."),
+                     bodyFont, dimBrush, 14, textW);
+                para(tr(L"The foot of the main window counts the new ones as you go, and in Blueprints each says Seen at the "
+                     L"fabricator with the date."),
+                     bodyFont, dimBrush, 14, textW);
+                closePanel();
+                picture(TOUR_PICTURES[page], tourShots_[page], L"");
+                break;
+            case 7:
+                title(tr(L"Hauling"));
+                openPanel(K::Icon::Cart, tr(L"A new plugin: what to carry where."), column);
+                para(tr(L"Pick your ship and the money you want to spend: Hauling shows the five routes that pay most at "
+                     L"UEX\u2019s prices, through the jump points too \u2013 where to buy, where to sell, what it costs "
+                     L"and what it makes. Or pick one commodity and see where it\u2019s cheapest and where it pays most."),
+                     bodyFont, dimBrush, 14, textW);
+                para(tr(L"It knows each ship\u2019s cargo grids and the boxes that really fit: a Freelancer MAX takes "
+                     L"120 SCU as 2 \u00D7 32, 8 \u00D7 4 and 12 \u00D7 2 SCU boxes."),
+                     bodyFont, dimBrush, 14, textW);
+                para(tr(L"Install it under Plugins in the sidebar."), statusFont, faintBrush, 0, textW);
+                closePanel();
+                picture(TOUR_PICTURES[page], tourShots_[page], tr(L"Example prices"));
+                break;
+            case 8:
+                title(tr(L"Your sidebar"));
+                openPanel(K::Icon::Sort, tr(L"Sort the sidebar yourself."), column);
+                para(tr(L"Drag the tools and plugins into the order you like \u2013 the ones you use most at the top. "
+                     L"Bedrock keeps your order."),
+                     bodyFont, dimBrush, 14, textW);
+                para(tr(L"Plugins have icons of their own, and each a Show box under Plugins, for the ones you\u2019d rather "
+                     L"not see there."),
+                     bodyFont, dimBrush, 14, textW);
+                closePanel();
+                picture(TOUR_PICTURES[page], tourShots_[page], L"");
+                break;
+            case 9:
+                title(tr(L"Datarunner"));
+                openPanel(K::Icon::Terminal, tr(L"UEX now gets the terminal as you saw it."), column);
+                para(tr(L"Each picture that goes to UEX is one look at the terminal, whole \u2013 no longer pieced together "
+                     L"from parts of several looks. The people at UEX who check them can put their reading glasses away."),
+                     bodyFont, dimBrush, 14, textW);
+                para(tr(L"A row goes only where the picture shows it whole, and no picture is made while a window lies over "
+                     L"the terminal."),
+                     bodyFont, dimBrush, 14, textW);
+                para(tr(L"It reads 5.0\u2019s terminals, at the People\u2019s Service Stations too. All pictures of a visit to "
+                     L"a terminal go with one Send. Sure pictures can go to UEX without a click: tick Send without a click "
+                     L"in the Ore Finder, under UEX Datarunner. It\u2019s off by default."),
+                     bodyFont, dimBrush, 14, textW);
+                closePanel();
+                picture(TOUR_PICTURES[page], tourShots_[page], L"");
+                break;
+            case 10:
+                title(tr(L"Languages"));
+                openPanel(K::Icon::Chat, tr(L"Bedrock in German and Simplified Chinese."), column);
+                para(tr(L"Choose the language in Settings \u203A General \u2013 it applies from the next start."), bodyFont,
+                     dimBrush, 14, textW);
+                para(tr(L"The Chinese translation is by Stiyl-Magnus \u2013 thank you!"), bodyFont, dimBrush, 14, textW);
+                closePanel();
+                picture(TOUR_PICTURES[page], tourShots_[page], L"");
+                break;
+            default: {
+                // The rest of 3.1, each a name and a line, across the window -
+                // nothing beside them to look at
+                title(tr(L"Also in 3.1"));
+                const float wide = (float)cw - 2 * M;
+                openPanel(K::Icon::None, nullptr, (float)cw - scaleF(2 * COLUMN_X));
+                const auto item = [&](const wchar_t* name, const wchar_t* line) {
+                    para(name, itemFont, textBrush, 4, wide);
+                    para(line, bodyFont, dimBrush, 18, wide);
+                };
+                item(tr(L"Settings"), tr(L"A page each: General, Colours, Overlay, Phone or tablet and Star Citizen."));
+                item(tr(L"Phone or tablet"), tr(L"The Wallet and your plugins on your phone too."));
+                item(tr(L"Game Telemetry"), tr(L"Settings \u203A Star Citizen says when the game\u2019s server didn\u2019t start, and "
+                                        L"which port is blocked."));
+                item(tr(L"Plugins"), tr(L"Plugins can now use UEX\u2019s prices, your wallet, your ship and its cargo grids "
+                                 L"\u2013 Hauling does."));
+                item(tr(L"Sound for target ores"),
+                     tr(L"Settings \u203A General: Play a sound for target ores \u2013 a ping when the signature scan finds an "
+                     L"ore you are looking for. Choose sound takes a WAV or MP3 of your own, 5\u00A0seconds at most."));
+                item(tr(L"LIVE and PTU"), tr(L"Switch between LIVE and the PTU while Bedrock runs: within half a minute it reads "
+                                      L"the game you\u2019re playing."));
+                item(tr(L"Linux on Wayland"),
+                     tr(L"Star Citizen on the Wayland desktop itself is read through the desktop\u2019s screen sharing. Not "
+                     L"yet tried with the game: if you play on Wayland, tell us in #help on the Bedrock Discord whether it "
+                     L"works \u2013 with your desktop and GPU."));
+                // ...and every change, on the card
+                y += scaleF(4);
+                link(tr(L"See all changes"), 4);
+                closePanel();
+                break;
+            }
+        }
+    };
+    words();
+    paint = true;
+    words();
 }
 
 }  // namespace SCMiner

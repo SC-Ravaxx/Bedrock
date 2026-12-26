@@ -381,6 +381,7 @@ void checkHalfPixelType(bool& allPassed);
 void checkOverlayHalfPixelType(bool& allPassed);
 void checkFormatNumber(bool& allPassed);
 void checkStateColumn(bool& allPassed);
+void checkWhatsNewPanels(bool& allPassed);   // the What's New card
 void checkTourLinks(bool& allPassed);
 void checkExplainedTour(bool& allPassed);   // Bedrock explained's pictures
 void checkExplainedAtStart(bool& allPassed);   // ...and when it comes up by itself

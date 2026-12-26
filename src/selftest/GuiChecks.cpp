@@ -4,6 +4,7 @@
 // half pixel (the window's and the overlay's), the overlay in screen captures, and the
 // system-wide keys handed to the desktop's portal on Linux.
 #include "SelfTestSupport.h"
+#include "../gui/Cockpit.h"
 #include "../gui/GuiInternal.h"
 #ifndef _WIN32
 #include "LinuxDesktop.h"
@@ -1026,6 +1027,44 @@ void checkFormatNumber(bool& allPassed) {
                            availableText(2 * DAY + 1) == L"Available in ~3 days" &&
                            availableText(7 * DAY - 60) == L"Available in ~7 days",
                        "what is left of a block is rounded up: to minutes, to hours from two of them on, to days from two");
+}
+
+void checkWhatsNewPanels(bool& allPassed) {
+    // --- What's New (WhatsNew.cpp): a panel per release, its lines in the panel's room ---
+    using G = SCMiner::MinerGUI;
+    using L = G::ReleaseLine;
+    const std::vector<L> list = {{L::Version, L"2", L"d"}, {L::Note, L"a", {}},  {L::Gap, {}, {}, 10.0f},
+                                 {L::Version, L"1", L"d"}, {L::Item, L"b", {}},  {L::Gap, {}, {}, 6.0f},
+                                 {L::Note, L"c", {}},      {L::Gap, {}, {}, 16.0f}};
+    const std::vector<int> one(list.size(), 1);
+    std::vector<int> two = one;
+    two[1] = 2;
+    const G::ReleaseLayout a = G::layoutReleases(list, one), b = G::layoutReleases(list, two);
+    allPassed &= check(a.panels.size() == 2 && a.panels[0].height == 63.0f && a.panels[1].height == 87.0f &&
+                           a.panels[1].top == a.panels[0].top + a.panels[0].height + 8.0f &&
+                           a.tops[6] == a.tops[4] + 18.0f + 6.0f && a.height == a.panels[1].top + a.panels[1].height,
+                       "What's New: a panel per release, 8 apart; a break counts between a release's lines, "
+                       "not after its last");
+    allPassed &= check(b.panels[0].height == a.panels[0].height + 16.0f && b.height == a.height + 16.0f,
+                       "What's New: a line wrapped in two makes its panel one row taller");
+    const std::vector<L> notes = G::releaseNotes();
+    Gdiplus::Bitmap canvas(8, 8, PixelFormat32bppPARGB);
+    Gdiplus::Graphics g(&canvas);
+    int wide = 0;
+    for (const float s : {1.0f, 1.1f, 1.25f}) {
+        for (const L& line : notes) {
+            if (line.kind != L::Note && line.kind != L::Item) continue;
+            const auto style = line.kind == L::Note ? SCMiner::cockpit::Style::Body : SCMiner::cockpit::Style::Strong;
+            if (SCMiner::cockpit::textWidth(g, s, line.text, style) > G::RELEASE_ROOM * s) wide++;
+        }
+    }
+    allPassed &= check(!notes.empty() && notes.front().kind == L::Version && wide == 0,
+                       "What's New: the list starts with a release, and each English line fits its panel at 100, "
+                       "110 and 125 %");
+    const auto facts = G::splitAtDot(L"Version 9  \u00B7  Changes"), whole = G::splitAtDot(L"Version 9");
+    allPassed &= check(facts.first == L"Version 9" && facts.second == L"Changes" && whole.first == L"Version 9" &&
+                           whole.second.empty(),
+                       "What's New: the version line in its two facts, one without the dot whole");
 }
 
 void checkTourLinks(bool& allPassed) {
