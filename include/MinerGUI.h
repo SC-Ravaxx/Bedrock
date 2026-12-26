@@ -1548,6 +1548,8 @@ public:
     // ...and its grip pressed (true) or let go, the way the mouse does it, said as the hit test and the drag answered
     std::string pressStripGripForShot(bool down);
     void showKeysForShot(bool on) { showKeys(on); }   // ...and the keys' card, for its windows key
+    // Cockpit: cards - a hint of the keys card around the {0} where its key stands (self-test)
+    static std::pair<std::wstring, std::wstring> keyLinePieces(const std::wstring& sentence);
     void scrollKeysForShot(int by) { scrollKeys(by); }   // ...and its list moved, on a window too short for it
     void openUexWelcomeForShot(int step);   // ...and the first start's offer over the main window, the same steps
     // ...and its UEX tab on an ore - or on a ground family, at one of its

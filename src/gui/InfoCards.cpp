@@ -1,177 +1,310 @@
 // The cards the header and footer open over the main window: the keys
 // card and the About card, and showing the backup and keys cards.
-#include "GuiInternal.h"
+#include "Cockpit.h"
 #include "Lang.h"
 #include "PageScroll.h"
 
 namespace SCMiner {
 
-// The keys card's name above its list and the line at its foot below it, in
-// unscaled pixels: where the window is too short for the card, the list
-// between them scrolls, and its lines fade over KEYS_FADE at an edge with more
-// beyond, as What's New's do
-constexpr int KEYS_HEAD = 48;
-constexpr int KEYS_FOOT = 30;
-constexpr int KEYS_FADE = 40;
+namespace K = cockpit;
+
+namespace {
+
+// The keys card and About as their approved sheet has them (dichte\keys_about_cockpit, mockup_keys_about_cockpit.py),
+// px at 100 %
+constexpr float CARD_INSET = 8.0f;    // the panels inside the card, left and right
+constexpr float PANEL_GAP = 8.0f;
+constexpr float TEXT_LINE = 16.0f;    // from one line of running text to the next
+
+// The keys card: its title band above the list and the line at its foot below it. Where the window is too short for
+// the card the list between them scrolls, and fades over KEYS_FADE at an edge with more beyond, as What's New's does
+constexpr float KEYS_HEAD = 48.0f;
+constexpr float KEYS_FOOT = 28.0f;
+constexpr float KEYS_FADE = 40.0f;
+constexpr float KEY_ROW = 28.0f;      // a key's row in a group's panel
+constexpr float HINT_ROW = 22.0f;     // a hint's line in "In windows"
+constexpr float KEY_TEXT_X = 114.0f;  // from the card's edge to what a key does, one column for all panels
+constexpr float CAP_H = 20.0f;
+constexpr float CAP_LEAST = 28.0f;
+
+// The sheet's icons the kit has not (kit candidates), on its 16 px grid
+constexpr const char* ICON_WINDOW = "M3.4 2.8H12.6A1.6 1.6 0 0 1 14.2 4.4V11.6A1.6 1.6 0 0 1 12.6 13.2H3.4A1.6 1.6 "
+                                    "0 0 1 1.8 11.6V4.4A1.6 1.6 0 0 1 3.4 2.8ZM1.8 6H14.2";
+constexpr const char* ICON_GLOBE = "M1.8 8a6.2 6.2 0 1 1 12.4 0a6.2 6.2 0 1 1-12.4 0ZM1.8 8h12.4M8 1.8c-3.6 3.4-3.6 9 "
+                                   "0 12.4M8 1.8c3.6 3.4 3.6 9 0 12.4";
+constexpr const char* ICON_CLOSE = "M3.8 3.8l8.4 8.4M12.2 3.8l-8.4 8.4";
+constexpr const char* ICON_KEYBOARD = "M3 3.6H13A1.6 1.6 0 0 1 14.6 5.2V10.8A1.6 1.6 0 0 1 13 12.4H3A1.6 1.6 0 0 1 "
+                                      "1.4 10.8V5.2A1.6 1.6 0 0 1 3 3.6ZM4 6.4v.1M6.7 6.4v.1M9.4 6.4v.1M12 6.4v.1M5 "
+                                      "9.6h6";
+
+// A part of a sentence: words in one style, or a key drawn as a cap. `gap` px before it on the same line
+struct Piece {
+    std::wstring words;
+    K::Style style = K::Style::Small;
+    Gdiplus::Color colour = COL_TEXT_DIM;
+    bool cap = false;
+    float gap = 5.0f;
+};
+// ...placed: `x` from the sentence's left edge, `line` counted from 0
+struct Run {
+    Piece piece;
+    float x = 0;
+    int line = 0;
+};
+struct Sentence {
+    std::vector<Run> runs;
+    int lines = 1;
+};
+
+// "O" in Bahnschrift reads as the zero of "Ctrl 0"
+K::Style capStyle(const std::wstring& key) { return key == L"O" ? K::Style::Button : K::Style::Count; }
+
+float keyCapWidth(Gdiplus::Graphics& g, float px, const std::wstring& key) {
+    return (std::max)(CAP_LEAST * px, K::textWidth(g, px, key, capStyle(key)) + 16.0f * px);
+}
+
+// A key on its cap, its middle on `mid`
+void drawKeyCap(Gdiplus::Graphics& g, float px, float x, float mid, const std::wstring& key) {
+    const float w = keyCapWidth(g, px, key);
+    fillRoundRect(g, Gdiplus::RectF(x, mid - CAP_H * px / 2, w, CAP_H * px), 4.0f * px, COL_CARD_HI);
+    K::text(g, px, x + w / 2, mid + (capStyle(key) == K::Style::Button ? 4.5f : 4.0f) * px, key, capStyle(key),
+            COL_TEXT, K::Align::Centre);
+}
+
+// Where a line may be broken before letter `i`: at a space, or beside a character of a script written without
+size_t breakBefore(const std::wstring& words, size_t i) {
+    while (i > 1) {
+        i--;
+        if (words[i] == L' ' || words[i] >= 0x2E80 || words[i - 1] >= 0x2E80) return i;
+    }
+    return 0;
+}
+
+// The pieces in lines `room` wide: a translation longer than the English goes on to the next line
+Sentence layOut(Gdiplus::Graphics& g, float px, const std::vector<Piece>& pieces, float room) {
+    Sentence out;
+    float x = 0;
+    int line = 0;
+    for (const Piece& piece : pieces) {
+        std::wstring rest = piece.words;
+        while (!rest.empty()) {
+            const float gap = x > 0 ? piece.gap * px : 0.0f;
+            size_t end = rest.size();
+            auto width = [&](size_t n) {
+                return piece.cap ? keyCapWidth(g, px, rest) : K::textWidth(g, px, rest.substr(0, n), piece.style);
+            };
+            while (end > 0 && x + gap + width(end) > room) end = piece.cap ? 0 : breakBefore(rest, end);
+            if (end == 0 && x > 0) {
+                line++;
+                x = 0;
+                continue;
+            }
+            if (end == 0) end = rest.size();   // one word wider than the line: cut where it is drawn
+            Run run{piece, x + gap, line};
+            run.piece.words = rest.substr(0, end);
+            x += gap + width(end);
+            out.runs.push_back(run);
+            rest.erase(0, (std::min)(rest.find_first_not_of(L' ', end), rest.size()));
+            if (!rest.empty()) {
+                line++;
+                x = 0;
+            }
+        }
+    }
+    out.lines = line + 1;
+    return out;
+}
+
+// ...drawn from `x`, the first baseline on `base`, the lines `pitch` apart
+void drawSentence(Gdiplus::Graphics& g, float px, const Sentence& sentence, float x, float base, float pitch,
+                  float room) {
+    for (const Run& run : sentence.runs) {
+        const float y = base + (float)run.line * pitch;
+        if (run.piece.cap) {
+            drawKeyCap(g, px, x + run.x, y - 4.0f * px, run.piece.words);
+        } else {
+            K::text(g, px, x + run.x, y, K::cut(g, px, run.piece.words, run.piece.style, room), run.piece.style,
+                    run.piece.colour);
+        }
+    }
+}
+
+}  // namespace
+
+std::pair<std::wstring, std::wstring> MinerGUI::keyLinePieces(const std::wstring& sentence) {
+    const size_t at = sentence.find(L"{0}");
+    if (at == std::wstring::npos) return {sentence, std::wstring()};
+    auto trimmed = [](std::wstring s) {
+        while (!s.empty() && s.back() == L' ') s.pop_back();
+        s.erase(0, s.find_first_not_of(L' '));
+        return s;
+    };
+    return {trimmed(sentence.substr(0, at)), trimmed(sentence.substr(at + 3))};
+}
 
 // The keys, on a card instead of along the bottom edge. Grouped by what a
 // hand is doing at the time, not alphabetically: the overlay, the size, what
 // works in the game too, closing, and what is worth knowing once a window is
-// open.
+// open - each group a panel.
 void MinerGUI::drawKeysCard(Gdiplus::Graphics& g, int cw, int ch) {
-    Gdiplus::Font markFont(&markFamily(), scaleF(Type::TITLE), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font groupFont(&textFamily(), scaleF(Type::LABEL), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-    Gdiplus::Font keyFont(&markFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font textFont(&textFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font subFont(&textFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::SolidBrush textBrush(COL_TEXT);
-    Gdiplus::SolidBrush faintBrush(COL_TEXT_FAINT);
-    Gdiplus::StringFormat centred;
-    centred.SetAlignment(Gdiplus::StringAlignmentCenter);
-    centred.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-    Gdiplus::StringFormat rightAlign;
-    rightAlign.SetAlignment(Gdiplus::StringAlignmentFar);
-
     // what is behind is frosted by the caller before this is drawn
+    const float px = scaleF(1.0f);
+    const float cardX = (float)scale(MARGIN) - scaleF(6);
+    const float cardW = (float)cw - 2 * (float)scale(MARGIN) + scaleF(12);
+    const float cardY = (float)scale(52);
+    const float panelX = cardX + scaleF(CARD_INSET);
+    const float panelW = cardW - 2 * scaleF(CARD_INSET);
+    const float keyX = panelX + scaleF(K::PANEL_PAD);
+    const float textX = cardX + scaleF(KEY_TEXT_X);
+    const float room = panelX + panelW - scaleF(K::PANEL_PAD) - textX;
 
-    const float M = (float)scale(MARGIN);
-    // As tall as its own contents: the name, four groups, seven rows, the
-    // rule and its label, four notes and the line at the foot. The counts
-    // must follow what is drawn below, or the last line sits on the edge.
-    // Where the window is shorter, the list between the name and the foot
-    // scrolls (keysTop_).
-#if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
-    const int keyRows = 8;   // Ctrl+Alt+R below
-#else
-    const int keyRows = 7;
-#endif
-    const int list = 4 * 26 + keyRows * 27 + 42 + 4 * 18;
-    const float wanted = scaleF(KEYS_HEAD + list + KEYS_FOOT);
-    Gdiplus::RectF card(M - scaleF(6), (float)scale(52), (float)cw - 2 * M + scaleF(12),
-                        (std::min)(wanted, (float)ch - (float)scale(104)));
-    glassSheet(g, card, scaleF(R_CARD), scaleF(18));
-
-    const float left = card.X + scaleF(16);
-    const float right = card.GetRight() - scaleF(16);
-    float y = card.Y + scaleF(14);
-    g.DrawString(tr(L"Keys"), -1, &markFont, Gdiplus::PointF(left, y), &textBrush);
-    g.DrawString(tr(L"Click anywhere to close"), -1, &subFont,
-                 Gdiplus::RectF(left, y + scaleF(8), right - left, scaleF(16)), &rightAlign, &faintBrush);
-    y += scaleF(34);
-
-    // The list, from here to the foot: moved by the scroll in whole pixels,
-    // and a list that fits but for a rounding has nothing to scroll
-    const float viewTop = y;
-    const float viewBottom = card.GetBottom() - scaleF(KEYS_FOOT);
-    keysViewH_ = (int)std::lround(viewBottom - viewTop);
-    keysListH_ = keysViewH_ + (std::max)(0, (int)std::lround(scaleF(list) - (viewBottom - viewTop)));
-    keysTop_ = PageScroll::clampTop(keysTop_, keysListH_, keysViewH_);
-    const bool moreAbove = keysTop_ > 0;
-    const bool moreBelow = keysTop_ < PageScroll::maxTop(keysListH_, keysViewH_);
-    y -= (float)keysTop_;
-    // ...and how much of a line from y down `height` is left to see there
-    auto shown = [&](float height) {
-        return edgeFade(y, height, viewTop, viewBottom, moreAbove, moreBelow, scaleF(KEYS_FADE));
+    struct Key {
+        const wchar_t* key;
+        const wchar_t* does;
+        const wchar_t* detail;
     };
-
-    // One row: the key on a cap, what it does beside it. The cap is a key -
-    // a face with a darker lip under it - in the words' own colour: amber is
-    // for what is chosen, and a column of amber caps would make the card
-    // shout.
-    const float descX = left + scaleF(96);
-    auto row = [&](const wchar_t* key, const wchar_t* what) {
-        const float k = shown(scaleF(23));   // the cap and the lip under it
-        if (k > 0.0f) {
-            Gdiplus::SolidBrush bright(fadedBy(COL_TEXT, k));
-            Gdiplus::RectF w;
-            g.MeasureString(key, -1, &keyFont, Gdiplus::PointF(0, 0), &w);
-            const float capW = (std::max)(w.Width + scaleF(14), scaleF(30));
-            const Gdiplus::RectF cap(left, y, capW, scaleF(21));
-            fillRoundRect(g, Gdiplus::RectF(cap.X, cap.Y + scaleF(2), cap.Width, cap.Height), scaleF(R_CONTROL),
-                          fadedBy(tint(COL_BG, 230), k));
-            fillRoundRect(g, cap, scaleF(R_CONTROL), fadedBy(COL_HOVER, k));
-            strokeRoundRect(g, cap, scaleF(R_CONTROL), fadedBy(tint(COL_TEXT, 26), k));
-            g.DrawString(key, -1, &keyFont, cap, &centred, &bright);
-            g.DrawString(what, -1, &textFont, Gdiplus::PointF(descX, y + scaleF(2)), &bright);
-        }
-        y += scaleF(27);
+    struct Group {
+        const wchar_t* name;
+        K::Sign icon;
+        std::vector<Key> keys;
     };
-    // A group's name, and the label over the notes at the end
-    auto label = [&](const wchar_t* name) {
-        const float k = shown(scaleF(14));
-        if (k <= 0.0f) return;
-        Gdiplus::SolidBrush faint(fadedBy(COL_TEXT_FAINT, k));
-        g.DrawString(name, -1, &groupFont, Gdiplus::PointF(left, y), &faint);
+    std::vector<Group> groups = {
+        {tr(L"WINDOWS"), ICON_WINDOW, {{tr(L"O"), tr(L"Overlay"), tr(L"Compact view over the game")}}},
+        {tr(L"SIZE"),
+         K::Icon::Resize,
+         {{tr(L"Ctrl +"), tr(L"Larger"), tr(L"Text only in the overlay")},
+          {tr(L"Ctrl -"), tr(L"Smaller"), tr(L"Text only in the overlay")},
+          {tr(L"Ctrl 0"), tr(L"Default size"), L""}}},
+        {tr(L"GLOBAL, ALSO IN GAME"),
+         ICON_GLOBE,
+         {{tr(L"Ctrl+Alt+S"), tr(L"Bug report snapshot, saved to debug\\"), L""}}},
+        {tr(L"CLOSING"), ICON_CLOSE, {{tr(L"Esc"), tr(L"Close current window"), L""}}},
     };
-    auto group = [&](const wchar_t* name) {
-        y += scaleF(8);
-        label(name);
-        y += scaleF(18);
-    };
-
-    group(tr(L"WINDOWS"));
-    const std::wstring overlay = std::wstring(tr(L"Overlay")) + L" " + tr(L"\u2013 Compact view over the game");
-    row(tr(L"O"), overlay.c_str());
-
-    group(tr(L"SIZE"));
-    row(tr(L"Ctrl +"), tr(L"Larger \u2013 Text only in the overlay"));
-    row(tr(L"Ctrl -"), tr(L"Smaller \u2013 Text only in the overlay"));
-    row(tr(L"Ctrl 0"), tr(L"Default size"));
-
-    group(tr(L"GLOBAL, ALSO IN GAME"));
-    row(tr(L"Ctrl+Alt+S"), tr(L"Bug report snapshot, saved to debug\\"));
 #ifdef _WIN32
-    row(tr(L"Delete"), tr(L"Open windows in front of the game, again back to it"));
+    groups[2].keys.push_back({tr(L"Delete"), tr(L"Open windows in front of the game, again back to it"), L""});
 #endif
 #if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
-    row(L"Ctrl+Alt+R", L"Session recording on / off (dev build)");
+    groups[2].keys.push_back({L"Ctrl+Alt+R", L"Session recording on / off (dev build)", L""});
 #endif
 
-    group(tr(L"CLOSING"));
-    row(tr(L"Esc"), tr(L"Close current window"));
-
-    // The things that are only true inside one window, said once here rather
-    // than in each window's footer
-    y += scaleF(10);
-    hairline(g, left, y, right, shown(1.0f));
-    y += scaleF(12);
-    label(tr(L"IN WINDOWS"));
-    y += scaleF(20);
-    // ...the window in the column of the keys, what it does in the column
-    // of what they do. A window with several lines is named on the first of
-    // them only: the same bright word three times over would be the loudest
-    // thing on the card.
-    const struct { const wchar_t* window; const wchar_t* what; } notes[] = {
-        {tr(L"Blueprints"), tr(L"Type to search \u00B7 Arrow keys move the quality sliders")},
-        {tr(L"Notes"), tr(L"Type to start a note \u00B7 Drag a note onto a folder to move it")},
-        {tr(L"Notes"), tr(L"Ctrl+V pastes a picture from the clipboard into the note")},
-        {tr(L"Notes"), tr(L"Type an ore, location or recipe and press Enter to link it")},
+    // The things that are only true inside one window, said once here rather than in each window's footer. A key
+    // inside a sentence is a cap, where the translation puts its {0}
+    auto hint = [](const wchar_t* sentence, const wchar_t* key = nullptr) {
+        const auto [before, after] = keyLinePieces(sentence);
+        std::vector<Piece> pieces = {{before}};
+        if (key) pieces.push_back({key, K::Style::Count, COL_TEXT, true});
+        pieces.push_back({after});
+        return pieces;
     };
-    const wchar_t* named = nullptr;
-    for (const auto& line : notes) {
-        const bool first = !named || wcscmp(named, line.window) != 0;
-        named = line.window;
-        const float k = shown(scaleF(15));
-        if (k > 0.0f) {
-            Gdiplus::SolidBrush bright(fadedBy(COL_TEXT, k));
-            Gdiplus::SolidBrush dim(fadedBy(COL_TEXT_DIM, k));
-            if (first) g.DrawString(line.window, -1, &subFont, Gdiplus::PointF(left, y), &bright);
-            g.DrawString(line.what, -1, &subFont, Gdiplus::PointF(descX, y), &dim);
+    const struct {
+        const wchar_t* window;
+        std::vector<std::vector<Piece>> hints;
+    } windows[] = {
+        {tr(L"Blueprints"),
+         {hint(tr(L"Type to search")), hint(tr(L"{0} move the quality sliders"), tr(L"Arrow keys"))}},
+        {tr(L"Notes"),
+         {hint(tr(L"Type to start a note")), hint(tr(L"Drag a note onto a folder to move it")),
+          hint(tr(L"{0} pastes a picture from the clipboard into the note"), tr(L"Ctrl+V")),
+          hint(tr(L"Type an ore, location or recipe and press {0} to link it"), tr(L"Enter"))}},
+    };
+
+    // Laid out first: how high the list is says how high the card is, and what there is to scroll
+    std::vector<std::vector<Sentence>> rows;
+    std::vector<float> groupH;
+    float list = scaleF(4 + 4);
+    for (const Group& group : groups) {
+        rows.emplace_back();
+        float h = scaleF(K::HEAD_H + 1 + 4);
+        for (const Key& key : group.keys) {
+            rows.back().push_back(layOut(g, px, {{key.does, K::Style::Strong, COL_TEXT},
+                                                 {key.detail, K::Style::Body, COL_TEXT_DIM, false, 10.0f}},
+                                         room));
+            h += scaleF(KEY_ROW + TEXT_LINE * (float)(rows.back().back().lines - 1));
         }
-        y += scaleF(18);
+        groupH.push_back(h);
+        list += h + scaleF(PANEL_GAP);
+    }
+    std::vector<std::vector<Sentence>> notes;
+    float notesH = scaleF(K::HEAD_H + 1 - 1);
+    for (const auto& window : windows) {
+        notes.emplace_back();
+        notesH += scaleF(9);
+        for (const auto& pieces : window.hints) {
+            notes.back().push_back(layOut(g, px, pieces, room));
+            notesH += scaleF(HINT_ROW) * (float)notes.back().back().lines;
+        }
+    }
+    list += notesH;
+
+    // As tall as its contents; where the window is shorter, the list between the title and the foot scrolls
+    const float cardH =
+        (std::min)(scaleF(KEYS_HEAD) + list + scaleF(KEYS_FOOT), (float)ch - (float)scale(104));
+    K::panel(g, px, cardX, cardY, cardW, cardH, COL_BG, K::boxInk());
+    const float cardRight = cardX + cardW;
+    K::text(g, px * 22 / 13, cardX + scaleF(20), cardY + scaleF(37), tr(L"Keys"), K::Style::Strong);
+    K::text(g, px, cardRight - scaleF(24), cardY + scaleF(34), tr(L"Click anywhere to close"), K::Style::Small,
+            COL_TEXT_FAINT, K::Align::Right);
+
+    // The list, moved by the scroll in whole pixels; a list that fits but for a rounding has nothing to scroll
+    const float viewTop = cardY + scaleF(KEYS_HEAD);
+    const float viewBottom = cardY + cardH - scaleF(KEYS_FOOT);
+    keysViewH_ = (int)std::lround(viewBottom - viewTop);
+    keysListH_ = keysViewH_ + (std::max)(0, (int)std::lround(list - (viewBottom - viewTop)));
+    keysTop_ = PageScroll::clampTop(keysTop_, keysListH_, keysViewH_);
+    const Gdiplus::GraphicsState unclipped = g.Save();
+    g.SetClip(Gdiplus::RectF(cardX + 1, viewTop, cardW - 2, viewBottom - viewTop));
+    float y = viewTop + scaleF(4) - (float)keysTop_;
+
+    for (size_t i = 0; i < groups.size(); i++) {
+        K::panel(g, px, panelX, y, panelW, groupH[i]);
+        float rowY = K::panelHead(g, px, panelX, y, panelW, groups[i].icon, groups[i].name).content + scaleF(2);
+        for (size_t k = 0; k < rows[i].size(); k++) {
+            if (k > 0) K::rowRule(g, px, panelX, rowY, panelW);
+            drawKeyCap(g, px, keyX, rowY + scaleF(KEY_ROW / 2), groups[i].keys[k].key);
+            drawSentence(g, px, rows[i][k], textX, rowY + scaleF(19), scaleF(TEXT_LINE), room);
+            rowY += scaleF(KEY_ROW + TEXT_LINE * (float)(rows[i][k].lines - 1));
+        }
+        y += groupH[i] + scaleF(PANEL_GAP);
+    }
+
+    K::panel(g, px, panelX, y, panelW, notesH);
+    float lineY = K::panelHead(g, px, panelX, y, panelW, ICON_KEYBOARD, tr(L"IN WINDOWS")).content;
+    for (size_t i = 0; i < notes.size(); i++) {
+        if (i > 0) K::rowRule(g, px, panelX, lineY, panelW);
+        lineY += scaleF(4);
+        K::text(g, px, keyX, lineY + scaleF(15),
+                K::cut(g, px, windows[i].window, K::Style::Strong, textX - keyX - scaleF(8)), K::Style::Strong);
+        for (const Sentence& sentence : notes[i]) {
+            drawSentence(g, px, sentence, textX, lineY + scaleF(15), scaleF(HINT_ROW), room);
+            lineY += scaleF(HINT_ROW) * (float)sentence.lines;
+        }
+        lineY += scaleF(5);
+    }
+    g.Restore(unclipped);
+
+    // More beyond an edge: the list goes out into the card's own ground there
+    const float fade = (std::min)(scaleF(KEYS_FADE), viewBottom - viewTop);
+    if (keysTop_ > 0) {
+        Gdiplus::LinearGradientBrush shade(Gdiplus::RectF(cardX, viewTop - 1, cardW, fade + 2), COL_BG,
+                                           tint(COL_BG, 0), Gdiplus::LinearGradientModeVertical);
+        g.FillRectangle(&shade, Gdiplus::RectF(cardX + 1, viewTop, cardW - 2, fade));
+    }
+    if (keysTop_ < PageScroll::maxTop(keysListH_, keysViewH_)) {
+        Gdiplus::LinearGradientBrush shade(Gdiplus::RectF(cardX, viewBottom - fade - 1, cardW, fade + 2),
+                                           tint(COL_BG, 0), COL_BG, Gdiplus::LinearGradientModeVertical);
+        g.FillRectangle(&shade, Gdiplus::RectF(cardX + 1, viewBottom - fade, cardW - 2, fade));
     }
 
     // A bar down the right of the card while there is more than fits, as
     // What's New has
     if (keysListH_ > keysViewH_) {
         const PageScroll::Thumb thumb = PageScroll::thumbOf(keysViewH_, keysListH_, keysViewH_, keysTop_, scale(28));
-        scrollBar(g, Gdiplus::RectF(card.GetRight() - scaleF(9), viewTop, scaleF(3), (float)keysViewH_),
-                  (float)thumb.y, (float)thumb.h);
+        scrollBar(g, Gdiplus::RectF(cardRight - scaleF(6), viewTop, scaleF(3), (float)keysViewH_), (float)thumb.y,
+                  (float)thumb.h);
     }
 
-    g.DrawString(tr(L"Game data 5.0"), -1, &subFont,
-                 Gdiplus::RectF(left, card.GetBottom() - scaleF(22), right - left, scaleF(16)),
-                 &rightAlign, &faintBrush);
+    K::text(g, px, cardRight - scaleF(24), cardY + cardH - scaleF(11), tr(L"Game data 5.0"), K::Style::Small,
+            COL_TEXT_FAINT, K::Align::Right);
 }
 
 void MinerGUI::openAboutForShot() { showAbout(!aboutOpen_); }
