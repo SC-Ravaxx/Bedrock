@@ -127,6 +127,7 @@ int runSelfTest() {
     checkMissionBook(allPassed);
     checkComponentGroups(allPassed);
     checkBlueprintList(allPassed);
+    checkBlueprintRecipe(allPassed);
     checkSignaturesInSpace(allPassed);
     checkNyxSignatures(allPassed);
     checkCaptureMasking(allPassed);

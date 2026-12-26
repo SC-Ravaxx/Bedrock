@@ -317,6 +317,7 @@ void checkQualitySlider(bool& allPassed);
 void checkMissionBook(bool& allPassed);
 void checkComponentGroups(bool& allPassed);
 void checkBlueprintList(bool& allPassed);
+void checkBlueprintRecipe(bool& allPassed);
 void checkSignaturesInSpace(bool& allPassed);
 void checkNyxSignatures(bool& allPassed);
 void checkCaptureMasking(bool& allPassed);

@@ -645,6 +645,16 @@ bool MinerGUI::openCardForShot(const std::string& blueprint, const std::string& 
     return false;
 }
 
+void MinerGUI::hoverCraftForShot(int kind) {
+    hoverCraft_ = {-1, -1};
+    for (const auto& hit : craftHits_) {
+        if (kind == 0 || hit.kind != kind) continue;
+        hoverCraft_ = {(LONG)(hit.rect.X + hit.rect.Width / 2), (LONG)(hit.rect.Y + hit.rect.Height / 2)};
+        break;
+    }
+    if (crafting_) InvalidateRect(crafting_, nullptr, TRUE);
+}
+
 int MinerGUI::craftSearchCountForShot(const std::wstring& query) {
     // the search on its own: whatever the pictures before left in the bar
     // (a material, an outfit, a system) is put back afterwards

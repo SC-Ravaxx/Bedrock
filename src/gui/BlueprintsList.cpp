@@ -266,6 +266,7 @@ void MinerGUI::paintCraftingList(Gdiplus::Graphics& g, int cw, int ch) {
 
     // ---- left: the materials or the components; right: the filters over
     // the recipes, or over the shopping list
+    craftHint_.clear();
     drawCraftMaterialList(g, listTop + scaleF(22), (float)ch - scaleF(46));
     const std::vector<int> rows = craftRows();
     const float rx = M + scaleF(212), rw = (float)cw - M - rx;
@@ -285,7 +286,7 @@ void MinerGUI::paintCraftingList(Gdiplus::Graphics& g, int cw, int ch) {
     std::wstring src = tr(L"Game data  \u00B7  ") + toW(CRAFT_DATA_VERSION);
     g.DrawString(src.c_str(), -1, &subFont, fr, &rightAlign, &faintBrush);
     // the info mark's card lies over everything
-    if (cartOpen_) drawCartInfoCard(g, cw);
+    if (!craftHint_.empty()) drawCraftHintCard(g, craftHintAt_, craftHint_, cw, ch);
 }
 
 // ---- the left column ----------------------------------------------------
@@ -899,8 +900,6 @@ std::pair<std::wstring, std::wstring> MinerGUI::craftFigure(const std::wstring& 
 
 // What the list comes to in material, refined where and how it is picked
 void MinerGUI::drawCartMaterials(Gdiplus::Graphics& g, float x, float top, float w, int ch) {
-    cartInfo_ = Gdiplus::RectF();
-    cartInfoLines_.clear();
     if (cart_.empty()) return;
     const float px = scaleF(1.0f);
     const float inset = x + scaleF(16), inner = x + w - scaleF(16);
@@ -962,12 +961,13 @@ void MinerGUI::drawCartMaterials(Gdiplus::Graphics& g, float x, float top, float
     const K::Head head = K::panelHead(g, px, x, top, w, K::Icon::Cube, tr(L"MATERIALS TO MINE"),
                                       {.info = bill, .hover = hoverCraft_});
     if (bill) {
-        cartInfo_ = head.info;
-        cartInfoLines_.push_back(tr(L"\u2014  No data for this ore at this station"));
+        craftHits_.push_back({head.info, 38, -1});
+        std::wstring means = tr(L"\u2014  No data for this ore at this station");
         if (!stationPriced) {
-            cartInfoLines_.push_back(craftWords(tr(L"      ~  Approximate: this station publishes no cost "
-                                                   L"or time factors, the ore's defaults are used")));
+            means += L"\n" + craftWords(tr(L"      ~  Approximate: this station publishes no cost "
+                                          L"or time factors, the ore's defaults are used"));
         }
+        if (isHot(hoverCraft_, head.info)) askCraftHint(head.info, means);
     }
     {
         std::wstring t;
@@ -1149,20 +1149,31 @@ void MinerGUI::drawCartRefinery(Gdiplus::Graphics& g, float x, float mid, float 
     }
 }
 
-// The footnotes of the table, while the pointer is on its info mark
-void MinerGUI::drawCartInfoCard(Gdiplus::Graphics& g, int cw) {
-    if (cartInfo_.Width <= 0 || !isHot(hoverCraft_, cartInfo_)) return;
-    const float px = scaleF(1.0f), pad = scaleF(10);
+// What a part under the pointer says about itself, drawn once all else is
+void MinerGUI::askCraftHint(const Gdiplus::RectF& at, const std::wstring& text) {
+    craftHintAt_ = at;
+    craftHint_ = text;
+}
+
+// The card under it, or over it where the window ends first
+void MinerGUI::drawCraftHintCard(Gdiplus::Graphics& g, const Gdiplus::RectF& anchor, const std::wstring& text, int cw,
+                                 int ch) {
+    const float px = scaleF(1.0f), pad = scaleF(10), M = scaleF(16);
+    float widest = 0.0f;
+    std::wstringstream lines(text);
+    for (std::wstring line; std::getline(lines, line);) {
+        widest = (std::max)(widest, K::textWidth(g, px, line, K::Style::Small));
+    }
+    const float wide = (std::min)(widest * 1.06f + 2 * pad + scaleF(6), (float)cw - 2 * M);
     Gdiplus::Font face = K::font(K::Style::Small, px);
-    const float wide = scaleF(320);
-    std::wstring text;
-    for (const std::wstring& line : cartInfoLines_) text += (text.empty() ? L"" : L"\n") + line;
     Gdiplus::RectF need;
-    g.MeasureString(text.c_str(), -1, &face, Gdiplus::RectF(0, 0, wide - 2 * pad, scaleF(200)), &need);
-    const float left = (std::min)(cartInfo_.X - pad, (float)cw - scaleF(16) - wide);
-    const float top = cartInfo_.GetBottom() + scaleF(6);
-    K::panel(g, px, left, top, wide, need.Height + 2 * pad, COL_CARD_HI, K::boxInk());
-    Gdiplus::SolidBrush ink(COL_TEXT_DIM);
+    g.MeasureString(text.c_str(), -1, &face, Gdiplus::RectF(0, 0, wide - 2 * pad, (float)ch), &need);
+    const float high = need.Height + 2 * pad;
+    const float left = std::clamp(anchor.X - pad, M, (float)cw - M - wide);
+    float top = anchor.GetBottom() + scaleF(6);
+    if (top + high > (float)ch - M) top = (std::max)(M, anchor.Y - scaleF(6) - high);
+    K::panel(g, px, left, top, wide, high, COL_CARD_HI, K::boxInk());
+    Gdiplus::SolidBrush ink(COL_TEXT);
     g.DrawString(text.c_str(), -1, &face, Gdiplus::RectF(left + pad, top + pad, wide - 2 * pad, need.Height + pad),
                  nullptr, &ink);
 }

@@ -1120,6 +1120,9 @@ public:
     static CraftColumns craftColumns(float right, float s);
     static std::wstring craftWords(const std::wstring& text);
     static std::pair<std::wstring, std::wstring> craftFigure(const std::wstring& words);
+    static float craftSlotHeight(int values);                             // px at 100 %
+    static float craftRecipeBottom(Gdiplus::Graphics& g, int blueprint);  // ...where its last slot ends
+    static bool craftRecipeFits(Gdiplus::Graphics& g, int blueprint);     // ...inside the window
 
     // The player's blueprint library: one stamp per blueprint ("" = not
     // owned) and a note on where that knowledge comes from
@@ -1523,6 +1526,7 @@ public:
     void openQualityForShot(const std::string& blueprint,
                             const std::vector<std::pair<std::string, int>>& byMaterial);
     void showQualityInfoForShot(bool on);
+    void hoverCraftForShot(int kind);   // the pointer on the first part of that kind (0: nowhere)
 
     // Headless: every window stays outside all monitors, nothing is
     // activated - for --screenshot, which photographs the windows from their
@@ -3483,9 +3487,17 @@ private:
     float drawCartList(Gdiplus::Graphics& g, float x, float top, float w, int ch);
     void drawCartMaterials(Gdiplus::Graphics& g, float x, float top, float w, int ch);
     void drawCartRefinery(Gdiplus::Graphics& g, float x, float mid, float w, int stIndex);
-    void drawCartInfoCard(Gdiplus::Graphics& g, int cw);
-    Gdiplus::RectF cartInfo_;                  // the materials' info mark, and
-    std::vector<std::wstring> cartInfoLines_;  // what it says
+    // ...and one recipe's page (BlueprintsRecipe.cpp)
+    Gdiplus::RectF drawCraftName(Gdiplus::Graphics& g, float headRight);
+    void drawCraftPresets(Gdiplus::Graphics& g, float x, float mid);
+    void drawCraftSlot(Gdiplus::Graphics& g, int s, float x, float y, float w);
+    void drawCraftPlaces(Gdiplus::Graphics& g, const struct CraftMaterial& mat, float x, float base, float end, int s);
+    void drawCraftDropped(Gdiplus::Graphics& g, float x, float top, float w, int ch);
+    void askCraftHint(const Gdiplus::RectF& at, const std::wstring& text);
+    void drawCraftHintCard(Gdiplus::Graphics& g, const Gdiplus::RectF& anchor, const std::wstring& text, int cw,
+                           int ch);
+    std::wstring craftHint_;       // what the part under the pointer says ("" = nothing)
+    Gdiplus::RectF craftHintAt_;   // ...and that part
     void paintCraftingDetail(Gdiplus::Graphics& g, int cw, int ch);
     static LRESULT CALLBACK CraftingProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
     LRESULT handleCraftingMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);

@@ -203,6 +203,24 @@ void ShotRun::shootBlueprints() {
         gui.openContractForShot(true);
         pump();
     }
+    shootBlueprintHovers();
+}
+
+// What the pointer brings up: every place a material is mined at, the comb's
+// hint, and what the materials' dashes mean
+void ShotRun::shootBlueprintHovers() {
+    const auto pointed = [&](int kind, const char* picture) {
+        pump();   // the parts are where the last paint put them
+        gui.hoverCraftForShot(kind);
+        pump();
+        shoot(gui.craftingHandle(), picture, true);
+        gui.hoverCraftForShot(0);
+    };
+    gui.openBlueprintForShot();
+    pointed(38, "blueprint_places.png");
+    pointed(15, "blueprint_hint.png");
+    gui.cartForShot();
+    pointed(38, "blueprints_list_info.png");
 }
 
 void ShotRun::shootGrindPlanner() {

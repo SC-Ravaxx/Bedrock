@@ -1518,6 +1518,22 @@ void checkBlueprintList(bool& allPassed) {
                        "a recipe row's time and contracts end left of the stepper's room");
 }
 
+// A recipe's page holds every slot of every recipe: one that does not fit the
+// window is left out without a word
+void checkBlueprintRecipe(bool& allPassed) {
+    Gdiplus::Bitmap picture(1, 1, PixelFormat32bppPARGB);
+    Gdiplus::Graphics g(&picture);
+    std::string over;
+    for (int b = 0; b < SCMiner::CRAFT_BLUEPRINT_COUNT; b++) {
+        if (!SCMiner::MinerGUI::craftRecipeFits(g, b)) {
+            over = SCMiner::CRAFT_BLUEPRINTS[b].name;
+            break;
+        }
+    }
+    allPassed &= check(over.empty(), "every recipe's result and slots fit the Blueprints window" +
+                                         (over.empty() ? std::string() : " - " + over));
+}
+
 // The headings of the Blueprints list hold every component type of the data, each under one only. A type no list
 // named stood under the last heading: fuel nozzles, mining lasers and trousers under HANDHELD in 3.1.1
 void checkComponentGroups(bool& allPassed) {

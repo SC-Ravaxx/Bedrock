@@ -1078,16 +1078,7 @@ H
 \s ·  Grade\s	\s ·  Stufe\s
 
 # src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail
-\sto craft	\szum Herstellen
-
-# src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail
 \s ·  Known from start	\s ·  Von Anfang an bekannt
-
-# src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail
-Reward from 1 contract	Belohnung aus 1 Auftrag
-
-# src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail
-Reward from {0} contracts	Belohnung aus {0} Aufträgen
 
 # src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail
 \s ·  No known contract reward	\s ·  Keine bekannte Auftragsbelohnung
@@ -1138,9 +1129,6 @@ Q\s	Q\s
 \s ·  base\s	\s ·  Basis\s
 
 # src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail
-MINE IT AT	HIER ABBAUEN
-
-# src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail
 No location data	Keine Ortsdaten
 
 # src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail; src/gui/GrindList.cpp  MinerGUI::paintGrindList; src/gui/MissionsDatabase.cpp  MinerGUI::paintMissionsDb; and 3 more
@@ -1166,12 +1154,6 @@ all	alle
 
 # src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail
 RESULT	ERGEBNIS
-
-# src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail
-\s stock	\s Standard
-
-# src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail
-Quality: Drag, click a comb tooth or use the arrow keys  ·  Material → Mining locations  ·  Contract → Contract card  ·  Esc: Back	Qualität: Ziehen, auf einen Kammzahn klicken oder Pfeiltasten  ·  Material → Abbauorte  ·  Auftrag → Auftragskarte  ·  Esc: Zurück
 
 # src/gui/BlueprintsRecipe.cpp  MinerGUI::paintQualityInfo
 Slot\s	Slot\s
