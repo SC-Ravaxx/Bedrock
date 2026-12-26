@@ -1,9 +1,30 @@
 // The Ore Finder's page: pick the ore first, then see where its rocks are
 // (paintPlanner).
-#include "GuiInternal.h"
+#include "Cockpit.h"
 #include "Lang.h"
 
 namespace SCMiner {
+
+namespace K = cockpit;
+
+namespace {
+
+// The page's grid in px at 100 %, from the approved sheet (dichte/orefinder_cockpit.png, 620 x 880)
+constexpr float BODY_TOP = 96;       // the panels' top, under the system tabs
+constexpr float FOOT_ROOM = 24;      // the footer's line under them
+constexpr float LEFT_W = 216;        // the list of ores or places
+constexpr float GUTTER = 12;         // ...and the gap to the column beside it
+constexpr float ROW_H = 22;          // an ore's or a place's row
+constexpr float ORE_HEAD = 17;       // a rarity's word over its ores
+constexpr float PLACE_HEAD = 20;     // a kind's heading over its places
+
+// A colour between two roles: the sheet's unpicked names, between the text and the dim
+Gdiplus::Color between(const Gdiplus::Color& a, const Gdiplus::Color& b, float share) {
+    auto one = [share](int from, int to) { return (BYTE)std::lround((float)from + (float)(to - from) * share); };
+    return Gdiplus::Color(255, one(a.GetR(), b.GetR()), one(a.GetG(), b.GetG()), one(a.GetB(), b.GetB()));
+}
+
+}  // namespace
 
 void MinerGUI::paintPlanner(HDC hdc) {
     const PageView paged = pageView(planner_);
@@ -107,207 +128,9 @@ void MinerGUI::paintPlanner(HDC hdc) {
         // one window would each say the card is about them.
         const bool byPlace = !plannerPlace_.empty();
 
-        // Left column: the ship ores by rarity, then the ground families -
-        // or the places. Two tabs over it, as the Blueprints window has
-        // them over its two lists: the words alone, the chosen one in full
-        // ink on a short amber rule, both on one hairline.
         const float listTop = (float)scale(108);
         const float leftW = scaleF(214);
-        const float rowH = scaleF(21), groupH = scaleF(20);
-        {
-            const wchar_t* lists[2] = {tr(L"By ore"), tr(L"By place")};
-            hairline(g, M, listTop + scaleF(17), M + leftW);
-            float tx = M;
-            for (int i = 0; i < 2; i++) {
-                const bool on = plannerByPlace_ == (i == 1);
-                Gdiplus::RectF tab(tx, listTop - scaleF(4), leftW / 2 - scaleF(2), scaleF(22));
-                const bool hot = isHot(hoverPlan_, tab);
-                g.DrawString(lists[i], -1, &tabFont, tab, &centered, (on || hot) ? &textBrush : &dimBrush);
-                if (on) {
-                    Gdiplus::RectF w;
-                    g.MeasureString(lists[i], -1, &tabFont, Gdiplus::PointF(0, 0), &w);
-                    const float lineW = w.Width - scaleF(2);
-                    fillRoundRect(g, Gdiplus::RectF(tab.X + (tab.Width - lineW) / 2, tab.GetBottom() - scaleF(2),
-                                                    lineW, scaleF(2)),
-                                  scaleF(1), COL_ACCENT);
-                }
-                planHits_.push_back({tab, 18, i == 1 ? "place" : "ore"});
-                tx += leftW / 2 + scaleF(4);
-            }
-        }
-        float y = listTop + scaleF(26);
-        plannerPlaceList_ = Gdiplus::RectF();
-        bool placesScroll = false;   // (the footer says how to see the rest)
-        const Rarity order[5] = {Rarity::Legendary, Rarity::Epic, Rarity::Rare, Rarity::Uncommon, Rarity::Common};
-        auto oreRow = [&](const std::string& name, const Gdiplus::Color& chipColor, const std::wstring& right,
-                          int kind, bool chosen) {
-            Gdiplus::RectF row(M, y, leftW, rowH);
-            if (!chosen && isHot(hoverPlan_, row)) fillRoundRect(g, row, scaleF(R_CONTROL), COL_CARD_HI);
-            if (chosen) selectionFrame(g, row, scaleF(R_CONTROL));
-            // A tick box in front of every ore puts it on the list: ticked, a
-            // marker that says this ore blinks red in the reader. The box takes
-            // the click; the rest of the row still picks the ore.
-            const bool watched = lookingForOre(watchName(name));
-            Gdiplus::RectF box(M + scaleF(8), y + rowH / 2 - scaleF(6), scaleF(12), scaleF(12));
-            if (watched) {
-                fillRoundRect(g, box, scaleF(2), COL_WANTED);
-                Gdiplus::Pen tick(inkOn(COL_WANTED), scaleF(1.8f));
-                g.DrawLine(&tick, box.X + scaleF(2.5f), box.Y + scaleF(6), box.X + scaleF(5), box.Y + scaleF(8.5f));
-                g.DrawLine(&tick, box.X + scaleF(5), box.Y + scaleF(8.5f), box.X + scaleF(9.5f), box.Y + scaleF(3.5f));
-            } else {
-                fillRoundRect(g, box, scaleF(2), COL_CARD);
-                strokeRoundRect(g, box, scaleF(2), isHot(hoverPlan_, row) ? COL_TEXT_FAINT : COL_BORDER);
-            }
-            Gdiplus::SolidBrush chip(chipColor);
-            g.FillEllipse(&chip, M + scaleF(26), y + rowH / 2 - scaleF(3), scaleF(6), scaleF(6));
-            g.DrawString(groupNameW(name).c_str(), -1, &rowFont, Gdiplus::PointF(M + scaleF(38), y + scaleF(2)),
-                         chosen ? &textBrush : &dimBrush);
-            // A ground family's arrow at the row's end opens the list of its
-            // gems over the ores; the figure moves in for it
-            const bool family = kind == 2;
-            Gdiplus::RectF sig(M, y + scaleF(4), leftW - scaleF(family ? 24 : 8), rowH);
-            g.DrawString(right.c_str(), -1, &numFont, sig, &rightAlign, &faintBrush);
-            planHits_.push_back({box, 3, name});   // before the row, so the box wins the click
-            if (family) {
-                const bool open = gemMenu_ == name;
-                // the whole end of the row takes the click; its face sits
-                // inside the row's frame
-                const Gdiplus::RectF arrow(M + leftW - scaleF(22), y, scaleF(22), rowH);
-                const Gdiplus::RectF face(arrow.X + scaleF(2), y + scaleF(3), arrow.Width - scaleF(5), rowH - scaleF(6));
-                const bool arrowHot = isHot(hoverPlan_, arrow);
-                if (arrowHot || open) fillRoundRect(g, face, scaleF(4), COL_HOVER);
-                drawChevron(g, face.X + face.Width / 2, y + rowH / 2, scaleF(1), open,
-                            (arrowHot || open) ? COL_TEXT : COL_TEXT_DIM);
-                planHits_.push_back({arrow, 13, name});   // ...and the arrow too
-                if (open) gemMenuAnchor_ = row;
-            }
-            planHits_.push_back({row, kind, name});
-            y += rowH;
-        };
-        for (Rarity rarity : order) {
-            if (plannerByPlace_) break;
-            // Counted first: a heading with nothing under it reads worse than
-            // no heading at all, and with a system picked most groups lose
-            // members - Stanton has no Legendary ore of its own.
-            int inGroup = 0;
-            for (const auto& m : MINERAL_SIGNATURES) {
-                if (m.rarity == rarity && oreInSystem(m.name, plannerSystem_)) inGroup++;
-            }
-            if (!inGroup) continue;
-            std::wstring head = shownW(rarityName(rarity));
-            std::transform(head.begin(), head.end(), head.begin(), ::towupper);
-            Gdiplus::SolidBrush headBrush(getRarityColor(rarity));
-            g.DrawString(head.c_str(), -1, &smallFont, Gdiplus::PointF(M, y + scaleF(4)), &headBrush);
-            y += groupH;
-            for (const auto& m : MINERAL_SIGNATURES) {
-                if (m.rarity != rarity) continue;
-                if (!oreInSystem(m.name, plannerSystem_)) continue;
-                oreRow(m.name, getMineralColor(m.name), formatNumber(m.baseSignature), 0,
-                       !byPlace && plannerMineral_ == m.name);
-            }
-        }
-        const bool anyRoc = familyInSystem((int)MiningFamily::ROC, plannerSystem_);
-        const bool anyFps = familyInSystem((int)MiningFamily::FPS, plannerSystem_);
-        gemMenuAnchor_ = Gdiplus::RectF();
-        if ((anyRoc || anyFps) && !plannerByPlace_) {
-            y += scaleF(4);
-            g.DrawString(tr(L"GROUND"), -1, &smallFont, Gdiplus::PointF(M, y + scaleF(4)), &faintBrush);
-            y += groupH;
-            if (anyRoc) {
-                oreRow(TR_NOOP("ROC deposits"), COL_ACCENT, tr(L"4,000 / node"), 2,
-                       !byPlace && plannerMineral_ == "ROC deposits");
-            }
-            if (anyFps) {
-                oreRow(TR_NOOP("Hand minables"), COL_GREEN, tr(L"3,000 / node"), 2,
-                       !byPlace && plannerMineral_ == "Hand minables");
-            }
-        }
-        if (plannerByPlace_) {
-            // The places in the system on the tabs, each kind under its
-            // heading (OrePlaces.h), the figure how many ores the card lists
-            // for it. Over all systems the list is longer than the column:
-            // the wheel walks it, a group's heading staying on top while its
-            // rows go by, and a bar at the column's side shows where in it
-            // the view is. A heading counts as a row.
-            struct PlaceItem { std::wstring heading; std::string place; int group; };
-            std::vector<PlaceItem> items;
-            int pickAt = -1;
-            for (const PlaceGroup& group : placeGroups(plannerSystem_)) {
-                std::wstring head = shownW(group.kind);
-                if (!group.system.empty()) head = toW(group.system) + L"  \u00B7  " + head;
-                std::transform(head.begin(), head.end(), head.begin(), ::towupper);
-                const int at = (int)items.size();
-                items.push_back({head, "", at});
-                for (const std::string& place : group.places) {
-                    if (place == plannerPlace_) pickAt = (int)items.size();
-                    items.push_back({L"", place, at});
-                }
-            }
-            const float top = y;
-            const float room = (float)ch - scaleF(28) - top;   // down to the footer
-            auto itemH = [&](int i) { return items[(size_t)i].heading.empty() ? rowH : groupH; };
-            // how many fit from `first` on, under its group's heading kept on
-            // top - and no heading last with none of its rows under it
-            auto fitFrom = [&](int first) {
-                float h = items[(size_t)first].heading.empty() ? groupH : 0.0f;
-                int n = 0;
-                for (int i = first; i < (int)items.size() && h + itemH(i) <= room; i++, n++) h += itemH(i);
-                if (n > 1 && !items[(size_t)(first + n - 1)].heading.empty()) n--;
-                return n;
-            };
-            int lastFirst = 0;   // the first row in view with the list's end in view
-            while (lastFirst < (int)items.size() && lastFirst + fitFrom(lastFirst) < (int)items.size()) lastFirst++;
-            plannerPlaceScroll_ = std::clamp(plannerPlaceScroll_, 0, lastFirst);
-            if (plannerRevealPlace_ && pickAt >= 0 &&
-                (pickAt < plannerPlaceScroll_ || pickAt >= plannerPlaceScroll_ + fitFrom(plannerPlaceScroll_))) {
-                // the pick out of view: its group from the top
-                plannerPlaceScroll_ = (std::min)(items[(size_t)pickAt].group, lastFirst);
-            }
-            plannerRevealPlace_ = false;
-            const int first = plannerPlaceScroll_;
-            const int shown = items.empty() ? 0 : fitFrom(first);
-            plannerPlaceList_ = Gdiplus::RectF(0, top, M + leftW + M / 2, room);
-            placesScroll = lastFirst > 0;
-            auto heading = [&](const std::wstring& words) {
-                g.DrawString(words.c_str(), -1, &smallFont, Gdiplus::PointF(M, y + scaleF(4)), &faintBrush);
-                y += groupH;
-            };
-            Gdiplus::StringFormat trimmed;   // (no name is too long today, at any scale)
-            trimmed.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-            trimmed.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
-            if (shown > 0 && items[(size_t)first].heading.empty()) heading(items[(size_t)items[(size_t)first].group].heading);
-            for (int i = first; i < first + shown; i++) {
-                const PlaceItem& item = items[(size_t)i];
-                if (!item.heading.empty()) {
-                    heading(item.heading);
-                    continue;
-                }
-                Gdiplus::RectF row(M, y, leftW, rowH);
-                const bool chosen = item.place == plannerPlace_;
-                if (chosen) selectionFrame(g, row, scaleF(R_CONTROL));
-                else if (isHot(hoverPlan_, row)) fillRoundRect(g, row, scaleF(R_CONTROL), COL_CARD_HI);
-                const std::wstring count = std::to_wstring(oresAtCount(item.place));
-                g.DrawString(count.c_str(), -1, &numFont, Gdiplus::RectF(M, y + scaleF(4), leftW - scaleF(8), rowH),
-                             &rightAlign, &faintBrush);
-                // a place has neither box nor dot: its name further left than
-                // an ore's, where the Blueprints window's lists have theirs
-                const float nx = M + scaleF(22);
-                const float nameW = M + leftW - scaleF(8) - lineWidth(g, count, numFont) - scaleF(6) - nx;
-                g.DrawString(toW(item.place).c_str(), -1, &rowFont, Gdiplus::RectF(nx, y + scaleF(2), nameW, rowH),
-                             &trimmed, chosen ? &textBrush : &dimBrush);
-                planHits_.push_back({row, 17, item.place});
-                y += rowH;
-            }
-            if (placesScroll) {
-                // as the What's new card has it: the track only just there,
-                // the part in view clearly on it
-                const float thumb = (std::max)(scaleF(28), room * (float)shown / (float)items.size());
-                const float at = (room - thumb) * (float)first / (float)lastFirst;
-                const float bx = M + leftW + scaleF(4);
-                fillRoundRect(g, Gdiplus::RectF(bx, top, scaleF(3), room), scaleF(1.5f), tint(COL_TEXT, 18));
-                fillRoundRect(g, Gdiplus::RectF(bx, top + at, scaleF(3), thumb), scaleF(1.5f), tint(COL_TEXT, 80));
-            }
-        }
+        const bool placesScroll = paintLeftPanel(g, ch, byPlace);   // (the footer says how to see the rest)
         // a list whose family is not in the system on the tabs goes with it
         if (gemMenuAnchor_.Width <= 0) gemMenu_.clear();
 
@@ -1192,6 +1015,185 @@ void MinerGUI::paintPlanner(HDC hdc) {
     SelectObject(memDC, oldBitmap);
     DeleteObject(memBitmap);
     DeleteDC(memDC);
+}
+
+// The left panel: its two tabs, and under them the ores or the places. True where the places run past it.
+bool MinerGUI::paintLeftPanel(Gdiplus::Graphics& g, int ch, bool byPlace) {
+    const float px = scaleF(1.0f);
+    const float x = (float)scale(MARGIN), w = scaleF(LEFT_W), top = scaleF(BODY_TOP);
+    const float bottom = (float)ch - scaleF(FOOT_ROOM);
+    plannerPlaceList_ = Gdiplus::RectF();
+    gemMenuAnchor_ = Gdiplus::RectF();
+    K::panel(g, px, x, top, w, bottom - top);
+    const K::TabPlaces tabs = K::headTabs(g, px, x, top, w, {tr(L"By ore"), tr(L"By place")},
+                                          plannerByPlace_ ? 1 : 0, hoverPlan_);
+    planHits_.push_back({tabs.tabs[0], 18, "ore"});
+    planHits_.push_back({tabs.tabs[1], 18, "place"});
+    if (plannerByPlace_) return paintPlaceList(g, x, tabs.content + px, w, bottom);
+    paintOreList(g, x, tabs.content + px, w, byPlace);
+    return false;
+}
+
+// The ship ores of the system on the tabs by rarity, then the two ground families
+void MinerGUI::paintOreList(Gdiplus::Graphics& g, float x, float y, float w, bool byPlace) {
+    const float px = scaleF(1.0f);
+    const Gdiplus::Color plain = between(COL_TEXT, COL_TEXT_DIM, 0.54f);
+    bool first = true;
+    // `value` is the row's figure; a ground family's also says what it is per, and ends in its arrow
+    auto oreRow = [&](const std::string& name, const Gdiplus::Color& dot, const std::wstring& value, int kind) {
+        const bool chosen = !byPlace && plannerMineral_ == name;
+        const Gdiplus::RectF row(x, y, w, ROW_H * px);
+        const bool hot = isHot(hoverPlan_, row);
+        if (chosen || hot) {
+            K::rowGround(g, px, x, y + px, w, 20 * px, chosen ? K::RowKind::Selected : K::RowKind::Hovered);
+        }
+        // A tick box in front of every ore puts it on the list: ticked, a marker that says this ore
+        // blinks red in the reader. The box takes the click; the rest of the row still picks the ore.
+        const Gdiplus::RectF box = K::checkbox(g, px, x + 12 * px, y + 5 * px, lookingForOre(watchName(name)),
+                                               COL_WANTED, {.hover = hot});
+        Gdiplus::SolidBrush dotBrush(dot);
+        g.FillEllipse(&dotBrush, x + 31 * px, y + 8 * px, 6 * px, 6 * px);
+        const float base = y + 15 * px;
+        float left = x + w - 10 * px;   // where the figure begins
+        const bool family = kind == 2;
+        if (family) {
+            const bool open = gemMenu_ == name;
+            // the whole end of the row takes the click
+            const Gdiplus::RectF arrow(x + w - 24 * px, y, 24 * px, ROW_H * px);
+            const bool arrowHot = isHot(hoverPlan_, arrow);
+            if (arrowHot || open) {
+                fillRoundRect(g, Gdiplus::RectF(arrow.X + 2 * px, y + 3 * px, 19 * px, 16 * px), 4 * px, COL_HOVER);
+            }
+            K::chevron(g, px, x + w - 13 * px, y + 11 * px, open ? K::Direction::Up : K::Direction::Down,
+                       (arrowHot || open) ? COL_TEXT : COL_TEXT_DIM);
+            planHits_.push_back({arrow, 13, name});   // before the row, so the arrow wins the click
+            if (open) gemMenuAnchor_ = Gdiplus::RectF(x + 4 * px, y, w - 8 * px, ROW_H * px);
+            const size_t per = value.find(L" / ");   // "4,000 / node": the figure, then what it is per
+            const std::wstring figure = per == std::wstring::npos ? value : value.substr(0, per);
+            left = x + w - 22 * px;
+            if (per != std::wstring::npos) {
+                left = K::text(g, px, left, base, value.substr(per), K::Style::Small, COL_TEXT_FAINT, K::Align::Right);
+            }
+            left = K::text(g, px, left, base, figure, K::Style::Count, COL_TEXT_DIM, K::Align::Right);
+        } else {
+            left = K::text(g, px, left, base, value, K::Style::Count, COL_TEXT_DIM, K::Align::Right);
+        }
+        K::text(g, px, x + 44 * px, base,
+                K::cut(g, px, groupNameW(name), K::Style::Body, left - 4 * px - (x + 44 * px)), K::Style::Body,
+                chosen ? COL_TEXT : plain);
+        planHits_.push_back({box, 3, name});   // before the row, so the box wins the click
+        planHits_.push_back({row, kind, name});
+        y += ROW_H * px;
+    };
+    // a heading over its rows; the first says what the figures are
+    auto heading = [&](const std::wstring& word, const Gdiplus::Color& colour) {
+        K::text(g, px, x + 12 * px, y + 13 * px, K::caps(word), K::Style::Label, colour);
+        if (first) K::columnLabels(g, px, y - 2 * px, {{x + w - 10 * px, tr(L"Signature"), K::Align::Right}});
+        first = false;
+        y += ORE_HEAD * px;
+    };
+    for (const Rarity rarity : {Rarity::Legendary, Rarity::Epic, Rarity::Rare, Rarity::Uncommon, Rarity::Common}) {
+        // Counted first: a heading with nothing under it reads worse than no heading at all, and with a
+        // system picked most groups lose members - Stanton has no Legendary ore of its own.
+        const bool any = std::any_of(std::begin(MINERAL_SIGNATURES), std::end(MINERAL_SIGNATURES), [&](const auto& m) {
+            return m.rarity == rarity && oreInSystem(m.name, plannerSystem_);
+        });
+        if (!any) continue;
+        heading(shownW(rarityName(rarity)), getRarityColor(rarity));
+        for (const auto& m : MINERAL_SIGNATURES) {
+            if (m.rarity != rarity || !oreInSystem(m.name, plannerSystem_)) continue;
+            oreRow(m.name, getMineralColor(m.name), formatNumber(m.baseSignature), 0);
+        }
+    }
+    const bool anyRoc = familyInSystem((int)MiningFamily::ROC, plannerSystem_);
+    const bool anyFps = familyInSystem((int)MiningFamily::FPS, plannerSystem_);
+    if (anyRoc || anyFps) {
+        heading(tr(L"GROUND"), COL_TEXT_DIM);
+        if (anyRoc) oreRow(TR_NOOP("ROC deposits"), COL_ACCENT, tr(L"4,000 / node"), 2);
+        if (anyFps) oreRow(TR_NOOP("Hand minables"), COL_GREEN, tr(L"3,000 / node"), 2);
+    }
+}
+
+// The places in the system on the tabs, each kind under its heading (OrePlaces.h), the figure how many
+// ores the card lists for it. Over all systems the list is longer than the panel: the wheel walks it, a
+// group's heading staying on top while its rows go by, and a bar at the panel's side shows where in it
+// the view is. A heading counts as a row. True where it scrolls.
+bool MinerGUI::paintPlaceList(Gdiplus::Graphics& g, float x, float top, float w, float bottom) {
+    const float px = scaleF(1.0f);
+    struct PlaceItem { std::wstring heading; std::string place; int group; };
+    std::vector<PlaceItem> items;
+    int pickAt = -1;
+    for (const PlaceGroup& group : placeGroups(plannerSystem_)) {
+        std::wstring head = shownW(group.kind);
+        if (!group.system.empty()) head = toW(group.system) + L"  \u00B7  " + head;
+        const int at = (int)items.size();
+        items.push_back({head, "", at});
+        for (const std::string& place : group.places) {
+            if (place == plannerPlace_) pickAt = (int)items.size();
+            items.push_back({L"", place, at});
+        }
+    }
+    const float rowH = ROW_H * px, headH = PLACE_HEAD * px;
+    const float room = bottom - 4 * px - top;
+    auto itemH = [&](int i) { return items[(size_t)i].heading.empty() ? rowH : headH; };
+    // how many fit from `first` on, under its group's heading kept on top - and no heading last with
+    // none of its rows under it
+    auto fitFrom = [&](int first) {
+        float h = items[(size_t)first].heading.empty() ? headH : 0.0f;
+        int n = 0;
+        for (int i = first; i < (int)items.size() && h + itemH(i) <= room; i++, n++) h += itemH(i);
+        if (n > 1 && !items[(size_t)(first + n - 1)].heading.empty()) n--;
+        return n;
+    };
+    int lastFirst = 0;   // the first row in view with the list's end in view
+    while (lastFirst < (int)items.size() && lastFirst + fitFrom(lastFirst) < (int)items.size()) lastFirst++;
+    plannerPlaceScroll_ = std::clamp(plannerPlaceScroll_, 0, lastFirst);
+    if (plannerRevealPlace_ && pickAt >= 0 &&
+        (pickAt < plannerPlaceScroll_ || pickAt >= plannerPlaceScroll_ + fitFrom(plannerPlaceScroll_))) {
+        // the pick out of view: its group from the top
+        plannerPlaceScroll_ = (std::min)(items[(size_t)pickAt].group, lastFirst);
+    }
+    plannerRevealPlace_ = false;
+    const int first = plannerPlaceScroll_;
+    const int shown = items.empty() ? 0 : fitFrom(first);
+    const bool scrolls = lastFirst > 0;
+    plannerPlaceList_ = Gdiplus::RectF(0, top, x + w + GUTTER / 2 * px, room);
+    float y = top;
+    auto heading = [&](const std::wstring& words) {
+        K::text(g, px, x + 12 * px, y + 14 * px, K::caps(words), K::Style::Label, COL_TEXT_FAINT);
+        y += headH;
+    };
+    if (shown > 0 && items[(size_t)first].heading.empty()) heading(items[(size_t)items[(size_t)first].group].heading);
+    const Gdiplus::Color plain = between(COL_TEXT, COL_TEXT_DIM, 0.54f);
+    for (int i = first; i < first + shown; i++) {
+        const PlaceItem& item = items[(size_t)i];
+        if (!item.heading.empty()) {
+            heading(item.heading);
+            continue;
+        }
+        const Gdiplus::RectF row(x, y, w, rowH);
+        const bool chosen = item.place == plannerPlace_;
+        if (chosen || isHot(hoverPlan_, row)) {
+            K::rowGround(g, px, x, y + px, w, 20 * px, chosen ? K::RowKind::Selected : K::RowKind::Hovered);
+        }
+        const float base = y + 15 * px;
+        const float left = K::text(g, px, x + w - 12 * px, base, std::to_wstring(oresAtCount(item.place)),
+                                   K::Style::Count, COL_TEXT_DIM, K::Align::Right);
+        // a place has neither box nor dot: its name further left than an ore's
+        const float nx = x + 22 * px;
+        K::text(g, px, nx, base, K::cut(g, px, toW(item.place), K::Style::Body, left - 6 * px - nx), K::Style::Body,
+                chosen ? COL_TEXT : plain);
+        planHits_.push_back({row, 17, item.place});
+        y += rowH;
+    }
+    if (scrolls) {
+        const float thumb = (std::max)(scaleF(28), room * (float)shown / (float)items.size());
+        const float at = (room - thumb) * (float)first / (float)lastFirst;
+        const float bx = x + w - 6 * px;
+        fillRoundRect(g, Gdiplus::RectF(bx, top, 3 * px, room), 1.5f * px, tint(COL_TEXT, 18));
+        fillRoundRect(g, Gdiplus::RectF(bx, top + at, 3 * px, thumb), 1.5f * px, tint(COL_TEXT, 80));
+    }
+    return scrolls;
 }
 
 }  // namespace SCMiner

@@ -2349,6 +2349,11 @@ private:
     bool createPlanner();
     void placePlanner();
     void paintPlanner(HDC hdc);
+    // The Ore Finder in the Cockpit look, panel by panel (OreFinderPaint.cpp): the left one's tabs over
+    // the ores or the places (true where the places scroll)
+    bool paintLeftPanel(Gdiplus::Graphics& g, int ch, bool byPlace);
+    void paintOreList(Gdiplus::Graphics& g, float x, float y, float w, bool byPlace);
+    bool paintPlaceList(Gdiplus::Graphics& g, float x, float top, float w, float bottom);
     static constexpr int PLANNER_WIDTH = 620;
     static constexpr int PLANNER_HEIGHT = 880;   // 840 cut the last ground row off
     // UEX's prices (setUexPrices): the WHERE TO SELL card
