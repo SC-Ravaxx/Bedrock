@@ -13,7 +13,7 @@ namespace K = cockpit;
 // The window's panels, px at 100 % (sheets whatsnew_news_cockpit, tour_explained_cockpit)
 namespace {
 
-constexpr float PICTURE_PAD = 14.0f;     // a picture panel's edge to what stands in it, as the pane before it
+constexpr float PICTURE_PAD = 14.0f;     // a picture panel's edge to what stands in it
 constexpr float CAPTION_BAND = 32.0f;    // ...its caption under a rule at its foot
 
 // The tour's and Bedrock explained's page, px at 100 %
@@ -716,7 +716,7 @@ LRESULT MinerGUI::handleNewsMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM 
 // ---------------------------------------------------------------------------
 // 3.1's tour, in the news window: twelve pages, each the words on the left and
 // on the right what they are about - a picture of Bedrock's own, or the rock
-// view itself, drawn live - on a pane of glass that stays put from page to
+// view itself, drawn live - in a panel that stays put from page to
 // page, saying what it shows along the bottom, level with the buttons. Back
 // and Next turn the pages, as do the dots beside them and the arrow keys.
 // The first two pages offer a switch of the Settings' each - Game Telemetry,
