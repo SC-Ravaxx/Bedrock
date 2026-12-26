@@ -1510,7 +1510,13 @@ Your data	Eigene Daten
 Click anywhere to close	Irgendwo klicken zum Schließen
 
 # src/gui/DataFiles.cpp  MinerGUI::drawBackupCard
-Notes, ships, shopping list, target ores, blueprint library and all Blackbox backups, saved to one file in a location of your choice.	Notizen, Schiffe, Einkaufsliste, Zielerze, Blueprint-Bibliothek und alle Blackbox-Backups, gespeichert in einer Datei an einem frei wählbaren Ort.
+Blueprint library	Blueprint-Bibliothek
+
+# src/gui/DataFiles.cpp  MinerGUI::drawBackupCard
+Blackbox backups	Blackbox-Backups
+
+# src/gui/DataFiles.cpp  MinerGUI::drawBackupCard
+Saved to one file in a location of your choice.	Gespeichert in einer Datei an einem frei wählbaren Ort.
 
 # src/gui/DataFiles.cpp  MinerGUI::drawBackupCard
 Back up	Sichern

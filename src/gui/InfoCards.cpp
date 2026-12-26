@@ -445,6 +445,7 @@ void MinerGUI::showBackup(bool on) {
     if (on) closeOtherSheets(backupOpen_);
     backupOpen_ = on;
     if (on) {
+        backupOutcome_ = {};
         backupNotice_.clear();
         backupNoticeBad_ = false;
     }

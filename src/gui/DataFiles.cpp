@@ -1,5 +1,6 @@
 // The notes and the player's own things out to a file and back in: the
 // file dialog, exporting and importing notes, and the backup card.
+#include "Cockpit.h"
 #include "GuiInternal.h"
 #include "Lang.h"
 #include "WholeFile.h"
@@ -174,112 +175,199 @@ bool MinerGUI::importNotesFrom(const std::filesystem::path& file) {
 // ores being watched for and the blueprint library cannot, and those are
 // the things nobody can make again. See DataBackup for the format.
 
-void MinerGUI::drawBackupCard(Gdiplus::Graphics& g, int cw, int ch) {
-    Gdiplus::Font markFont(&markFamily(), scaleF(Type::TITLE), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font textFont(&textFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font subFont(&textFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font btnFont(&markFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::SolidBrush textBrush(COL_TEXT);
-    Gdiplus::SolidBrush dimBrush(COL_TEXT_DIM);
-    Gdiplus::SolidBrush faintBrush(COL_TEXT_FAINT);
-    Gdiplus::StringFormat rightAlign;
-    rightAlign.SetAlignment(Gdiplus::StringAlignmentFar);
+namespace {
 
-    // what is behind is frosted by the caller before this is drawn
+namespace K = cockpit;
 
-    const float M = (float)scale(MARGIN);
-    const float cardX = M - scaleF(6);
-    const float cardW = (float)cw - 2 * M + scaleF(12);
-    const float left = cardX + scaleF(16);
-    const float right = cardX + cardW - scaleF(16);
-    const float width = right - left;
+// The backup card as its approved sheet has it (dichte\backup_places_cockpit), px at 100 %: baselines and the middle
+// of its two buttons below the panel's head, and what each part takes
+constexpr float WHAT_FIRST = 23.0f;     // the first row of what the file holds
+constexpr float WHAT_ROW = 24.0f;
+constexpr float WHAT_COLUMN = 140.0f;   // three columns; two where a translated entry is wider
+constexpr float TAKE_H = 34.0f;         // Back up and Restore keep their height
+constexpr float TAKE_GAP = 14.0f;
+constexpr float SMALL_LINE = 15.0f;
 
-    // What came of the last press, when anything did, lies on a wash of its
-    // own colour. It is measured first, because the card grows to hold it.
-    const float noticePad = scaleF(7);
-    float noticeH = 0;
-    if (!backupNotice_.empty()) {
-        Gdiplus::RectF room;
-        g.MeasureString(backupNotice_.c_str(), -1, &subFont,
-                        Gdiplus::RectF(0, 0, width - 2 * scaleF(10), scaleF(200)), &room);
-        noticeH = room.Height + 2 * noticePad;
+// Words cut out of a longer line of old keep their keys: what parted them from it goes
+std::wstring bare(std::wstring words) {
+    const wchar_t* PARTS = L" \u00B7:";
+    words.erase(words.find_last_not_of(PARTS) + 1);
+    words.erase(0, words.find_first_not_of(PARTS));
+    return words;
+}
+
+std::wstring counted(int n, const wchar_t* one, const wchar_t* many) {
+    return std::to_wstring(n) + (n == 1 ? one : many);
+}
+
+}  // namespace
+
+MinerGUI::BackupOutcome MinerGUI::backedUpOutcome(int files, int backups, const std::wstring& file) {
+    BackupOutcome out;
+    out.state = bare(tr(L"Backed up "));
+    out.files = counted(files, tr(L" file"), tr(L" files"));
+    if (backups > 0) out.blackbox = counted(backups, tr(L" Blackbox backup"), tr(L" Blackbox backups"));
+    out.file = file;
+    return out;
+}
+
+MinerGUI::BackupOutcome MinerGUI::restoredOutcome(int files, const std::wstring& aside, int added, bool alreadyThere,
+                                                  const std::wstring& error) {
+    BackupOutcome out;
+    out.state = bare(tr(L"Restored "));
+    out.files = counted(files, tr(L" file"), tr(L" files"));
+    out.lines.push_back(bare(tr(L"  \u00B7  Previous data moved to ")) + L" " + aside);
+    if (added > 0) {
+        out.lines.push_back(counted(added, tr(L" Blackbox backup added"), tr(L" Blackbox backups added")));
+    } else if (alreadyThere) {
+        out.lines.push_back(bare(tr(L"  \u00B7  Blackbox backups already there")));
     }
-    Gdiplus::RectF card(cardX, (float)scale(120), cardW,
-                        scaleF(14 + 32 + 48 + 92 + 14 + 20) + (noticeH > 0 ? noticeH + scaleF(12) : 0.0f));
-    glassSheet(g, card, scaleF(R_CARD), scaleF(18));
+    if (!error.empty()) out.lines.push_back(error);
+    out.lines.push_back(bare(tr(L"  \u00B7  Settings apply after restart")));
+    return out;
+}
 
-    float y = card.Y + scaleF(14);
-    g.DrawString(tr(L"Your data"), -1, &markFont, Gdiplus::PointF(left, y), &textBrush);
-    g.DrawString(tr(L"Click anywhere to close"), -1, &subFont,
-                 Gdiplus::RectF(left, y + scaleF(8), width, scaleF(16)), &rightAlign,
-                 &faintBrush);
-    y += scaleF(32);
+void MinerGUI::drawBackupCard(Gdiplus::Graphics& g, int cw, int ch) {
+    // what is behind is frosted by the caller before this is drawn
+    const float px = scaleF(1.0f);
+    const float x = (float)scale(MARGIN) - scaleF(6);
+    const float w = (float)cw - 2 * (float)scale(MARGIN) + scaleF(12);
+    const float y = (float)scale(120);
+    const float left = x + scaleF(K::PANEL_PAD);
+    const float right = x + w - scaleF(K::PANEL_PAD);
+    const float width = right - left;
+    const float half = (width - scaleF(TAKE_GAP)) / 2.0f;
+    const Gdiplus::Font smallFont = K::font(K::Style::Small, px);
+    auto rows = [&](const std::wstring& words, float room) {
+        return fittedRows(fitLines(g, words, smallFont, room));
+    };
 
-    Gdiplus::RectF blurb(left, y, width, scaleF(34));
-    g.DrawString(tr(L"Notes, ships, shopping list, target ores, blueprint library and all "
-                 L"Blackbox backups, saved to one file in a location of your choice."),
-                 -1, &textFont, blurb, nullptr, &dimBrush);
-    y += scaleF(48);
+    // What the file holds
+    const struct {
+        K::Icon icon;
+        const wchar_t* word;
+    } holds[] = {{K::Icon::Pencil, tr(L"Notes")},           {K::Icon::Ship, tr(L"Ships")},
+                 {K::Icon::Cart, tr(L"Shopping list")},     {K::Icon::Target, tr(L"Target ores")},
+                 {K::Icon::Document, tr(L"Blueprint library")}, {K::Icon::Layers, tr(L"Blackbox backups")}};
+    int columns = 3;
+    for (const auto& held : holds) {
+        if (K::iconValueWidth(g, px, held.word, K::Style::Body) > scaleF(WHAT_COLUMN - 8)) columns = 2;
+    }
+    const float column = columns == 3 ? scaleF(WHAT_COLUMN) : width / 2.0f;
+    const int holdRows = (int)std::size(holds) / columns;
+    const std::vector<std::wstring> whereTo = rows(tr(L"Saved to one file in a location of your choice."), width);
+    const std::vector<std::wstring> saves =
+        rows(tr(L"Saves all data to a file of your choice. Nothing here is changed."), half);
+    const std::vector<std::wstring> loads =
+        rows(tr(L"Loads a backup. Current data is set aside first, never deleted."), half);
+    std::vector<std::wstring> said;   // what a restore says more, or why nothing came of the press
+    for (const std::wstring& line : backupOutcome_.lines) {
+        for (const std::wstring& row : rows(line, width)) said.push_back(row);
+    }
+    if (!backupNotice_.empty()) said = rows(backupNotice_, width - scaleF(12));
+    const bool done = !backupOutcome_.state.empty();
+    const bool refused = !backupNotice_.empty();
+
+    // Laid out from the head down, in the window's pixels from the panel's content
+    const float whereBase = scaleF(WHAT_FIRST + (float)(holdRows - 1) * WHAT_ROW + 25);
+    const float firstRule = whereBase + scaleF(13 + (float)(whereTo.size() - 1) * SMALL_LINE);
+    const float takeMid = firstRule + scaleF(30);
+    const float takeLines = (float)(std::max)(saves.size(), loads.size());
+    const float secondRule = takeMid + scaleF(32 + takeLines * SMALL_LINE);
+    float end = secondRule - scaleF(10);   // ...of what stands above the folder
+    const float resultBase = secondRule + scaleF(23);
+    const float fileBase = resultBase + scaleF(25);
+    const float saidBase = done ? fileBase + (backupOutcome_.file.empty() ? 0.0f : scaleF(19)) : resultBase;
+    if (done) end = backupOutcome_.file.empty() ? resultBase : fileBase;
+    if (!said.empty()) end = saidBase + scaleF((float)(said.size() - 1) * SMALL_LINE);
+    const float pathBase = end + scaleF(22);
+
+    const float head = scaleF(K::HEAD_H + 1);
+    K::panel(g, px, x, y, w, head + pathBase + scaleF(12));
+    K::panelHead(g, px, x, y, w, K::Icon::Folder, tr(L"Your data"),
+                 {.right = tr(L"Click anywhere to close"), .rightStyle = K::Style::Small,
+                  .rightColour = COL_TEXT_FAINT});
+    const float top = y + head;
+
+    for (int i = 0; i < (int)std::size(holds); i++) {
+        K::iconValue(g, px, left + (float)(i % columns) * column,
+                     top + scaleF(WHAT_FIRST + (float)(i / columns) * WHAT_ROW), holds[i].icon, holds[i].word, COL_TEXT,
+                     K::Style::Body, &COL_TEXT_DIM);
+    }
+    auto block = [&](const std::vector<std::wstring>& lines, float bx, float base, const Gdiplus::Color& colour) {
+        for (const std::wstring& line : lines) {
+            K::text(g, px, bx, base, line, K::Style::Small, colour);
+            base += scaleF(SMALL_LINE);
+        }
+    };
+    block(whereTo, left, top + whereBase, COL_TEXT_DIM);
+    K::rowRule(g, px, x, top + firstRule, w);
 
     // The two ways out of here. Each says underneath what it will do, so
     // nobody has to find out by doing it. Backing up is what the card is
     // for and changes nothing, so it is the amber one; restoring is the
     // step to think about first, and stays quiet.
-    auto choice = [&](const wchar_t* label, const wchar_t* what, float x, float w, ButtonKind kind) {
-        Gdiplus::RectF box(x, y, w, scaleF(34));
-        drawButton(g, box, label, btnFont, kind, isHot(hoverMain_, box), scaleF(R_CONTROL));
-        Gdiplus::RectF under(x, y + scaleF(42), w, scaleF(46));
-        g.DrawString(what, -1, &subFont, under, nullptr, &dimBrush);
-        return box;
-    };
-    const float half = (width - scaleF(14)) / 2.0f;
-    backupDoHit_ = choice(tr(L"Back up"),
-                          tr(L"Saves all data to a file of your choice. Nothing here is changed."),
-                          left, half, ButtonKind::Primary);
-    restoreDoHit_ = choice(tr(L"Restore"),
-                           tr(L"Loads a backup. Current data is "
-                           L"set aside first, never deleted."),
-                           left + half + scaleF(14), half, ButtonKind::Secondary);
-    y += scaleF(92);
+    backupDoHit_ = K::primaryButton(g, px, left + half, top + takeMid, tr(L"Back up"),
+                                    {.w = half, .h = TAKE_H, .hover = hoverMain_});
+    restoreDoHit_ = K::button(g, px, right, top + takeMid, tr(L"Restore"),
+                              {.w = half, .h = TAKE_H, .hover = hoverMain_});
+    block(saves, left, top + takeMid + scaleF(35), COL_TEXT_DIM);
+    block(loads, left + half + scaleF(TAKE_GAP), top + takeMid + scaleF(35), COL_TEXT_DIM);
 
-    if (noticeH > 0) {
+    // What came of the last press, when anything did
+    if (done || refused) K::rowRule(g, px, x, top + secondRule, w);
+    if (done) {
+        float at = K::stateLight(g, px, left, top + resultBase, backupOutcome_.state, COL_GREEN, K::Align::Left) +
+                   scaleF(16);
+        at = K::iconValue(g, px, at, top + resultBase, K::Icon::Document, backupOutcome_.files, COL_TEXT,
+                          K::Style::Body, &COL_TEXT_DIM);
+        if (!backupOutcome_.blackbox.empty()) {
+            K::iconValue(g, px, at + scaleF(16), top + resultBase, K::Icon::Layers, backupOutcome_.blackbox, COL_TEXT,
+                         K::Style::Body, &COL_TEXT_DIM);
+        }
+        if (!backupOutcome_.file.empty()) {
+            K::text(g, px, left, top + fileBase, K::cut(g, px, backupOutcome_.file, K::Style::Strong, width),
+                    K::Style::Strong);
+        }
+        block(said, left, top + saidBase, COL_TEXT_DIM);
+    } else if (refused) {
         const Gdiplus::Color tone = backupNoticeBad_ ? COL_RED : COL_GREEN;
-        Gdiplus::RectF note(left, y, width, noticeH);
-        fillRoundRect(g, note, scaleF(R_CONTROL), tint(tone, 26));
-        Gdiplus::SolidBrush toneBrush(tone);
-        g.DrawString(backupNotice_.c_str(), -1, &subFont,
-                     Gdiplus::RectF(left + scaleF(10), y + noticePad, width - 2 * scaleF(10),
-                                    noticeH - 2 * noticePad + scaleF(2)),
-                     nullptr, &toneBrush);
-        y += noticeH + scaleF(12);
+        Gdiplus::SolidBrush dot(tone);
+        g.FillEllipse(&dot, left, top + resultBase - scaleF(7), scaleF(6), scaleF(6));
+        block(said, left + scaleF(12), top + resultBase, tone);
     }
 
     // Where the data lives. A folder too long for the card gives up its
     // middle rather than its end, because the end is the part that names it.
     std::wstring where = toW(AppPaths::data().string());
-    Gdiplus::RectF whereW;
-    g.MeasureString(where.c_str(), -1, &subFont, Gdiplus::PointF(0, 0), &whereW);
-    if (whereW.Width > width) {
+    if (K::textWidth(g, px, where, K::Style::Small) > width) {
         const std::wstring whole = where;
         for (size_t drop = 2; drop + 4 < whole.size(); drop++) {
-            const size_t head = (whole.size() - drop) / 3;
-            where = whole.substr(0, head) + L"\u2026" + whole.substr(head + drop);
-            g.MeasureString(where.c_str(), -1, &subFont, Gdiplus::PointF(0, 0), &whereW);
-            if (whereW.Width <= width) break;
+            const size_t kept = (whole.size() - drop) / 3;
+            where = whole.substr(0, kept) + L"\u2026" + whole.substr(kept + drop);
+            if (K::textWidth(g, px, where, K::Style::Small) <= width) break;
         }
     }
-    g.DrawString(where.c_str(), -1, &subFont, Gdiplus::PointF(left, y), &faintBrush);
+    K::text(g, px, left, top + pathBase, where, K::Style::Small, COL_TEXT_FAINT);
 }
 
 void MinerGUI::openBackupForShot() {
     showBackup(true);
-    // a line in it, so the picture shows where a result lands
-    backupNotice_ = L"Backed up 7 files and 3 Blackbox backups to Bedrock data 2026-09-12.bedrock";
-    backupNoticeBad_ = false;
+    // a result, so the picture shows where one lands
+    backupOutcome_ = backedUpOutcome(7, 3, L"Bedrock data 2026-09-12.bedrock");
+    InvalidateRect(hwnd_, nullptr, TRUE);
+}
+
+// ...and after a restore, or a press that was refused
+void MinerGUI::backupResultForShot(bool refused) {
+    backupOutcome_ = refused ? BackupOutcome() : restoredOutcome(7, L"before-restore\\2026-09-12 1830", 2, false, L"");
+    backupNotice_ = refused ? std::wstring(L"Cannot read Bedrock data 2026-09-12.bedrock") : std::wstring();
+    backupNoticeBad_ = refused;
     InvalidateRect(hwnd_, nullptr, TRUE);
 }
 
 void MinerGUI::backUpData() {
+    backupOutcome_ = {};
     backupNotice_.clear();
     backupNoticeBad_ = false;
     if (headless_) return;
@@ -311,14 +399,11 @@ void MinerGUI::backUpData() {
         backupNoticeBad_ = true;
         return;
     }
-    backupNotice_ = tr(L"Backed up ") + std::to_wstring((int)files) + (files == 1 ? tr(L" file") : tr(L" files")) +
-                    (backups > 0 ? tr(L" and ") + std::to_wstring(backups) +
-                                       (backups == 1 ? tr(L" Blackbox backup") : tr(L" Blackbox backups"))
-                                 : std::wstring()) +
-                    tr(L" to ") + file.filename().wstring();
+    backupOutcome_ = backedUpOutcome((int)files, backups, file.filename().wstring());
 }
 
 void MinerGUI::restoreData() {
+    backupOutcome_ = {};
     backupNotice_.clear();
     backupNoticeBad_ = true;   // most ways out of here are a refusal
     if (headless_) return;
@@ -393,24 +478,19 @@ void MinerGUI::restoreData() {
                                                 return SCMiner::DataBackup::carried(e.path);
                                             });
     // Blackbox's backups go back into its folder, beside the ones there now
-    std::wstring blackbox;
+    int added = 0;
+    bool alreadyThere = false;
+    std::wstring refusal;
     if (SCMiner::DataBackup::blackboxBackups(entries) > 0) {
         std::string bbError;
         const auto bb = SCMiner::DataBackup::restoreBlackbox(SCMiner::GameFiles::where().root, entries, bbError);
-        if (bb.added > 0) {
-            blackbox = L"  \u00B7  " + std::to_wstring(bb.added) +
-                       (bb.added == 1 ? tr(L" Blackbox backup added") : tr(L" Blackbox backups added"));
-        } else if (bbError.empty()) {
-            blackbox = tr(L"  \u00B7  Blackbox backups already there");
-        }
-        if (!bbError.empty()) blackbox += L"  \u00B7  " + shownW(bbError);
+        added = bb.added;
+        alreadyThere = bb.added == 0 && bbError.empty();
+        if (!bbError.empty()) refusal = shownW(bbError);
     }
     backupNoticeBad_ = false;
-    backupNotice_ = tr(L"Restored ") + std::to_wstring(restored) +
-                    (restored == 1 ? tr(L" file") : tr(L" files")) +
-                    tr(L"  \u00B7  Previous data moved to ") + toW(std::string(SCMiner::DataBackup::ASIDE)) +
-                    L"\\" + toW(asideName) + blackbox +
-                    tr(L"  \u00B7  Settings apply after restart");
+    backupOutcome_ = restoredOutcome(
+        restored, toW(std::string(SCMiner::DataBackup::ASIDE)) + L"\\" + toW(asideName), added, alreadyThere, refusal);
 }
 
 }  // namespace SCMiner
