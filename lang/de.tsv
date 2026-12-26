@@ -2086,7 +2086,6 @@ Not named in game files	In den Spieldateien nicht benannt
 \sat\s	\sbei\s
 
 # src/gui/GrindList.cpp  MinerGUI::paintGrindList
-\sby rank,\s	\snach Rang,\s
 
 # src/gui/GrindList.cpp  MinerGUI::paintGrindList
 Available	Verfügbar
@@ -2104,7 +2103,7 @@ All\s	Alle\s
 \savailable	\sverfügbar
 
 # src/gui/GrindList.cpp  MinerGUI::paintGrindList
-None available yet	Noch keine verfügbar
+None of {0} available yet	Noch keine von {0} verfügbar
 
 # src/gui/GrindList.cpp  MinerGUI::paintGrindList
 None offered anymore	Keine mehr angeboten
@@ -2113,7 +2112,7 @@ None offered anymore	Keine mehr angeboten
 \s% payout	\s% Auszahlung
 
 # src/gui/GrindList.cpp  MinerGUI::paintGrindList
-Also pays into\s	Zahlt auch in\s
+also pays\s	zahlt auch in\s
 
 # src/gui/GrindList.cpp  MinerGUI::paintGrindList
 \smore set	\sweiteres Set

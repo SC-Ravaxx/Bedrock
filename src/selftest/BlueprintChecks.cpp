@@ -1542,4 +1542,31 @@ void checkComponentGroups(bool& allPassed) {
                        "the Pioneer's cooler, whose item the game files lack, is an S4 cooler by its key");
 }
 
+void checkGrindRowWords(bool& allPassed) {
+    // --- A set's row in the Grind Planner: how far up its ladder, and what is open of it ---
+    using G = SCMiner::MinerGUI;
+    auto says = [](const G::GrindWords& w, const wchar_t* ranks, const wchar_t* available, bool locked) {
+        return w.ranks == ranks && w.available == available && w.locked == locked;
+    };
+    allPassed &= check(says(G::grindWords(5, L"Applicant", L"Veteran Contractor", 3, true),
+                            L"Applicant \u2192 Veteran Contractor", L"3 of 5 available", false) &&
+                           says(G::grindWords(2, L"Master", L"Master", 0, true), L"Master", L"None of 2 available yet",
+                                true) &&
+                           says(G::grindWords(3, L"Master", L"Master", 0, false), L"Master", L"None offered anymore",
+                                true) &&
+                           says(G::grindWords(4, L"Master", L"Master", 4, false), L"Master", L"All 4 available", false),
+                       "a set's row names its ladder's ends, one rank once, and counts what is open of it");
+    allPassed &= check(says(G::grindWords(1, L"Master", L"Master", 1, false), L"Master", L"Available", false) &&
+                           says(G::grindWords(1, L"Master", L"Master", 0, true), L"Master", L"Not available yet", true) &&
+                           says(G::grindWords(1, L"", L"", 0, false), L"", L"No longer offered", true) &&
+                           says(G::grindWords(3, L"Master", L"Master", -1, false), L"Master", L"", false) &&
+                           G::alsoPaysWords(1) == L"also pays 1 more set" &&
+                           G::alsoPaysWords(4) == L"also pays 4 more sets",
+                       "...one mission says whether it can be taken, unknown ranks say nothing, and what else a run "
+                       "pays into is counted");
+    allPassed &= check(G::scrollShowing(0, 5, 48, 300, 500) == 5 && G::scrollShowing(0, 4, 48, 300, 500) == 0 &&
+                           G::scrollShowing(3, 3, 48, 900, 500) == 3 && G::scrollShowing(5, 2, 48, 900, 500) == 5,
+                       "a row opened too far down to show whole comes up to the top of the list");
+}
+
 }  // namespace selftest_detail

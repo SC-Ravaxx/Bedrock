@@ -125,6 +125,7 @@ int runSelfTest() {
     checkFivePanel(allPassed);
     checkQualitySlider(allPassed);
     checkMissionBook(allPassed);
+    checkGrindRowWords(allPassed);
     checkComponentGroups(allPassed);
     checkSignaturesInSpace(allPassed);
     checkNyxSignatures(allPassed);

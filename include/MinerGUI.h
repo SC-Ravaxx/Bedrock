@@ -1520,6 +1520,7 @@ public:
     // ...or on a set by its place in poolGroups(), named after `source`
     void openGrindForGroup(int group, int source);
     void grindWarningForShot(bool show);   // ...and the notice over it
+    void grindNoteForShot(bool on);             // ...and the note behind REPEATS' mark, the pointer on it
     void grindRankMenuForShot(int source); // ...and the ranks under the pill of that mission's ladder, -1 shut
     // --screenshot only: the Missions window's Database, the finder filled in
     // and the first mission whose title starts so unfolded ("" none)
@@ -3054,6 +3055,7 @@ private:
     int grindSystem_ = 0;      // 0 where the log says I am, 1 Stanton, 2 Pyro, 3 Nyx, 4 everywhere
     int grindScroll_ = 0;      // first set shown
     int grindOpen_ = -1;       // the set unfolded, -1 none
+    bool grindBringOpen_ = false;   // a set just opened: up to the top if it does not fit below
     POINT hoverGrind_ = {-1, -1};
     // 1 system chip, 2 a set, 3 the notice, 4 the finder, 5 a set the same
     // runs pay into, 6 a rank picked, 7 "Open to me", 8 back to the logs,
@@ -3063,7 +3065,8 @@ private:
     // Missions window's own (missionsDbClick): 20 a tab, 21 a system chip,
     // 22 "Open to me", 23 the finder, 24 FROM's "Any" (-1) or an outfit's
     // chip, 25 FROM's list opened (1) or shut (0), 26 and 27 the same for
-    // TYPE, 28 LEGAL, 29 a mission, 30 its blueprints in the planner
+    // TYPE, 28 LEGAL, 29 a mission, 30 its blueprints in the planner; 12 the
+    // info mark beside REPEATS (a click does nothing)
     struct GrindHit { Gdiplus::RectF rect; int kind; int value; };
     std::vector<GrindHit> grindHits_;
     // The ranks of one ladder, open under its pill: (outfit << 8) | ladder,
@@ -3155,6 +3158,24 @@ private:
     // finder says - for the count the header measures the finder against.
     // `byOutfit` false: every filter but FROM, for the outfits it offers.
     std::vector<GrindSet> grindSets(bool filtered = true, bool byOutfit = true) const;
+public:
+    // What a set's row says of its ladder ("Applicant -> Veteran Contractor") and of what is open of it, `open` of
+    // its `rungs` missions (-1 not known), `later` where one asks for more rank than the player has
+    struct GrindWords {
+        std::wstring ranks, available;
+        bool locked = false;   // none of them can be taken
+    };
+    static GrindWords grindWords(int rungs, const std::wstring& low, const std::wstring& high, int open, bool later);
+    static std::wstring alsoPaysWords(int sets);
+    // Where a list of rows `step` high scrolls to when its row `open` was just opened: that row first where it does
+    // not fit, `openHeight` high, under those above it in `room`
+    static int scrollShowing(int scroll, int open, float step, float openHeight, float room);
+private:
+    // The Cockpit look of the planner's list (GrindList.cpp): a row's two lines, the open row's content, the note
+    // behind REPEATS' info mark
+    void drawGrindRow(Gdiplus::Graphics& g, const GrindSet& set, float left, float right, float top, bool open);
+    float drawGrindDetails(Gdiplus::Graphics& g, const GrindSet& set, float left, float right, float top, bool draw);
+    void drawRepeatsNote(Gdiplus::Graphics& g, const Gdiplus::RectF& mark, float right);
     unsigned grindMask() const;
     int systemIAmIn() const;   // 1 Stanton, 2 Pyro, 3 Nyx, 0 nothing known
     bool createGrind();
@@ -3167,6 +3188,8 @@ private:
     void paintMissionsHead(Gdiplus::Graphics& g, int cw, const std::wstring& sub);
     // ...the Database tab (src/gui/MissionsDatabase.cpp)
     void paintMissionsDb(Gdiplus::Graphics& g, int cw, int ch);
+    // The Cockpit look of both lists: after the rows, the panel's cut corner and outline over them
+    static void closeListPanel(Gdiplus::Graphics& g, float s, const Gdiplus::RectF& frame);
     bool missionsDbClick(const GrindHit& hit);
     bool missionsDbKey(WPARAM key);
     int missionsTab_ = 0;          // 0 Database, 1 Grind Planner

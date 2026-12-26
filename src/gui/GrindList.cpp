@@ -1,8 +1,17 @@
 // The grind planner's list of sets and missions (paintGrindList).
-#include "GuiInternal.h"
+#include "Cockpit.h"
 #include "Lang.h"
 
 namespace SCMiner {
+
+namespace K = cockpit;
+
+// The list as a panel (missions_cockpit.png), px at 100 %: a row of two lines and their baselines; the facts' columns
+// from the row's left, the figures' right ends from its right, and where the title line has to end
+static constexpr float GRIND_ROW = 48.0f, GRIND_LINE_1 = 20.0f, GRIND_LINE_2 = 38.0f;
+static constexpr float GRIND_RANKS_X = 156.0f, GRIND_OPEN_X = 380.0f, GRIND_FACT_GAP = 16.0f;
+static constexpr float GRIND_TITLE_R = 300.0f, GRIND_MISSING_R = 234.0f, GRIND_REPEATS_R = 132.0f;
+static constexpr float GRIND_BAR_W = 70.0f, GRIND_WHERE_W = 124.0f;
 
 // Pyro is cut into four contract regions, and which one you stand in decides
 // what a mission there can drop - each region has its own reward pool. The
@@ -44,30 +53,61 @@ static std::wstring dayOf(const std::string& stamp) {
     return std::to_wstring(d) + L" " + tr(MONTHS[m - 1]);
 }
 
+MinerGUI::GrindWords MinerGUI::grindWords(int rungs, const std::wstring& low, const std::wstring& high, int open,
+                                          bool later) {
+    GrindWords words;
+    if (rungs <= 1) {
+        words.ranks = low;
+    } else if (low.empty() || high.empty()) {
+        words.ranks = std::to_wstring(rungs) + tr(L" missions");
+    } else {
+        // the ladder and how far it reaches - not a count of table rows, which means nothing to a player
+        const bool one = standingRank(fromW(low).c_str()) == standingRank(fromW(high).c_str());
+        words.ranks = one ? low : low + L" \u2192 " + high;
+    }
+    if (open < 0 || rungs <= 0) return words;
+    words.locked = open == 0;
+    if (rungs == 1) {
+        words.available = open ? tr(L"Available") : later ? tr(L"Not available yet") : tr(L"No longer offered");
+    } else if (open == rungs) {
+        words.available = tr(L"All ") + std::to_wstring(rungs) + tr(L" available");
+    } else if (open == 0) {
+        words.available = later ? fill(tr(L"None of {0} available yet"), {std::to_wstring(rungs)})
+                                : std::wstring(tr(L"None offered anymore"));
+    } else {
+        words.available = std::to_wstring(open) + tr(L" of ") + std::to_wstring(rungs) + tr(L" available");
+    }
+    return words;
+}
+
+std::wstring MinerGUI::alsoPaysWords(int sets) {
+    return tr(L"also pays ") + std::to_wstring(sets) + (sets == 1 ? tr(L" more set") : tr(L" more sets"));
+}
+
+// A broken text's lines, `step` apart from the first one's baseline
+static void drawLines(Gdiplus::Graphics& g, float s, float x, float base, float step, const std::wstring& lines,
+                      const Gdiplus::Color& colour) {
+    for (size_t from = 0;; base += step) {
+        const size_t at = lines.find(L'\n', from);
+        K::text(g, s, x, base, lines.substr(from, at == std::wstring::npos ? at : at - from), K::Style::Small, colour);
+        if (at == std::wstring::npos) return;
+        from = at + 1;
+    }
+}
+
+// ...and how far its last baseline stands under the first
+static float linesDown(const std::wstring& lines, float step) {
+    return step * (float)std::count(lines.begin(), lines.end(), L'\n');
+}
+
 void MinerGUI::paintGrindList(Gdiplus::Graphics& g, int cw, int ch) {
-    Gdiplus::Font nameFont(&markFamily(), scaleF(Type::STRONG), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     Gdiplus::Font headFont(&textFamily(), scaleF(Type::LABEL), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
     Gdiplus::Font subFont(&textFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font bodyFont(&textFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font numFont(&numeralFamily(), scaleF(Type::NUMBER), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-    // the "of 14" and the "runs" after a figure: a size down and quieter,
-    // so the figure itself is what the eye lands on
-    Gdiplus::Font unitFont(&numeralFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     Gdiplus::Font chipFont(&markFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     Gdiplus::SolidBrush textBrush(COL_TEXT);
     Gdiplus::SolidBrush dimBrush(COL_TEXT_DIM);
     Gdiplus::SolidBrush faintBrush(COL_TEXT_FAINT);
     Gdiplus::SolidBrush accentBrush(COL_ACCENT);
-    Gdiplus::SolidBrush accentHiBrush(COL_ACCENT_HI);
-    Gdiplus::StringFormat rightAlign;
-    rightAlign.SetAlignment(Gdiplus::StringAlignmentFar);
-    // ...and the same, for a place name that runs past its column: cut with
-    // a full stop rather than in the middle of a word, so "Terminus" going
-    // missing looks like the trim it is
-    Gdiplus::StringFormat rightEllipsis;
-    rightEllipsis.SetAlignment(Gdiplus::StringAlignmentFar);
-    rightEllipsis.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-    rightEllipsis.SetTrimming(Gdiplus::StringTrimmingEllipsisWord);
     Gdiplus::StringFormat centre;
     centre.SetAlignment(Gdiplus::StringAlignmentCenter);
     centre.SetLineAlignment(Gdiplus::StringAlignmentCenter);
@@ -369,716 +409,96 @@ void MinerGUI::paintGrindList(Gdiplus::Graphics& g, int cw, int ch) {
     // read yet - goes with it
     if (!rankMenuAnchored) grindRankMenu_ = -1;
 
-    // ---- column heads ----
-    const float top = rankTop + (float)scale(34);
-    // The right-hand columns. WHERE is the widest of them because it holds
-    // place names - "Pyro IV, Pyro V, Terminus" is one region, not three.
-    const float whereW = scaleF(176);
-    const float runsX = edge - whereW - scaleF(8);
-    const float missX = runsX - scaleF(120);
-    hairline(g, M, top + scaleF(16), right);
-    g.DrawString(tr(L"MISSION TO RUN"), -1, &headFont, Gdiplus::PointF(left, top), &faintBrush);
-    g.DrawString(tr(L"STILL MISSING"), -1, &headFont,
-                 Gdiplus::RectF(missX - scaleF(100), top, scaleF(100), scaleF(14)), &rightAlign,
-                 &faintBrush);
-    g.DrawString(tr(L"REPEATS"), -1, &headFont,
-                 Gdiplus::RectF(runsX - scaleF(100), top, scaleF(100), scaleF(14)), &rightAlign,
-                 &faintBrush);
-    g.DrawString(tr(L"WHERE"), -1, &headFont,
-                 Gdiplus::RectF(edge - whereW, top, whereW, scaleF(14)), &rightAlign, &faintBrush);
+    // ---- the list: one panel, a row a set, the open one's content under its head ----
+    const float s = scaleF(1.0f);
+    const float panelTop = rankTop + scaleF(30);
+    const float inLeft = M + K::PANEL_PAD * s, inRight = right - K::PANEL_PAD * s;
+    const float rowsTop = panelTop + (K::HEAD_H + 1 + K::LABEL_ROW) * s;
+    const float rowStep = GRIND_ROW * s;
+    const float footY = (float)ch - scaleF(30);
+    const float rowsEnd = footY - scaleF(14);   // the panel's own 4 px and the room over the foot's rule
+    grindScroll_ = std::clamp(grindScroll_, 0, (std::max)(0, (int)sets.size() - 1));
+    const bool openShown = grindOpen_ >= grindScroll_ && grindOpen_ < (int)sets.size();
+    const float detailsH = openShown ? drawGrindDetails(g, sets[(size_t)grindOpen_], inLeft, inRight, 0, false) : 0.0f;
+    auto heightOf = [&](int i) { return i == grindOpen_ ? rowStep + detailsH : rowStep; };
+    // a set just opened that would not fit under the rows above it comes up to the top
+    if (grindBringOpen_ && openShown) {
+        grindScroll_ = scrollShowing(grindScroll_, grindOpen_, rowStep, rowStep + detailsH, rowsEnd - rowsTop);
+    }
+    grindBringOpen_ = false;
 
-    // A row's head is one line of words in three faces and four sizes - the
-    // name, the figures, the systems - and its second line another, so each
-    // is set on a baseline (see grindAscent) rather than from a top
-    const float nameAsc = grindAscent(g, nameFont), subAsc = grindAscent(g, subFont);
-    const float numAsc = grindAscent(g, numFont), unitAsc = grindAscent(g, unitFont);
-    // A figure and what it counts, set as one: the figure bold, the words
-    // after it a size smaller and a shade quieter, both standing on the
-    // row's baseline and ending at the column's right edge
-    auto figure = [&](const std::wstring& big, const std::wstring& unit, float rx, float base,
-                      const Gdiplus::Brush* bigInk, const Gdiplus::Brush* smallInk) {
-        Gdiplus::RectF bw, sw;
-        g.MeasureString(big.c_str(), -1, &numFont, Gdiplus::PointF(0, 0), &bw);
-        g.MeasureString(unit.c_str(), -1, &unitFont, Gdiplus::PointF(0, 0), &sw);
-        g.DrawString(unit.c_str(), -1, &unitFont, Gdiplus::PointF(rx - sw.Width, base - unitAsc), smallInk);
-        g.DrawString(big.c_str(), -1, &numFont, Gdiplus::PointF(rx - sw.Width + scaleF(1) - bw.Width, base - numAsc),
-                     bigInk);
-    };
+    // the rows that fit whole; a first one too tall for the panel is cut at its end
+    int drawn = 0;
+    float rowsBottom = rowsTop;
+    for (int i = grindScroll_; i < (int)sets.size() && (drawn == 0 || rowsBottom + heightOf(i) <= rowsEnd); i++, drawn++) {
+        rowsBottom = (std::min)(rowsEnd, rowsBottom + heightOf(i));
+    }
 
-    const float footY = (float)ch - scaleF(46);
-    float y = top + scaleF(26);
+    std::wstring why;   // an empty list says why
     if (sets.empty()) {
         std::wstring outfits;
         for (const auto& outfit : grindFactions_) outfits += (outfits.empty() ? L"" : L", ") + toW(outfit);
-        const std::wstring why =
-            grindGroup_ >= 0 ? tr(L"All blueprints of this set are in your library")
-            : !grindQuery_.empty()
-                ? tr(L"No missing blueprint matches \u201C") + Chars::toWide(grindQuery_.text()) +
-                      tr(L"\u201D - Already in library, or no mission, "
-                      L"blueprint or outfit with that name")
-            : !grindFactions_.empty()
-                ? (grindOpenOnly_ && ranksKnown_ ? tr(L"No mission from ") + outfits + tr(L" is open to you")
-                                                 : tr(L"Nothing left to earn from ") + outfits)
-                : tr(L"Nothing left to earn - Every reward set in the game files is in your library");
-        g.DrawString(why.c_str(), -1, &bodyFont,
-                     Gdiplus::RectF(left, y, edge - left, scaleF(40)), nullptr, &dimBrush);
+        why = grindGroup_ >= 0 ? tr(L"All blueprints of this set are in your library")
+              : !grindQuery_.empty()
+                  ? tr(L"No missing blueprint matches \u201C") + Chars::toWide(grindQuery_.text()) +
+                        tr(L"\u201D - Already in library, or no mission, "
+                        L"blueprint or outfit with that name")
+              : !grindFactions_.empty()
+                  ? (grindOpenOnly_ && ranksKnown_ ? tr(L"No mission from ") + outfits + tr(L" is open to you")
+                                                   : tr(L"Nothing left to earn from ") + outfits)
+                  : tr(L"Nothing left to earn - Every reward set in the game files is in your library");
+        why = fitLines(g, why, K::font(K::Style::Small, s), inRight - inLeft).text;
+        rowsBottom = panelTop + (K::HEAD_H + 1 + 24) * s + linesDown(why, 16 * s);
     }
-    grindScroll_ = std::clamp(grindScroll_, 0, (std::max)(0, (int)sets.size() - 1));
-    const float textW = edge - left;
-    // What is still missing, as a tag for each blueprint: those the finder
-    // named first and lit, the rest after them. Somebody who typed
-    // "woodland" is looking for the woodland pieces in that list, not for
-    // the list. One routine lays them out twice, to measure and to draw, so
-    // the two cannot disagree about where a line breaks.
-    const float tagH = scaleF(17), tagGap = scaleF(3);
-    Gdiplus::StringFormat tagFormat;
-    tagFormat.SetAlignment(Gdiplus::StringAlignmentCenter);
-    tagFormat.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-    tagFormat.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-    tagFormat.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
-    auto tags = [&](const std::vector<std::wstring>& lit, const std::vector<std::wstring>& rest, float x0,
-                    float y0, bool draw) {
-        float x = x0, ty = y0;
-        auto one = [&](const std::wstring& name, bool hit) {
-            Gdiplus::RectF w;
-            g.MeasureString(name.c_str(), -1, &bodyFont, Gdiplus::PointF(0, 0), &w);
-            const float tw = (std::min)(w.Width + scaleF(14), textW);
-            if (x > x0 && x + tw > x0 + textW) {
-                x = x0;
-                ty += tagH + tagGap;
-            }
-            if (draw) {
-                const Gdiplus::RectF tag(x, ty, tw, tagH);
-                // pills, like the same blueprints on a contract's card
-                fillRoundRect(g, tag, tagH / 2.0f, hit ? tint(COL_ACCENT, 36) : COL_CARD_HI);
-                g.DrawString(name.c_str(), -1, &bodyFont, tag, &tagFormat, hit ? &accentBrush : &dimBrush);
-            }
-            x += tw + tagGap;
-        };
-        for (const auto& name : lit) one(name, true);
-        for (const auto& name : rest) one(name, false);
-        return (lit.empty() && rest.empty()) ? 0.0f : ty + tagH - y0;
-    };
-    int drawn = 0;
-    for (int i = grindScroll_; i < (int)sets.size(); i++) {
-        const GrindSet& set = sets[i];
-        const CraftSource& src = CRAFT_SOURCES[set.best];
-        const bool open = (grindOpen_ == i);
 
-        std::vector<std::wstring> hits, stillMissing;
-        std::wstring whereLine;
+    const Gdiplus::RectF frame(M, panelTop, right - M, rowsBottom - panelTop + scaleF(sets.empty() ? 12.0f : 4.0f));
+    K::panel(g, s, frame.X, frame.Y, frame.Width, frame.Height);
+    const K::Head head = K::panelHead(g, s, frame.X, frame.Y, frame.Width, K::Icon::Document, tr(L"MISSION TO RUN"));
+    Gdiplus::RectF mark;
+    if (sets.empty()) {
+        drawLines(g, s, inLeft, head.content + 24 * s, 16 * s, why, COL_TEXT_DIM);
+    } else {
+        K::columnLabels(g, s, head.content,
+                        {{inRight - GRIND_MISSING_R * s, tr(L"STILL MISSING"), K::Align::Right},
+                         {inRight - GRIND_REPEATS_R * s, tr(L"REPEATS"), K::Align::Right},
+                         {inRight, tr(L"WHERE"), K::Align::Right}});
+        // what the number does and does not know, behind a mark beside REPEATS
+        mark = K::infoMark(g, s, inRight - (GRIND_REPEATS_R - 12) * s, head.content + 11.5f * s,
+                           COL_TEXT_FAINT);
+        grindHits_.push_back({mark, 12, 0});
+    }
+
+    float y = rowsTop;
+    for (int i = grindScroll_; i < grindScroll_ + drawn; i++) {
+        const GrindSet& set = sets[(size_t)i];
+        const bool open = grindOpen_ == i;
+        const float rowH = (std::min)(heightOf(i), rowsEnd - y);
+        const Gdiplus::RectF band(M, y, right - M, rowH);
+        if (i > grindScroll_) K::rowRule(g, s, frame.X, y, frame.Width);
         if (open) {
-            // lit: a blueprint that holds every word typed - or every word
-            // no mission of the set holds, so "foxwell cooler" lights the coolers
-            const std::vector<std::wstring> words = searchWords(Chars::toWide(grindQuery_.text()));
-            const std::vector<std::wstring> rest =
-                words.empty() ? words : findInSet(set.rungs, set.poolFirst, set.poolCount, words).rest;
-            for (int k = 0; k < set.poolCount; k++) {
-                const char* name = CRAFT_POOL_ITEMS[set.poolFirst + k];
-                const std::vector<int>* named = blueprintsNamed(name);
-                bool have = false;
-                if (named) {
-                    for (int b : *named) have = have || isOwned(b);
-                }
-                if (have) continue;
-                const std::wstring shown = toW(name);
-                const std::wstring folded = foldForSearch(shown);
-                const bool hit = !words.empty() &&
-                                 (hasEveryWord(folded, words) || (!rest.empty() && hasEveryWord(folded, rest)));
-                (hit ? hits : stillMissing).push_back(shown);
-            }
-            // ...and where this set can be earned: the places its missions run in,
-            // each once - a contract in two of Pyro's regions names both ("Pyro IV,
-            // Pyro V, Terminus"), so one in Terminus alone adds nothing new. Only
-            // worth a line when it names more than the mission offered, whose own
-            // region is already in the column at the right.
-            auto placesOf = [](const std::string& region) {
-                std::vector<std::wstring> out;
-                size_t from = 0;
-                while (from < region.size()) {
-                    const size_t comma = region.find(", ", from);
-                    const std::string name =
-                        region.substr(from, comma == std::string::npos ? std::string::npos : comma - from);
-                    if (!name.empty()) out.push_back(toW(name));
-                    if (comma == std::string::npos) break;
-                    from = comma + 2;
-                }
-                return out;
-            };
-            std::vector<std::wstring> places;
-            for (int m : poolGroups()[set.group]) {
-                if (!(craftSystemsOf(CRAFT_SOURCES[m]) & want) || !grindFromHas(m)) continue;
-                for (const std::wstring& place : placesOf(jurisdictionOf(CRAFT_SOURCES[m]))) {
-                    if (std::find(places.begin(), places.end(), place) == places.end()) places.push_back(place);
-                }
-            }
-            if (places.size() > placesOf(jurisdictionOf(src)).size()) {
-                for (const auto& place : places) {
-                    if (!whereLine.empty()) whereLine += L", ";
-                    whereLine += place;
-                }
-            }
-        }
-        // The ladder the set is on, and the player's place on it: the outfit
-        // and ladder of the mission that leads the row. What they hold, what
-        // comes next and how far along they are, which of the set's runs
-        // gets them there soonest, and what it all rests on.
-        const int lf = src.repFaction, ll = src.repLadder;
-        const bool onLadder = open && ranksKnown_ && lf >= 0 && ll >= 0 && ll < REP_LADDER_COUNT;
-        Standing mine;
-        std::wstring rankFrom, rankAmount, rankNext, rankSource;
-        float rankFrac = -1.0f;
-        if (onLadder) {
-            mine = standingOn(lf, ll);
-            const RepLadder& lad = REP_LADDERS[ll];
-            const std::wstring unit = toW(lad.name);
-            const std::wstring held = toW(REP_RANKS[lad.first + mine.rank].name);
-            if (mine.rank >= lad.count - 1) {
-                rankFrom = held + tr(L" - Highest rank");
-                rankAmount = tr(L"Approx. ") + roughly(mine.reputation) + L" " + unit;
-            } else {
-                const long long low = REP_RANKS[lad.first + mine.rank].min;
-                const long long high = REP_RANKS[lad.first + mine.rank + 1].min;
-                rankFrom = held + L"  \u2192  " + toW(REP_RANKS[lad.first + mine.rank + 1].name);
-                rankAmount = tr(L"Approx. ") + roughly(mine.reputation) + tr(L" of ") + grouped(high) + L" " + unit;
-                rankFrac = high > low ? (float)(mine.reputation - low) / (float)(high - low) : 0.0f;
-                // the run of this set's that brings the next rank soonest
-                int best = -1;
-                for (int r : set.rungs) {
-                    const CraftSource& s = CRAFT_SOURCES[r];
-                    if (s.repFaction != lf || s.repLadder != ll || s.repGain <= 0 || rungOpen(r) != 1) continue;
-                    if (best < 0 || s.repGain > CRAFT_SOURCES[best].repGain) best = r;
-                }
-                if (best >= 0) {
-                    const long long gain = CRAFT_SOURCES[best].repGain;
-                    const long long runs = (std::max)(1LL, (high - mine.reputation + gain - 1) / gain);
-                    rankNext = fill(runs == 1 ? tr(L"Next rank in approx. 1 run of {1} (+{2} {3} each)")
-                                              : tr(L"Next rank in approx. {0} runs of {1} (+{2} {3} each)"),
-                                    {std::to_wstring(runs), contractTitle(CRAFT_SOURCES[best]), grouped(gain), unit});
-                }
-            }
-            const std::wstring version = toW(Reputation::versionName(ranksFrom_));
-            const std::wstring counted = fill(ranksFrom_ == Reputation::LIVE_WIPE ? tr(L"since the {0} reset") : tr(L"in the {0} logs"),
-                                              {version});
-            const std::wstring since =
-                mine.completions > 0 ? fill(tr(L", +{0} {1} since"), {grouped(mine.gained), unit}) : std::wstring();
-            if (mine.anchorRank >= 0) {
-                const std::wstring at = toW(REP_RANKS[lad.first + mine.anchorRank].name);
-                rankSource = fill(tr(L"From your logs: {0} since {1} (you took a {0} mission){2}."),
-                                  {at, dayOf(mine.anchorStamp), since});
-            } else if (mine.set) {
-                const std::wstring at =
-                    toW(REP_RANKS[lad.first + Reputation::rankOf(ll, mine.reputation - mine.gained)].name);
-                rankSource = fill(tr(L"You set {0} on {1}{2}."), {at, dayOf(mine.setStamp), since});
-            } else if (mine.completions > 0) {
-                rankSource = fill(mine.completions == 1 ? tr(L"From your logs: +{0} {1} from 1 mission {3}.")
-                                                        : tr(L"From your logs: +{0} {1} from {2} missions {3}."),
-                                  {grouped(mine.gained), unit, std::to_wstring(mine.completions), counted});
-            } else {
-                rankSource = fill(tr(L"Your logs show nothing of this outfit {0}."), {counted});
-            }
-            rankSource += mine.set ? tr(L" Pick another rank above to change it.") : tr(L" Not right? Pick your rank above.");
-        }
-        // Every rank of the ladder as a pill to pick, the one held lit, and
-        // with a rank set by hand one more that goes back to the logs. One
-        // routine to measure and to draw, like the tags.
-        auto rankChips = [&](float x0, float y0, bool draw) -> float {
-            if (!onLadder) return 0.0f;
-            const RepLadder& lad = REP_LADDERS[ll];
-            float x = x0, ty = y0;
-            auto one = [&](const std::wstring& label, bool on, int kind, int value) {
-                Gdiplus::RectF w;
-                g.MeasureString(label.c_str(), -1, &bodyFont, Gdiplus::PointF(0, 0), &w);
-                const float tw = (std::min)(w.Width + scaleF(16), textW);
-                if (x > x0 && x + tw > x0 + textW) {
-                    x = x0;
-                    ty += tagH + tagGap;
-                }
-                if (draw) {
-                    const Gdiplus::RectF pill(x, ty, tw, tagH);
-                    const bool hot = isHot(hoverGrind_, pill);
-                    if (on) {
-                        fillRoundRect(g, pill, tagH / 2.0f, tint(COL_ACCENT, hot ? 62 : 44));
-                        g.DrawString(label.c_str(), -1, &bodyFont, pill, &tagFormat, &accentBrush);
-                    } else {
-                        fillRoundRect(g, pill, tagH / 2.0f, hot ? COL_HOVER : COL_CARD_HI);
-                        g.DrawString(label.c_str(), -1, &bodyFont, pill, &tagFormat, hot ? &textBrush : &dimBrush);
-                    }
-                    grindHits_.push_back({pill, kind, value});
-                }
-                x += tw + tagGap;
-            };
-            for (int k = 0; k < lad.count; k++) {
-                one(toW(REP_RANKS[lad.first + k].name), k == mine.rank, 6, (lf << 16) | (ll << 8) | k);
-            }
-            if (mine.set) one(tr(L"Reset to game logs"), false, 8, (lf << 16) | (ll << 8));
-            return ty + tagH - y0;
-        };
-
-        // The row's second line: the outfit, the ladder, what is open of it
-        // and what else it pays into - broken where its parts meet onto a
-        // line more where it is longer than the column it stands in
-        // (A set can still be fed only by contracts whose name the files
-        // never spell out - LOC_UNINITIALIZED in the game's own data. Those
-        // read as the outfit, see contractTitle.)
-        const bool unnamed = rawTitle(src.title);
-        std::wstring note = unnamed ? std::wstring(tr(L"Not named in game files")) : toW(src.faction);
-        {
-            // Every separator below leads with the thing before it, so an
-            // empty outfit must not leave a dot hanging at the front
-            auto add = [&](const std::wstring& text) {
-                if (!note.empty()) note += L"  \u00B7  ";
-                note += text;
-            };
-            if (set.rungs.size() > 1) {
-                // What the set is: a ladder, and how far it reaches - not a count of
-                // table rows (missions times blueprints), which means nothing to a player.
-                const CraftSource& low = CRAFT_SOURCES[set.rungs.front()];
-                const CraftSource& high = CRAFT_SOURCES[set.rungs.back()];
-                std::wstring ladder = std::to_wstring(set.rungs.size()) + tr(L" missions");
-                if (*low.standing && *high.standing) {
-                    ladder += standingRank(low.standing) == standingRank(high.standing)
-                                  ? tr(L" at ") + toW(low.standing)
-                                  : tr(L" by rank, ") + toW(low.standing) + L" \u2192 " + toW(high.standing);
-                }
-                add(ladder);
-            } else if (*src.standing) {
-                add(toW(src.standing));
-            }
-            if (set.open >= 0 && !set.rungs.empty()) {
-                const int n = (int)set.rungs.size();
-                bool later = false;   // one of them asks for more than the player has yet
-                for (int r : set.rungs) later = later || rungOpen(r) == -1;
-                if (n == 1) {
-                    add(set.open ? tr(L"Available") : later ? tr(L"Not available yet") : tr(L"No longer offered"));
-                } else if (set.open == n) {
-                    add(tr(L"All ") + std::to_wstring(n) + tr(L" available"));
-                } else if (set.open == 0) {
-                    add(later ? tr(L"None available yet") : tr(L"None offered anymore"));
-                } else {
-                    add(std::to_wstring(set.open) + tr(L" of ") + std::to_wstring(n) + tr(L" available"));
-                }
-            }
-            if (set.chance != 100) add(std::to_wstring(set.chance) + tr(L" % payout"));
-            if (!set.also.empty()) {
-                add(tr(L"Also pays into ") + std::to_wstring(set.also.size()) +
-                    (set.also.size() == 1 ? tr(L" more set") : tr(L" more sets")));
-            }
-        }
-        // up to where the line's own words on the right begin
-        const float noteRoom = (std::max)(scaleF(40), runsX - scaleF(104) - scaleF(10) - left);
-        const Fitted noteLines = fitLines(g, note, subFont, noteRoom);
-
-        // What else a run of these missions pays out of, a line each for what
-        // of it is still missing and which of this set's missions feed it -
-        // each on more lines where it is longer than the card is wide
-        struct AlsoWords {
-            Fitted head, by;
-            bool missing = false;   // something of it still to get: the head in amber
-            int via = 0;
-        };
-        std::vector<AlsoWords> alsoWords;
-        if (open) {
-            for (const auto& a : set.also) {
-                const std::vector<int>& og = poolGroups()[a.group];
-                const CraftSource& any = CRAFT_SOURCES[og.front()];
-                int missing = 0;
-                std::wstring names;
-                int named = 0;
-                for (int k = 0; k < any.poolCount; k++) {
-                    const char* name = CRAFT_POOL_ITEMS[any.poolFirst + k];
-                    const std::vector<int>* bps = blueprintsNamed(name);
-                    bool have = false;
-                    if (bps) {
-                        for (int b : *bps) have = have || isOwned(b);
-                    }
-                    if (have) continue;
-                    missing++;
-                    if (named < 4) {
-                        if (!names.empty()) names += L"  \u00B7  ";
-                        names += toW(name);
-                        named++;
-                    }
-                }
-                if (missing > named) names += L"  \u00B7  +" + std::to_wstring(missing - named);
-                const std::wstring head =
-                    missing ? std::to_wstring(missing) + tr(L" of ") + std::to_wstring(any.poolCount) + tr(L" missing: ") + names
-                            : tr(L"All ") + std::to_wstring(any.poolCount) + tr(L" in library");
-                std::wstring by = tr(L"from ");
-                for (size_t k = 0; k < a.by.size(); k++) by += (k ? L", " : L"") + a.by[k];
-                AlsoWords w;
-                w.missing = missing > 0;
-                w.head = fitLines(g, head, subFont, textW);
-                // (the missions' names stay whole: broken after a comma)
-                w.by = fitLines(g, by, subFont, textW - scaleF(12), L", ", true);
-                // the set opens under one of the missions that link the
-                // two: a row of that set with one of their names
-                w.via = og.front();
-                for (int m : og) {
-                    if (std::find(a.by.begin(), a.by.end(), contractTitle(CRAFT_SOURCES[m])) != a.by.end()) {
-                        w.via = m;
-                        break;
-                    }
-                }
-                alsoWords.push_back(std::move(w));
-            }
-        }
-
-        // Measured first, drawn second, from the same figures: a row that
-        // reserves less than it paints cuts its own last line off. Folded, a
-        // row is its two lines; open, each part below them that has anything
-        // to say, a heading and its body.
-        const float headH = scaleF(44) + noteLines.more;
-        const float bodyTop = scaleF(44) + noteLines.more;   // the first heading, from the row's top line
-        const float labelH = scaleF(15);      // a heading, to its body
-        const float after = scaleF(9);        // a body, to the next heading - or the card's foot
-        float rowH = headH;
-        float missH = 0, ladderH = 0, alsoH = 0, whereH = 0;
-        float rankH = 0, chipsH = 0, sourceH = 0;
-        const float rankLineH = scaleF(23);   // the rank and its bar, to the pills
-        const float rungH = scaleF(15);
-        Gdiplus::RectF measured;
-        if (open) {
-            rowH = bodyTop;
-            missH = tags(hits, stillMissing, 0, 0, false);
-            if (missH > 0) rowH += labelH + missH + after;
-            // the ladder, one line per rung; a set fed by one mission has none
-            if (set.rungs.size() > 1) {
-                ladderH = rungH * (float)set.rungs.size();
-                rowH += labelH + ladderH + after;
-            }
-            // ...the player's rank on it
-            if (onLadder) {
-                chipsH = rankChips(0, 0, false);
-                g.MeasureString(rankSource.c_str(), -1, &subFont, Gdiplus::RectF(0, 0, textW, scaleF(400)), nullptr,
-                                &measured);
-                sourceH = measured.Height;
-                rankH = rankLineH + chipsH + scaleF(5) + (rankNext.empty() ? 0.0f : rungH) + sourceH;
-                rowH += labelH + rankH + after;
-            }
-            // ...and the other sets the same missions pay out of, two lines
-            // each and more where they are long
-            if (!alsoWords.empty()) {
-                for (const AlsoWords& w : alsoWords) alsoH += rungH * 2.0f + w.head.more + w.by.more;
-                rowH += labelH + alsoH + after;
-            }
-            if (!whereLine.empty()) {
-                g.MeasureString(whereLine.c_str(), -1, &bodyFont,
-                                Gdiplus::RectF(0, 0, textW, scaleF(400)), nullptr, &measured);
-                whereH = measured.Height;
-                rowH += labelH + whereH + after;
-            }
-        }
-        // (the band starts above the row's top line and must end clear of
-        // the rule over the foot, lit or not)
-        if (y - scaleF(4) + rowH > footY - scaleF(12)) break;
-
-        // Folded, the band only shows under the pointer. Open, it is a card
-        // lifted off the page: a shadow, a surface, light along its head
-        // fading out down it, and a line of amber round it. The light is
-        // white, the glass sheets' own; the line and the name say which row
-        // is open, and amber is kept for that and for the figures.
-        const Gdiplus::RectF band(M, y - scaleF(4), right - M, rowH);
-        if (open) {
-            dropShadow(g, band, scaleF(R_CARD), scaleF(10));
-            fillRoundRect(g, band, scaleF(R_CARD), COL_CARD);
-            cardLight(g, band, scaleF(R_CARD), scaleF(44));
-            const float glowH = (std::min)(band.Height, scaleF(64));
-            // (the brush a little taller than what it fills, so the tile a
-            // gradient brush starts again with never shows at the bottom)
-            Gdiplus::LinearGradientBrush glow(Gdiplus::RectF(band.X, band.Y, band.Width, glowH + scaleF(2)),
-                                              tint(COL_TEXT, 12), tint(COL_TEXT, 0),
-                                              Gdiplus::LinearGradientModeVertical);
-            Gdiplus::GraphicsPath glowPath;
-            addRoundRect(glowPath, Gdiplus::RectF(band.X, band.Y, band.Width, glowH), scaleF(R_CARD));
-            g.FillPath(&glow, &glowPath);
-            strokeRoundRect(g, band, scaleF(R_CARD), tint(COL_ACCENT, 150));
+            // marked on its head, and the mark runs down what is open
+            K::rowGround(g, s, frame.X, y, frame.Width, rowStep);
+            g.FillRectangle(&accentBrush, frame.X, y + rowStep, scaleF(2), rowH - rowStep);
         } else if (isHot(hoverGrind_, band)) {
-            fillRoundRect(g, band, scaleF(R_CONTROL), COL_CARD);
+            K::rowGround(g, s, frame.X, y, frame.Width, rowStep, K::RowKind::Hovered);
         }
-        // (the row's own hit goes in after its contents - see the end of the row)
-
-        // the row's two lines, each on a whole pixel
-        const float headBase = std::floor(y + nameAsc + 0.5f);
-        const float subBase = headBase + scaleF(16);
-
-        // The row's head names the ladder, not one rung of it: the lead
-        // mission first, then the others in rank order as far as the column
-        // holds them, and "+3" for the rest. A name the game is showing can
-        // then be found with the eye. Cut where the column ends, measured,
-        // because the head is drawn without a box and would run under the
-        // figures at the right.
-        {
-            const float headW = missX - scaleF(76) - left - scaleF(12);
-            std::vector<std::wstring> names;
-            names.push_back(contractTitle(src));
-            for (size_t r = 0; r < set.rungs.size(); r++) {
-                if ((int)r == set.lead) continue;
-                names.push_back(contractTitle(CRAFT_SOURCES[set.rungs[r]]));
-            }
-            std::wstring head = names[0];
-            size_t shown = 1;
-            for (; shown < names.size(); shown++) {
-                const std::wstring more = head + L"  \u00B7  " + names[shown];
-                const std::wstring tail = (shown + 1 < names.size())
-                                              ? L"  \u00B7  +" + std::to_wstring(names.size() - shown - 1)
-                                              : std::wstring();
-                g.MeasureString((more + tail).c_str(), -1, &nameFont, Gdiplus::PointF(0, 0), &measured);
-                if (measured.Width > headW) break;
-                head = more;
-            }
-            if (shown < names.size()) head += L"  \u00B7  +" + std::to_wstring(names.size() - shown);
-            g.DrawString(head.c_str(), -1, &nameFont, Gdiplus::PointF(left, headBase - nameAsc),
-                         open ? &accentBrush : &textBrush);
-        }
-        {
-            // the second line, on as many as it was measured to take
-            Gdiplus::StringFormat noteLine;
-            noteLine.SetTrimming(Gdiplus::StringTrimmingNone);
-            g.DrawString(noteLines.text.c_str(), -1, &subFont,
-                         Gdiplus::RectF(left + scaleF(1), subBase - subAsc, noteRoom, scaleF(16) + noteLines.more),
-                         &noteLine, &dimBrush);
-        }
-        {
-            figure(std::to_wstring(set.missing),
-                   tr(L"of ") + std::to_wstring((std::max)(set.poolSize, set.poolCount)), missX, headBase,
-                   &textBrush, &faintBrush);
-            figure(L"~" + std::to_wstring((int)(set.runs + 0.5)), tr(L"runs"), runsX, headBase,
-                   set.inSystem ? &accentBrush : &dimBrush, set.inSystem ? &dimBrush : &faintBrush);
-            // ...or where the log has this mission right now: taken, or
-            // just finished and blocked by its outfit for a while
-            const std::wstring live = contractMoment(src);
-            if (!live.empty() || set.respawn > 0) {
-                const std::wstring again =
-                    !live.empty() ? live : tr(L"Again after ") + std::to_wstring(set.respawn) + tr(L" min");
-                g.DrawString(again.c_str(), -1, &subFont,
-                             Gdiplus::RectF(runsX - scaleF(104), subBase - subAsc, scaleF(104),
-                                            scaleF(16)),
-                             &rightAlign, live.empty() ? &faintBrush : &accentBrush);
-            }
-            std::wstring where;
-            for (int b = 0; b < 3; b++) {
-                if (!(set.systems & (1u << b))) continue;
-                if (!where.empty()) where += L", ";
-                where += CRAFT_SYSTEM_NAMES[b + 1];
-            }
-            if (where.empty()) where = L"—";
-            g.DrawString(where.c_str(), -1, &subFont,
-                         Gdiplus::RectF(edge - whereW, headBase - subAsc, whereW, scaleF(16)),
-                         &rightEllipsis, set.inSystem ? &dimBrush : &faintBrush);
-            // ...and under it the region the mission wants you standing in.
-            // Pyro's four are not a detail: each has its own reward pool, so
-            // the same contract run in the wrong one fills a different set.
-            const std::string region = jurisdictionOf(src);
-            if (!region.empty()) {
-                g.DrawString((tr(L"in ") + toW(region)).c_str(), -1, &subFont,
-                             Gdiplus::RectF(edge - whereW, subBase - subAsc, whereW, scaleF(16)),
-                             &rightEllipsis, &accentBrush);
-            }
-        }
-
+        drawGrindRow(g, set, inLeft, inRight, y, open);
         if (open) {
-            float uy = y + bodyTop;
-            auto heading = [&](const wchar_t* text) {
-                g.DrawString(text, -1, &headFont, Gdiplus::PointF(left, uy), &faintBrush);
-                uy += labelH;
-            };
-            if (missH > 0) {
-                heading(tr(L"STILL MISSING"));
-                // (two pixels down in their own room: a tag is a box, and a
-                // box right under its heading crowds it the way words do not)
-                tags(hits, stillMissing, left, uy + scaleF(2), true);
-                uy += missH + after;
-            }
-            if (set.rungs.size() > 1) {
-                // Every rung on its own line, lowest standing first: the rank
-                // at the left, the mission beside it, the lead rung lit. What
-                // the game offers at your rank is the line with your rank on
-                // it. Between the two runs the ladder itself, a dot a rung,
-                // the lead one amber.
-                heading(tr(L"BY RANK"));
-                const float rankW = scaleF(124);
-                const float railX = left + rankW + scaleF(8);
-                const float nameX = railX + scaleF(9);
-                {
-                    Gdiplus::Pen rail(COL_BORDER, scaleF(1.5f));
-                    g.DrawLine(&rail, railX, uy + rungH / 2.0f, railX,
-                               uy + rungH * ((float)set.rungs.size() - 0.5f));
-                }
-                // With the player's ranks known: a lock on each rung they
-                // are not offered yet, a ring on each they have grown out
-                // of, what the first locked one takes, and which is theirs
-                int firstLocked = -1, hereRung = -1;
-                for (size_t r = 0; r < set.rungs.size(); r++) {
-                    const CraftSource& s = CRAFT_SOURCES[set.rungs[r]];
-                    if (firstLocked < 0 && rungOpen(set.rungs[r]) == -1) firstLocked = (int)r;
-                    if (onLadder && s.repFaction == lf && s.repLadder == ll && s.repRank == mine.rank) hereRung = (int)r;
-                }
-                Gdiplus::StringFormat noteCut;
-                noteCut.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-                noteCut.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
-                for (size_t r = 0; r < set.rungs.size(); r++) {
-                    const CraftSource& rung = CRAFT_SOURCES[set.rungs[r]];
-                    const bool lit = (int)r == set.lead;
-                    const int state = rungOpen(set.rungs[r]);
-                    const float cy = uy + rungH / 2.0f;
-                    if (state == -1) {
-                        // a padlock on the rail, the rail cut round it
-                        Gdiplus::SolidBrush gap(COL_CARD);
-                        g.FillRectangle(&gap, railX - scaleF(4.5f), cy - scaleF(5.5f), scaleF(9), scaleF(11));
-                        // (the shackle as a line through points: the Linux
-                        // build's stand-in for GDI+ draws no arcs)
-                        Gdiplus::Pen shackle(COL_TEXT_FAINT, scaleF(1.3f));
-                        Gdiplus::PointF bow[11];
-                        bow[0] = Gdiplus::PointF(railX - scaleF(2.3f), cy - scaleF(1.2f));
-                        for (int k = 0; k <= 8; k++) {
-                            const float a = 3.14159265f * (1.0f + k / 8.0f);
-                            bow[k + 1] = Gdiplus::PointF(railX + scaleF(2.3f) * std::cos(a),
-                                                         cy - scaleF(2.1f) + scaleF(2.7f) * std::sin(a));
-                        }
-                        bow[10] = Gdiplus::PointF(railX + scaleF(2.3f), cy - scaleF(1.2f));
-                        g.DrawLines(&shackle, bow, 11);
-                        Gdiplus::SolidBrush body(COL_TEXT_FAINT);
-                        g.FillRectangle(&body, railX - scaleF(3.3f), cy - scaleF(1.4f), scaleF(6.6f), scaleF(5.2f));
-                    } else if (state == -2) {
-                        // a ring: offered once, no more at this rank
-                        Gdiplus::SolidBrush gap(COL_CARD);
-                        g.FillEllipse(&gap, railX - scaleF(4), cy - scaleF(4), scaleF(8), scaleF(8));
-                        Gdiplus::Pen ring(COL_TEXT_FAINT, scaleF(1.2f));
-                        g.DrawEllipse(&ring, railX - scaleF(2.6f), cy - scaleF(2.6f), scaleF(5.2f), scaleF(5.2f));
-                    } else if (lit) {
-                        Gdiplus::SolidBrush halo(tint(COL_ACCENT, 60));
-                        g.FillEllipse(&halo, railX - scaleF(5), cy - scaleF(5), scaleF(10), scaleF(10));
-                        Gdiplus::SolidBrush dot(COL_ACCENT);
-                        g.FillEllipse(&dot, railX - scaleF(3), cy - scaleF(3), scaleF(6), scaleF(6));
-                    } else {
-                        Gdiplus::SolidBrush dot(state == 1 ? COL_TEXT_DIM : COL_TEXT_FAINT);
-                        g.FillEllipse(&dot, railX - scaleF(2.25f), cy - scaleF(2.25f), scaleF(4.5f), scaleF(4.5f));
-                    }
-                    std::wstring rank = *rung.standing ? toW(rung.standing) : L"\u2014";
-                    g.DrawString(rank.c_str(), -1, &subFont,
-                                 Gdiplus::RectF(left, uy, rankW, rungH), &rightEllipsis,
-                                 lit ? &dimBrush : &faintBrush);
-                    std::wstring name = contractTitle(rung);
-                    if (rung.intro) name += tr(L"  (intro)");
-                    g.DrawString(name.c_str(), -1, &subFont,
-                                 Gdiplus::RectF(nameX, uy, edge - nameX, rungH),
-                                 nullptr, state < 0 ? &faintBrush : lit ? &textBrush : &dimBrush);
-                    std::wstring note;
-                    const Gdiplus::Brush* noteInk = &faintBrush;
-                    if ((int)r == hereRung) {
-                        note = tr(L"Current location");
-                        noteInk = &accentBrush;
-                    } else if ((int)r == firstLocked) {
-                        const Standing at = standingOn(rung.repFaction, rung.repLadder);
-                        const long long need = Reputation::rankMin(rung.repLadder, rung.repRank) - at.reputation;
-                        note = tr(L"Approx. ") + roughly((std::max)(need, 0LL)) + L" " + toW(REP_LADDERS[rung.repLadder].name) +
-                               tr(L" remaining");
-                    } else if (state == -2) {
-                        note = tr(L"Offered up to ") +
-                               toW(REP_RANKS[REP_LADDERS[rung.repLadder].first + rung.repRankMax].name);
-                    }
-                    if (const std::wstring live = contractMoment(rung); !live.empty()) {
-                        note = note.empty() ? live : note + L"  \u00B7  " + live;
-                        noteInk = &accentBrush;
-                    }
-                    if (!note.empty()) {
-                        g.MeasureString(name.c_str(), -1, &subFont, Gdiplus::PointF(0, 0), &measured);
-                        const float nx = nameX + measured.Width + scaleF(4);
-                        if (nx < edge - scaleF(60)) {
-                            g.DrawString((L"\u00B7  " + note).c_str(), -1, &subFont,
-                                         Gdiplus::RectF(nx, uy, edge - nx, rungH), &noteCut, noteInk);
-                        }
-                    }
-                    uy += rungH;
-                }
-                uy += after;
-            }
-            if (onLadder) {
-                // The rank, where it leads and how far along - words at both
-                // ends, a bar between - the ranks to pick from, the run that
-                // gets there soonest, and what it all rests on
-                heading(tr(L"YOUR RANK"));
-                Gdiplus::RectF fw, aw;
-                g.MeasureString(rankFrom.c_str(), -1, &bodyFont, Gdiplus::PointF(0, 0), &fw);
-                g.MeasureString(rankAmount.c_str(), -1, &subFont, Gdiplus::PointF(0, 0), &aw);
-                g.DrawString(rankFrom.c_str(), -1, &bodyFont, Gdiplus::PointF(left, uy), &textBrush);
-                g.DrawString(rankAmount.c_str(), -1, &subFont,
-                             Gdiplus::RectF(edge - aw.Width - scaleF(4), uy + scaleF(1), aw.Width + scaleF(4), scaleF(16)),
-                             &rightAlign, &dimBrush);
-                if (rankFrac >= 0.0f) {
-                    const float bx = left + fw.Width + scaleF(14), bx2 = edge - aw.Width - scaleF(16);
-                    if (bx2 - bx > scaleF(60)) {
-                        const float bh = scaleF(6), by = uy + scaleF(6);
-                        fillRoundRect(g, Gdiplus::RectF(bx, by, bx2 - bx, bh), bh / 2.0f, COL_CARD_HI);
-                        const float done = (bx2 - bx) * std::clamp(rankFrac, 0.0f, 1.0f);
-                        if (done >= bh) fillRoundRect(g, Gdiplus::RectF(bx, by, done, bh), bh / 2.0f, COL_ACCENT);
-                    }
-                }
-                uy += rankLineH;
-                rankChips(left, uy, true);
-                uy += chipsH + scaleF(5);
-                if (!rankNext.empty()) {
-                    Gdiplus::StringFormat cut;
-                    cut.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-                    cut.SetTrimming(Gdiplus::StringTrimmingEllipsisWord);
-                    g.DrawString(rankNext.c_str(), -1, &subFont, Gdiplus::RectF(left, uy, textW, rungH), &cut, &dimBrush);
-                    uy += rungH;
-                }
-                g.DrawString(rankSource.c_str(), -1, &subFont, Gdiplus::RectF(left, uy, textW, sourceH), nullptr,
-                             &faintBrush);
-                uy += sourceH + after;
-            }
-            if (!alsoWords.empty()) {
-                // What else a run of these missions pays out of: a contract
-                // with more than one pool - the game's "Pool 2" - fills that
-                // set with the same run. Each line: what of it is still
-                // missing, then which of this set's missions feed it. A click
-                // opens that set, and the pointer over one lights it.
-                heading(tr(L"THE SAME RUNS ALSO PAY OUT OF"));
-                Gdiplus::StringFormat lines;
-                lines.SetTrimming(Gdiplus::StringTrimmingNone);
-                for (const AlsoWords& w : alsoWords) {
-                    const float headLinesH = rungH + w.head.more, byLinesH = rungH + w.by.more;
-                    const Gdiplus::RectF link(left, uy, textW, headLinesH + byLinesH);
-                    const bool hot = isHot(hoverGrind_, link);
-                    if (hot) {
-                        fillRoundRect(g,
-                                      Gdiplus::RectF(link.X - scaleF(6), link.Y, link.Width + scaleF(12),
-                                                     link.Height + scaleF(1)),
-                                      scaleF(R_CONTROL), COL_CARD_HI);
-                    }
-                    g.DrawString(w.head.text.c_str(), -1, &subFont, Gdiplus::RectF(left, uy, textW, headLinesH + scaleF(1)),
-                                 &lines, w.missing ? (hot ? &accentHiBrush : &accentBrush) : &dimBrush);
-                    g.DrawString(w.by.text.c_str(), -1, &subFont,
-                                 Gdiplus::RectF(left + scaleF(12), uy + headLinesH, textW - scaleF(12), byLinesH + scaleF(1)),
-                                 &lines, &faintBrush);
-                    grindHits_.push_back({link, 5, w.via});
-                    uy += headLinesH + byLinesH;
-                }
-                uy += after;
-            }
-            if (!whereLine.empty()) {
-                heading(tr(L"YOU HAVE TO BE IN ONE OF"));
-                g.DrawString(whereLine.c_str(), -1, &bodyFont,
-                             Gdiplus::RectF(left, uy, textW, whereH), nullptr, &dimBrush);
-                uy += whereH + after;
-            }
+            g.SetClip(Gdiplus::RectF(0, 0, (float)cw, y + rowH));
+            drawGrindDetails(g, set, inLeft, inRight, y + rowStep, true);
+            g.ResetClip();
         }
+        // (the row's own hit goes in after those of its contents: the first hit answers)
         grindHits_.push_back({band, 2, i});
-        y += rowH + scaleF(4);
-        drawn++;
+        y += rowH;
     }
+    if (!sets.empty()) closeListPanel(g, s, frame);
 
-    // ---- the foot: what the number does and does not know ----
+    // ---- the foot ----
     hairline(g, M, footY - scaleF(6), right);
     {
-        const std::wstring note =
-            tr(L"Each payout awards a recipe not yet owned, so one run per blueprint. "
-            L"Only Rayari's three sets pay out by chance, at 25 %.");
-        g.DrawString(note.c_str(), -1, &subFont,
-                     Gdiplus::RectF(left, footY + scaleF(2), edge - left, scaleF(32)), nullptr,
-                     &faintBrush);
+        Gdiplus::StringFormat rightAlign;
+        rightAlign.SetAlignment(Gdiplus::StringAlignmentFar);
         std::wstring keys = tr(L"Click a row for missing blueprints  ·  Scroll "
                             L"with mouse wheel  ·  Esc: Close");
         if (drawn < (int)sets.size()) {
@@ -1090,6 +510,473 @@ void MinerGUI::paintGrindList(Gdiplus::Graphics& g, int cw, int ch) {
                      Gdiplus::RectF(left, (float)ch - scaleF(18), edge - left, scaleF(16)), &rightAlign,
                      &faintBrush);
     }
+    if (mark.Width > 0 && isHot(hoverGrind_, mark)) drawRepeatsNote(g, mark, inRight);
+}
+
+void MinerGUI::drawGrindRow(Gdiplus::Graphics& g, const GrindSet& set, float left, float right, float top, bool open) {
+    const float s = scaleF(1.0f);
+    const float line1 = top + GRIND_LINE_1 * s, line2 = top + GRIND_LINE_2 * s;
+    const CraftSource& src = CRAFT_SOURCES[set.best];
+    const Gdiplus::Color faint = COL_TEXT_FAINT;
+
+    // The title line: the lead mission first, then the others in rank order as far as the line holds them, "+3" for
+    // the rest, a chance payout's share and what else a run pays into. All of it ends before STILL MISSING's column.
+    {
+        std::vector<std::wstring> names{contractTitle(src)};
+        for (size_t r = 0; r < set.rungs.size(); r++) {
+            if ((int)r != set.lead) names.push_back(contractTitle(CRAFT_SOURCES[set.rungs[r]]));
+        }
+        const std::wstring payout = set.chance == 100 ? std::wstring() : std::to_wstring(set.chance) + tr(L" % payout");
+        const std::wstring also = set.also.empty() ? std::wstring() : alsoPaysWords((int)set.also.size());
+        const K::Chip count{.style = K::Style::Count};
+        auto after = [&](size_t more) {   // what follows the names, `more` of them left out
+            float w = more ? 8 * s + K::chipWidth(g, s, L"+" + std::to_wstring(more), count) : 0.0f;
+            if (!payout.empty()) w += 8 * s + K::chipWidth(g, s, payout);
+            if (!also.empty()) w += 12 * s + K::iconValueWidth(g, s, also);
+            return w;
+        };
+        const float room = right - GRIND_TITLE_R * s - left;
+        std::wstring head = names[0];
+        size_t shown = 1;
+        for (; shown < names.size(); shown++) {
+            const std::wstring more = head + L"  \u00B7  " + names[shown];
+            if (K::textWidth(g, s, more, K::Style::Strong) + after(names.size() - shown - 1) > room) break;
+            head = more;
+        }
+        const size_t hidden = names.size() - shown;
+        float x = K::text(g, s, left, line1, K::cut(g, s, head, K::Style::Strong, room - after(hidden)), K::Style::Strong,
+                          open ? COL_ACCENT : COL_TEXT);
+        if (hidden) x = K::chip(g, s, x + 8 * s, line1, L"+" + std::to_wstring(hidden), count).GetRight();
+        if (!payout.empty()) x = K::chip(g, s, x + 8 * s, line1, payout).GetRight();
+        if (!also.empty()) {
+            K::iconValue(g, s, x + 12 * s, line1, K::Icon::Layers, also, COL_TEXT_DIM, K::Style::Small, &faint);
+        }
+    }
+
+    // The facts: the outfit, how far up its ladder the set reaches and what is open of it, each in its column or a
+    // gap behind the one before; the last is cut before the bar
+    {
+        // (a set can be fed only by contracts the files never name - see contractTitle)
+        const std::wstring outfit = rawTitle(src.title) ? std::wstring(tr(L"Not named in game files")) : toW(src.faction);
+        bool later = false;   // one of them asks for more than the player has yet
+        for (int r : set.rungs) later = later || rungOpen(r) == -1;
+        const bool ladder = set.rungs.size() > 1;
+        const GrindWords words = grindWords((int)set.rungs.size(),
+                                            toW(ladder ? CRAFT_SOURCES[set.rungs.front()].standing : src.standing),
+                                            toW(ladder ? CRAFT_SOURCES[set.rungs.back()].standing : src.standing),
+                                            set.open, later);
+        const float stop = right - (GRIND_MISSING_R + GRIND_BAR_W + 6) * s;
+        float end = left - GRIND_FACT_GAP * s;
+        auto fact = [&](float column, K::Icon icon, const std::wstring& text) {
+            if (text.empty()) return;
+            const float x = (std::max)(left + column * s, end + GRIND_FACT_GAP * s);
+            const float room = stop - x - K::iconValueWidth(g, s, L"");
+            end = K::iconValue(g, s, x, line2, icon, K::cut(g, s, text, K::Style::Small, room), COL_TEXT_DIM,
+                               K::Style::Small, &faint);
+        };
+        fact(0, K::Icon::Shield, outfit);
+        fact(GRIND_RANKS_X, K::Icon::Rank, words.ranks);
+        fact(GRIND_OPEN_X, words.locked ? K::Icon::Lock : K::Icon::Check, words.available);
+    }
+
+    // STILL MISSING, and under it how much of the set is in the library
+    {
+        const float x = right - GRIND_MISSING_R * s;
+        const int whole = (std::max)(1, (std::max)(set.poolSize, set.poolCount));
+        const float of = K::text(g, s, x, line1, tr(L"of ") + std::to_wstring(whole), K::Style::Small, COL_TEXT_DIM,
+                                 K::Align::Right);
+        K::text(g, s, of - 4 * s, line1, std::to_wstring(set.missing), K::Style::Number, COL_TEXT, K::Align::Right);
+        K::segBar(g, s, x - GRIND_BAR_W * s, line2 - 6 * s, GRIND_BAR_W * s, (double)(whole - set.missing) / whole,
+                  {.partial = true});
+    }
+    // REPEATS: the runs, and when - or where the log has this mission right now
+    {
+        const float x = right - GRIND_REPEATS_R * s;
+        const float runs = K::text(g, s, x, line1, tr(L"runs"), K::Style::Small,
+                                   set.inSystem ? COL_TEXT_DIM : COL_TEXT_FAINT, K::Align::Right);
+        K::text(g, s, runs - 4 * s, line1, L"~" + std::to_wstring((int)(set.runs + 0.5)), K::Style::Number,
+                set.inSystem ? COL_ACCENT : COL_TEXT_DIM, K::Align::Right);
+        const std::wstring live = contractMoment(src);
+        if (!live.empty() || set.respawn > 0) {
+            const std::wstring again = !live.empty() ? live : tr(L"Again after ") + std::to_wstring(set.respawn) + tr(L" min");
+            K::text(g, s, x, line2, again, K::Style::Small, live.empty() ? COL_TEXT_FAINT : COL_ACCENT, K::Align::Right);
+        }
+    }
+    // WHERE: the systems, and under them the region the mission wants you standing in. Pyro's four are not a detail:
+    // each has its own reward pool, so the same contract run in the wrong one fills a different set.
+    {
+        const float room = GRIND_WHERE_W * s;
+        std::wstring where;
+        for (int b = 0; b < 3; b++) {
+            if (!(set.systems & (1u << b))) continue;
+            if (!where.empty()) where += L", ";
+            where += CRAFT_SYSTEM_NAMES[b + 1];
+        }
+        if (where.empty()) where = L"\u2014";
+        K::text(g, s, right, line1, K::cut(g, s, where, K::Style::Body, room), K::Style::Body,
+                set.inSystem ? COL_TEXT_DIM : COL_TEXT_FAINT, K::Align::Right);
+        const std::string region = jurisdictionOf(src);
+        if (!region.empty()) {
+            K::text(g, s, right, line2, K::cut(g, s, tr(L"in ") + toW(region), K::Style::Small, room), K::Style::Small,
+                    COL_ACCENT, K::Align::Right);
+        }
+    }
+}
+
+// The open row's content under its head at `top`, block by block, each a label and its lines. One routine measures and
+// draws (`draw`), so the panel is as tall as what goes into it. Gives back its height.
+float MinerGUI::drawGrindDetails(Gdiplus::Graphics& g, const GrindSet& set, float left, float right, float top,
+                                 bool draw) {
+    const float s = scaleF(1.0f);
+    const float textW = right - left;
+    const CraftSource& src = CRAFT_SOURCES[set.best];
+    const unsigned want = grindMask();
+    const Gdiplus::Font smallFont = K::font(K::Style::Small, s);
+    const Gdiplus::Color faint = COL_TEXT_FAINT;
+    float base = top - 8 * s;   // the last baseline drawn: a block's label stands 24 under it, the first 16 under top
+    auto heading = [&](const wchar_t* word) {
+        base += 24 * s;
+        if (draw) K::groupLabel(g, s, left, base, word);
+    };
+    // the lines of a text broken to `room`, the first a `step` under the last baseline
+    auto lines = [&](const std::wstring& text, float x, float room, float step, const Gdiplus::Color& colour) {
+        const std::wstring broken = fitLines(g, text, smallFont, room).text;
+        base += step;
+        if (draw) drawLines(g, s, x, base, 15 * s, broken, colour);
+        base += linesDown(broken, 15 * s);
+    };
+
+    // ---- what is still missing, a chip for each blueprint ----
+    // lit, and first: a blueprint that holds every word typed - or every word no mission of the set holds, so
+    // "foxwell cooler" lights the coolers
+    std::vector<std::wstring> hits, stillMissing;
+    const std::vector<std::wstring> words = searchWords(Chars::toWide(grindQuery_.text()));
+    const std::vector<std::wstring> restWords =
+        words.empty() ? words : findInSet(set.rungs, set.poolFirst, set.poolCount, words).rest;
+    for (int k = 0; k < set.poolCount; k++) {
+        const char* name = CRAFT_POOL_ITEMS[set.poolFirst + k];
+        const std::vector<int>* named = blueprintsNamed(name);
+        bool have = false;
+        if (named) {
+            for (int b : *named) have = have || isOwned(b);
+        }
+        if (have) continue;
+        const std::wstring shown = toW(name);
+        const std::wstring folded = foldForSearch(shown);
+        const bool hit = !words.empty() &&
+                         (hasEveryWord(folded, words) || (!restWords.empty() && hasEveryWord(folded, restWords)));
+        (hit ? hits : stillMissing).push_back(shown);
+    }
+    if (!hits.empty() || !stillMissing.empty()) {
+        heading(tr(L"STILL MISSING"));
+        base += 21 * s;
+        float x = left;
+        auto one = [&](const std::wstring& name, bool hit) {
+            const K::Chip how{.colour = hit ? COL_ACCENT : COL_TEXT_DIM,
+                              .back = hit ? K::chosenFace() : COL_CARD_HI};
+            const std::wstring shown = K::cut(g, s, name, K::Style::Small, textW - K::chipWidth(g, s, L"", how));
+            const float w = K::chipWidth(g, s, shown, how);
+            if (x > left && x + w > right) {
+                x = left;
+                base += 22 * s;
+            }
+            if (draw) K::chip(g, s, x, base, shown, how);
+            x += w + 6 * s;
+        };
+        for (const auto& name : hits) one(name, true);
+        for (const auto& name : stillMissing) one(name, false);
+        base += s;   // (a chip reaches further down than a line of words)
+    }
+
+    // The player's place on the ladder of the mission that leads the row
+    const int lf = src.repFaction, ll = src.repLadder;
+    const bool onLadder = ranksKnown_ && lf >= 0 && ll >= 0 && ll < REP_LADDER_COUNT;
+    const Standing mine = onLadder ? standingOn(lf, ll) : Standing{};
+
+    // ---- by rank ----
+    // Every rung on its own line, lowest standing first: the rank, then the mission behind what says whether the game
+    // offers it: a lock where not yet, a ring where no more, a dot, the lead one amber. A set fed by one mission
+    // has no ladder.
+    if (set.rungs.size() > 1) {
+        heading(tr(L"BY RANK"));
+        float markX = left + 56 * s;
+        for (int r : set.rungs) {
+            markX = (std::max)(markX, left + K::textWidth(g, s, toW(CRAFT_SOURCES[r].standing), K::Style::Small) + 12 * s);
+        }
+        int firstLocked = -1, hereRung = -1;
+        for (size_t r = 0; r < set.rungs.size(); r++) {
+            const CraftSource& rung = CRAFT_SOURCES[set.rungs[r]];
+            if (firstLocked < 0 && rungOpen(set.rungs[r]) == -1) firstLocked = (int)r;
+            if (onLadder && rung.repFaction == lf && rung.repLadder == ll && rung.repRank == mine.rank) hereRung = (int)r;
+        }
+        float step = 18 * s;
+        for (size_t r = 0; r < set.rungs.size(); r++, step = 16 * s) {
+            const CraftSource& rung = CRAFT_SOURCES[set.rungs[r]];
+            const bool lit = (int)r == set.lead;
+            const int state = rungOpen(set.rungs[r]);
+            base += step;
+            if (!draw) continue;
+            K::text(g, s, left, base, *rung.standing ? toW(rung.standing) : L"\u2014", K::Style::Small, COL_TEXT_DIM);
+            const float cx = markX + 7 * s, cy = base - 4 * s;
+            if (state == -1) {
+                K::icon(g, s, K::Icon::Lock, markX, base - 11 * s, faint);
+            } else if (state == -2) {
+                Gdiplus::Pen ring(COL_TEXT_FAINT, 1.2f * s);
+                g.DrawEllipse(&ring, cx - 2.6f * s, cy - 2.6f * s, 5.2f * s, 5.2f * s);
+            } else if (lit) {
+                Gdiplus::SolidBrush halo(tint(COL_ACCENT, 60)), dot(COL_ACCENT);
+                g.FillEllipse(&halo, cx - 5 * s, cy - 5 * s, 10 * s, 10 * s);
+                g.FillEllipse(&dot, cx - 3 * s, cy - 3 * s, 6 * s, 6 * s);
+            } else {
+                Gdiplus::SolidBrush dot(state == 1 ? COL_TEXT_DIM : COL_TEXT_FAINT);
+                g.FillEllipse(&dot, cx - 2.25f * s, cy - 2.25f * s, 4.5f * s, 4.5f * s);
+            }
+            std::wstring name = contractTitle(rung);
+            if (rung.intro) name += tr(L"  (intro)");
+            const float nameX = markX + 19 * s;
+            float x = K::text(g, s, nameX, base, K::cut(g, s, name, K::Style::Small, right - nameX), K::Style::Small,
+                              lit ? COL_TEXT : COL_TEXT_DIM);
+            // what the rung says for itself, and what the log has of its mission right now
+            auto note = [&](const std::wstring& text, const Gdiplus::Color& colour) {
+                if (text.empty() || x + 16 * s > right - 60 * s) return;
+                x = K::text(g, s, x + 16 * s, base, K::cut(g, s, text, K::Style::Small, right - x - 16 * s),
+                            K::Style::Small, colour);
+            };
+            if ((int)r == hereRung) {
+                note(tr(L"Current location"), COL_ACCENT);
+            } else if ((int)r == firstLocked) {
+                const long long need = Reputation::rankMin(rung.repLadder, rung.repRank) -
+                                       standingOn(rung.repFaction, rung.repLadder).reputation;
+                note(tr(L"Approx. ") + roughly((std::max)(need, 0LL)) + L" " + toW(REP_LADDERS[rung.repLadder].name) +
+                         tr(L" remaining"),
+                     COL_TEXT_FAINT);
+            } else if (state == -2) {
+                note(tr(L"Offered up to ") + toW(REP_RANKS[REP_LADDERS[rung.repLadder].first + rung.repRankMax].name),
+                     COL_TEXT_FAINT);
+            }
+            note(contractMoment(rung), COL_ACCENT);
+        }
+    }
+
+    // ---- your rank ----
+    // Where it leads and how far along - words at both ends, a bar between -, the ranks to pick from, the run that
+    // gets there soonest, and what it all rests on
+    if (onLadder) {
+        const RepLadder& lad = REP_LADDERS[ll];
+        const std::wstring unit = toW(lad.name);
+        const std::wstring held = toW(REP_RANKS[lad.first + mine.rank].name);
+        std::wstring rankFrom, rankAmount, rankNext, rankSource;
+        float rankFrac = -1.0f;
+        if (mine.rank >= lad.count - 1) {
+            rankFrom = held + tr(L" - Highest rank");
+            rankAmount = tr(L"Approx. ") + roughly(mine.reputation) + L" " + unit;
+        } else {
+            const long long low = REP_RANKS[lad.first + mine.rank].min;
+            const long long high = REP_RANKS[lad.first + mine.rank + 1].min;
+            rankFrom = held + L" \u2192 " + toW(REP_RANKS[lad.first + mine.rank + 1].name);
+            rankAmount = tr(L"Approx. ") + roughly(mine.reputation) + tr(L" of ") + grouped(high) + L" " + unit;
+            rankFrac = high > low ? (float)(mine.reputation - low) / (float)(high - low) : 0.0f;
+            // the run of this set's that brings the next rank soonest
+            int best = -1;
+            for (int r : set.rungs) {
+                const CraftSource& c = CRAFT_SOURCES[r];
+                if (c.repFaction != lf || c.repLadder != ll || c.repGain <= 0 || rungOpen(r) != 1) continue;
+                if (best < 0 || c.repGain > CRAFT_SOURCES[best].repGain) best = r;
+            }
+            if (best >= 0) {
+                const long long gain = CRAFT_SOURCES[best].repGain;
+                const long long runs = (std::max)(1LL, (high - mine.reputation + gain - 1) / gain);
+                rankNext = fill(runs == 1 ? tr(L"Next rank in approx. 1 run of {1} (+{2} {3} each)")
+                                          : tr(L"Next rank in approx. {0} runs of {1} (+{2} {3} each)"),
+                                {std::to_wstring(runs), contractTitle(CRAFT_SOURCES[best]), grouped(gain), unit});
+            }
+        }
+        const std::wstring version = toW(Reputation::versionName(ranksFrom_));
+        const std::wstring counted = fill(ranksFrom_ == Reputation::LIVE_WIPE ? tr(L"since the {0} reset") : tr(L"in the {0} logs"),
+                                          {version});
+        const std::wstring since =
+            mine.completions > 0 ? fill(tr(L", +{0} {1} since"), {grouped(mine.gained), unit}) : std::wstring();
+        if (mine.anchorRank >= 0) {
+            const std::wstring at = toW(REP_RANKS[lad.first + mine.anchorRank].name);
+            rankSource = fill(tr(L"From your logs: {0} since {1} (you took a {0} mission){2}."),
+                              {at, dayOf(mine.anchorStamp), since});
+        } else if (mine.set) {
+            const std::wstring at = toW(REP_RANKS[lad.first + Reputation::rankOf(ll, mine.reputation - mine.gained)].name);
+            rankSource = fill(tr(L"You set {0} on {1}{2}."), {at, dayOf(mine.setStamp), since});
+        } else if (mine.completions > 0) {
+            rankSource = fill(mine.completions == 1 ? tr(L"From your logs: +{0} {1} from 1 mission {3}.")
+                                                    : tr(L"From your logs: +{0} {1} from {2} missions {3}."),
+                              {grouped(mine.gained), unit, std::to_wstring(mine.completions), counted});
+        } else {
+            rankSource = fill(tr(L"Your logs show nothing of this outfit {0}."), {counted});
+        }
+        rankSource += mine.set ? tr(L" Pick another rank above to change it.") : tr(L" Not right? Pick your rank above.");
+
+        heading(tr(L"YOUR RANK"));
+        base += 20 * s;
+        if (draw) {
+            const float from = K::text(g, s, left, base, rankFrom, K::Style::Small, COL_TEXT);
+            const float amount = K::text(g, s, right, base, rankAmount, K::Style::Small, COL_TEXT_DIM, K::Align::Right);
+            const float barX = (std::max)(left + 112 * s, from + 14 * s), barW = amount - 16 * s - barX;
+            if (rankFrac >= 0.0f && barW > 60 * s) K::segBar(g, s, barX, base - 6 * s, barW, rankFrac);
+        }
+
+        // Every rank of the ladder to pick, the one held lit; a ladder wider than the panel goes on in a second
+        // group. With a rank set by hand, a chip goes back to the logs.
+        float mid = base + 20 * s, x = left;
+        std::vector<std::wstring> group;
+        for (int k = 0, start = 0; k < lad.count; k++) {
+            group.push_back(toW(REP_RANKS[lad.first + k].name));
+            std::vector<std::wstring> wider = group;
+            if (k + 1 < lad.count) wider.push_back(toW(REP_RANKS[lad.first + k + 1].name));
+            if (k + 1 < lad.count && K::segmentedWidth(g, s, wider) <= textW) continue;
+            if (draw) {
+                std::vector<int> on;
+                if (mine.rank >= start && mine.rank <= k) on.push_back(mine.rank - start);
+                const K::SegmentPlaces places = K::segmented(g, s, left, mid, group, {.on = on, .hover = hoverGrind_});
+                for (size_t n = 0; n < places.segments.size(); n++) {
+                    grindHits_.push_back({places.segments[n], 6, (lf << 16) | (ll << 8) | (start + (int)n)});
+                }
+            }
+            x = left + K::segmentedWidth(g, s, group);
+            group.clear();
+            start = k + 1;
+            if (start < lad.count) mid += 28 * s;
+        }
+        if (mine.set) {
+            const std::wstring back = tr(L"Reset to game logs");
+            const K::Chip how{.hover = hoverGrind_};
+            if (x + 8 * s + K::chipWidth(g, s, back, how) > right) {
+                mid += 28 * s;
+                x = left - 8 * s;
+            }
+            if (draw) grindHits_.push_back({K::chip(g, s, x + 8 * s, mid + 4 * s, back, how), 8, (lf << 16) | (ll << 8)});
+        }
+        base = mid;
+        float step = 24 * s;
+        if (!rankNext.empty()) {
+            lines(rankNext, left, textW, step, COL_TEXT_DIM);
+            step = 15 * s;
+        }
+        lines(rankSource, left, textW, step, COL_TEXT_FAINT);
+    }
+
+    // ---- what else a run of these missions pays out of ----
+    // A contract with more than one pool - the game's "Pool 2" - fills that set with the same run. Each entry: what of
+    // it is still missing, then which of this set's missions feed it. A click opens that set.
+    if (!set.also.empty()) {
+        heading(tr(L"THE SAME RUNS ALSO PAY OUT OF"));
+        float step = 17 * s;
+        for (const auto& a : set.also) {
+            const std::vector<int>& og = poolGroups()[a.group];
+            const CraftSource& any = CRAFT_SOURCES[og.front()];
+            int missing = 0, named = 0;
+            std::wstring names;
+            for (int k = 0; k < any.poolCount; k++) {
+                const char* name = CRAFT_POOL_ITEMS[any.poolFirst + k];
+                const std::vector<int>* bps = blueprintsNamed(name);
+                bool have = false;
+                if (bps) {
+                    for (int b : *bps) have = have || isOwned(b);
+                }
+                if (have) continue;
+                missing++;
+                if (named < 4) {
+                    if (!names.empty()) names += L"  \u00B7  ";
+                    names += toW(name);
+                    named++;
+                }
+            }
+            if (missing > named) names += L"  \u00B7  +" + std::to_wstring(missing - named);
+            const std::wstring head =
+                missing ? std::to_wstring(missing) + tr(L" of ") + std::to_wstring(any.poolCount) + tr(L" missing: ") + names
+                        : tr(L"All ") + std::to_wstring(any.poolCount) + tr(L" in library");
+            std::wstring by = tr(L"from ");
+            for (size_t k = 0; k < a.by.size(); k++) by += (k ? L", " : L"") + a.by[k];
+            // the set opens under one of the missions that link the two: a row of that set with one of their names
+            int via = og.front();
+            for (int m : og) {
+                if (std::find(a.by.begin(), a.by.end(), contractTitle(CRAFT_SOURCES[m])) != a.by.end()) {
+                    via = m;
+                    break;
+                }
+            }
+            // (measured first: the ground under the pointer goes below the words)
+            const float before = base;
+            const bool drawing = draw;
+            draw = false;
+            lines(head, left, textW, step, faint);
+            lines(by, left + 12 * s, textW - 12 * s, 15 * s, faint);
+            draw = drawing;
+            const Gdiplus::RectF link(left - 6 * s, before + step - 13 * s, textW + 12 * s, base - before - step + 18 * s);
+            base = before;
+            const bool hot = isHot(hoverGrind_, link);
+            if (draw && hot) fillRoundRect(g, link, R_CONTROL * s, COL_CARD_HI);
+            lines(head, left, textW, step, missing ? (hot ? COL_ACCENT_HI : COL_ACCENT) : COL_TEXT_DIM);
+            lines(by, left + 12 * s, textW - 12 * s, 15 * s, COL_TEXT_FAINT);
+            if (draw) grindHits_.push_back({link, 5, via});
+            step = 17 * s;
+        }
+    }
+
+    // ---- where this set can be earned ----
+    // The places its missions run in, each once - a contract in two of Pyro's regions names both, so one in Terminus
+    // alone adds nothing new. Only worth a block when it names more than the mission offered, whose own region is
+    // already in WHERE - or WHERE has no room for that one.
+    {
+        auto placesOf = [](const std::string& region) {
+            std::vector<std::wstring> out;
+            size_t from = 0;
+            while (from < region.size()) {
+                const size_t comma = region.find(", ", from);
+                const std::string name = region.substr(from, comma == std::string::npos ? std::string::npos : comma - from);
+                if (!name.empty()) out.push_back(toW(name));
+                if (comma == std::string::npos) break;
+                from = comma + 2;
+            }
+            return out;
+        };
+        std::vector<std::wstring> places;
+        for (int m : poolGroups()[set.group]) {
+            if (!(craftSystemsOf(CRAFT_SOURCES[m]) & want) || !grindFromHas(m)) continue;
+            for (const std::wstring& place : placesOf(jurisdictionOf(CRAFT_SOURCES[m]))) {
+                if (std::find(places.begin(), places.end(), place) == places.end()) places.push_back(place);
+            }
+        }
+        const std::string own = jurisdictionOf(src);
+        const bool cutInColumn =
+            !own.empty() && K::textWidth(g, s, tr(L"in ") + toW(own), K::Style::Small) > GRIND_WHERE_W * s;
+        if (places.size() > placesOf(own).size() || cutInColumn) {
+            std::wstring whereLine;
+            for (const auto& place : places) whereLine += (whereLine.empty() ? L"" : L", ") + place;
+            heading(tr(L"YOU HAVE TO BE IN ONE OF"));
+            lines(whereLine, left, textW, 19 * s, COL_TEXT_DIM);
+        }
+    }
+    return base + 6 * s - top;
+}
+
+void MinerGUI::grindNoteForShot(bool on) {
+    hoverGrind_ = {-1, -1};
+    for (const GrindHit& hit : grindHits_) {
+        if (on && hit.kind == 12) hoverGrind_ = {(LONG)(hit.rect.X + hit.rect.Width / 2), (LONG)(hit.rect.Y + hit.rect.Height / 2)};
+    }
+    if (grind_) InvalidateRect(grind_, nullptr, TRUE);
+}
+
+// The footnote behind REPEATS' info mark, as a card under it
+void MinerGUI::drawRepeatsNote(Gdiplus::Graphics& g, const Gdiplus::RectF& mark, float right) {
+    const float s = scaleF(1.0f);
+    const std::wstring note = tr(L"Each payout awards a recipe not yet owned, so one run per blueprint. "
+                                 L"Only Rayari's three sets pay out by chance, at 25 %.");
+    const float w = 300 * s, pad = 10 * s, lineH = 16 * s;
+    // (broken 4 px short: GDI+ must not break a measured line again)
+    const std::wstring lines = fitLines(g, note, K::font(K::Style::Small, s), w - 2 * pad - 4 * s).text;
+    const float h = 2 * pad + lineH + linesDown(lines, lineH);
+    const Gdiplus::RectF card((std::min)(mark.X - w / 2, right - w), mark.GetBottom() + 4 * s, w, h);
+    dropShadow(g, card, R_CONTROL * s, 10 * s);
+    fillRoundRect(g, card, R_CONTROL * s, COL_CARD_HI);
+    drawLines(g, s, card.X + pad, card.Y + pad + 11 * s, lineH, lines, COL_TEXT);
 }
 
 }  // namespace SCMiner

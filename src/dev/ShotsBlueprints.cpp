@@ -205,6 +205,15 @@ void ShotRun::shootBlueprints() {
     }
 }
 
+// ...and the note behind REPEATS' info mark, under the pointer
+void ShotRun::shootRepeatsNote() {
+    gui.grindNoteForShot(true);
+    pump();
+    shoot(gui.grindHandle(), "grind_note.png", true);
+    gui.grindNoteForShot(false);
+    pump();
+}
+
 void ShotRun::shootGrindPlanner() {
     // ...and the planner the Blueprints window opens: what is worth grinding
     // where the player is, and how many runs it takes
@@ -215,6 +224,7 @@ void ShotRun::shootGrindPlanner() {
     gui.grindWarningForShot(false);
     pump();
     shoot(gui.grindHandle(), "grind_planner.png", true);
+    shootRepeatsNote();
     // ...the finder at work: a word of a blueprint's name, the list
     // narrowed to the sets that hand it out, the first one unfolded
     gui.grindSearchForShot(L"woodland");
