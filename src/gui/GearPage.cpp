@@ -307,7 +307,7 @@ void MinerGUI::drawGearPage(Gdiplus::Graphics& g, int cw, int ch) {
         const float baseline = rowY + fontAscent(nameFont);
         float nameEnd = right;
         if (!r.shops.empty()) {
-            nameEnd = drawShopPrice(g, r.shops.front().offer.price, right, baseline, priceFont, smallFont);
+            nameEnd = drawShopPrice(g, r.shops.front().offer.price, right, baseline);
         }
         // the name, a module's effect behind it, a head's figures under it as
         // Edit ship prints them
@@ -354,16 +354,15 @@ void MinerGUI::drawGearPage(Gdiplus::Graphics& g, int cw, int ch) {
         if (gearShops_ && r.shops.empty()) {
             // none known: made, not bought, where the game has a blueprint
             // of it (Clearcut, Deluge, Overrun, the Golem's Pitman)
-            g.DrawString(noShopWords(r.item), -1, &smallFont, Gdiplus::RectF(left, lineY, lineRoom, scaleF(16)), &oneLine,
-                         &faintBrush);
+            drawShopLine(g, r.shops, r.item, left, lineY + scaleF(12), lineRoom, seen);
         } else if (r.open) {
             // Unfolded: the shops in a panel of their own under the row. Less
             // in the panel's foot folds it again, as a click on the row does
             const Gdiplus::RectF panel(left, rowY + ownH, wide, shopPanelHeight(r.shops.size()));
             hit(drawShopPanel(g, r.shops, panel, seen), 6, r.index, r.item);
         } else if (gearShops_) {
-            const Gdiplus::RectF place = drawShopLine(g, r.shops, Gdiplus::RectF(left, lineY, lineRoom, scaleF(16)),
-                                                      smallFont, seen);
+            const Gdiplus::RectF place =
+                drawShopLine(g, r.shops, r.item, left, lineY + scaleF(12), lineRoom, seen);
             hit(place, 5, r.index, r.item);
         }
         // the unfolded row's own lines fold it

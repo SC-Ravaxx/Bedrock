@@ -299,25 +299,10 @@ std::string gigametres(double metres) {
     return text;
 }
 
-std::string shopLine(const std::vector<ShopInOrder>& shops, const std::function<bool(const std::string&)>& fits,
-                     size_t* named) {
-    if (named) *named = 0;
-    if (shops.empty()) return std::string();
-    static const std::string SEP = "  \xC2\xB7  ";
-    const auto words = [](const ShopInOrder& shop) {
-        const std::string way = gigametres(shop.metres);
-        return shopPlace(shop.offer) + (way.empty() ? "" : " " + way);
-    };
-    for (size_t take = shops.size(); take >= 1; take--) {
-        std::string line;
-        for (size_t i = 0; i < take; i++) line += (i ? SEP : std::string()) + words(shops[i]);
-        if (take < shops.size()) line += SEP + englishNote(TR_NOOP("{0} more"), {std::to_string(shops.size() - take)});
-        if (take == 1 || !fits || fits(line)) {
-            if (named) *named = take;
-            return line;
-        }
-    }
-    return std::string();
+size_t shopsNamed(size_t shops, const std::function<bool(size_t)>& fits) {
+    size_t take = shops;
+    while (take > 1 && !fits(take)) take--;
+    return take;
 }
 
 }  // namespace SCMiner

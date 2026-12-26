@@ -108,12 +108,9 @@ std::string shopPlace(const ShopOffer& offer);
 // How far, as a list shows it: "28.0 Gm"; "" where that is not known
 std::string gigametres(double metres);
 
-// The line under an item: its nearest places and how far each is, as many
-// as `fits` lets through, and then how many more there are - "Orbituary
-// 28.0 Gm  ·  Stanton Gateway (Pyro) 47.8 Gm  ·  11 more"; where nothing
-// is measured, the places alone. The nearest at least, however narrow;
-// `named`: how many it names. "" for no shops.
-std::string shopLine(const std::vector<ShopInOrder>& shops, const std::function<bool(const std::string&)>& fits,
-                     size_t* named = nullptr);
+// How many of an item's `shops` the line under it names, the rest counted as
+// "n more": the most `fits` lets through, the nearest at least, however
+// narrow; 0 for no shops
+size_t shopsNamed(size_t shops, const std::function<bool(size_t)>& fits);
 
 }  // namespace SCMiner

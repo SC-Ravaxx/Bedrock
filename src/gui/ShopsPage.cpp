@@ -254,8 +254,7 @@ void MinerGUI::drawShopsPage(Gdiplus::Graphics& g, int cw, int ch) {
         // the name, the nearest shop's price at the right on its baseline
         float nameEnd = right;
         if (!shops.empty()) {
-            nameEnd = drawShopPrice(g, shops.front().offer.price, right, rowY + fontAscent(nameFont), priceFont,
-                                    smallFont);
+            nameEnd = drawShopPrice(g, shops.front().offer.price, right, rowY + fontAscent(nameFont));
             hit(own, -1, e.name);
         }
         g.DrawString(toW(e.name).c_str(), -1, &nameFont,
@@ -274,12 +273,13 @@ void MinerGUI::drawShopsPage(Gdiplus::Graphics& g, int cw, int ch) {
         // every shop of it
         const Gdiplus::RectF line(left, rowY + scaleF(34), wide, scaleF(16));
         if (shops.empty()) {
-            g.DrawString(noShopWords(e.name), -1, &smallFont, line, &oneLine, &faintBrush);
+            drawShopLine(g, shops, e.name, left, line.Y + scaleF(12), wide, seen);
         } else if (i == open) {
             const Gdiplus::RectF panel(left, rowY + ownH, wide, shopPanelHeight(shops.size()));
             hit(drawShopPanel(g, shops, panel, seen), -1, e.name);
         } else {
-            drawShopLine(g, shops, line, smallFont, [&](const Gdiplus::RectF&) { return rowLit; });
+            drawShopLine(g, shops, e.name, left, line.Y + scaleF(12), wide,
+                         [&](const Gdiplus::RectF&) { return rowLit; });
         }
     }
     g.Restore(unclipped);
