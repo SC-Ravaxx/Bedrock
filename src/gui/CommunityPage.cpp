@@ -9,6 +9,8 @@
 
 namespace SCMiner {
 
+namespace K = cockpit;
+
 // ---- the Community page -----------------------------------------------------
 // At its head Bedrock's Discord, whose Join opens the invitation in the
 // browser; under it two tabs. Crews lists the players looking for others,
@@ -20,6 +22,14 @@ namespace {
 
 constexpr float CREW_GAP = 10.0f;   // between two crews' cards
 constexpr float TITLE_ROW = 20.0f;  // a named crew's title over its handle's row
+
+// The Discord panel, px at 100 % (the approved sheet, community_cockpit)
+constexpr float DISCORD_H = 62.0f;       // the panel's height: the tabs stay where they were
+constexpr float HEAD_MID = 16.5f;        // the middle of the head's buttons under the panel's top
+constexpr float HEAD_INSET = 10.0f;      // the right button's right edge inside the panel
+constexpr float JOIN_W = 64.0f;          // Join at least
+constexpr float CHIPS_BASE = 52.0f;      // the channels' baseline under the panel's top
+constexpr float BUTTON_GAP = 8.0f;       // between two buttons, between two chips
 
 // A check mark `size` pixels square from (x, y), in `ink`: a linked
 // Discord account's
@@ -298,12 +308,8 @@ void MinerGUI::wheelCommunity(HWND hwnd, int notches) {
 }
 
 void MinerGUI::drawCommunityPage(Gdiplus::Graphics& g, int cw, int ch) {
-    Gdiplus::Font nameFont(&markFamily(), scaleF(Type::STRONG), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font smallFont(&textFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     Gdiplus::Font buttonFont(&markFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     Gdiplus::Font figureFont(&numeralFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::SolidBrush textBrush(COL_TEXT);
-    Gdiplus::SolidBrush dimBrush(COL_TEXT_DIM);
 
     const float px = scaleF(1.0f);
     const float M = (float)scale(MARGIN);
@@ -312,19 +318,7 @@ void MinerGUI::drawCommunityPage(Gdiplus::Graphics& g, int cw, int ch) {
     const float radius = scaleF(R_CONTROL);
     const float top = (float)scale(LY_CONTEXT);
 
-    // ---- Bedrock's Discord: its mark, what it has, Join
-    const Gdiplus::RectF card(cardX, top, cardW, scaleF(60));
-    mainscanCard(g, card, px);
-    const Gdiplus::RectF square(cardX + scaleF(14), top + scaleF(14), scaleF(32), scaleF(32));
-    fillRoundRect(g, square, radius, cockpit::DISCORD_BLUE);
-    cockpit::discordMark(g, square.X + scaleF(7), square.Y + scaleF(7), scaleF(18), Gdiplus::Color(255, 255, 255, 255));
-    const float wordsX = square.X + scaleF(44);
-    drawOnBaseline(g, tr(L"Bedrock Discord"), nameFont, textBrush, wordsX, top + scaleF(26));
-    const std::wstring channels = tr(L"#crew-finder  \u00B7  #help  \u00B7  #ideas");
-    drawOnBaseline(g, channels, smallFont, dimBrush, wordsX, top + scaleF(43));
-    joinRect_ = Gdiplus::RectF(card.GetRight() - scaleF(14 + 72), top + scaleF(15), scaleF(72), scaleF(30));
-    drawButton(g, joinRect_, tr(L"Join"), buttonFont, ButtonKind::Secondary, isHot(hoverMain_, joinRect_), radius);
-    drawLinkPlace(g, wordsX + lineWidth(g, channels, smallFont) + scaleF(16));
+    drawDiscordPanel(g, cw);
 
     // ---- the tabs, the crews with their count; Post your crew beside them
     const float tabsY = top + scaleF(72);
@@ -340,7 +334,7 @@ void MinerGUI::drawCommunityPage(Gdiplus::Graphics& g, int cw, int ch) {
     postCrewRect_ = Gdiplus::RectF();
     if (communityTab_ == 0 && !crewForm_ && !linkForm_ && ownCrew_.id.empty()) {
         const float w = std::round(lineWidth(g, tr(L"Post your crew"), buttonFont)) + scaleF(28);
-        postCrewRect_ = Gdiplus::RectF(card.GetRight() - w, tabsY, w, scaleF(28));
+        postCrewRect_ = Gdiplus::RectF(cardX + cardW - w, tabsY, w, scaleF(28));
         drawButton(g, postCrewRect_, tr(L"Post your crew"), buttonFont, ButtonKind::Primary, isHot(hoverMain_, postCrewRect_),
                    radius);
     }
@@ -757,7 +751,7 @@ void MinerGUI::drawCrews(Gdiplus::Graphics& g, int cw, int ch) {
 }
 
 // ---- the Discord link (DiscordLink.h) ---------------------------------------
-// Link account on the Discord card opens the link form (LinkForm.cpp); the
+// Link account on the Discord panel opens the link form (LinkForm.cpp); the
 // player's handle linked, LINKED and the account's name stand in its place
 // and the post form goes with that name. A linked crew's rep, clicked,
 // unfolds its handle's newest reasons under it - asked anew at each click.
@@ -840,48 +834,52 @@ void MinerGUI::linkStateAnswered(const std::string& handle, const DiscordLink::S
     if (hwnd_ && communityPage_) InvalidateRect(hwnd_, nullptr, FALSE);
 }
 
-// Beside Join: Link account - or, the player's handle linked, a check,
-// LINKED and the account's name, from `least` on at most (the name cut
-// short where it would run into the card's words)
-void MinerGUI::drawLinkPlace(Gdiplus::Graphics& g, float least) {
-    Gdiplus::Font buttonFont(&markFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font stateFont(&markFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+// The Discord panel at the page's head: Join and the link's place in its
+// head, the server's channels as chips under it
+void MinerGUI::drawDiscordPanel(Gdiplus::Graphics& g, int cw) {
+    const float px = scaleF(1.0f);
+    const float x = (float)scale(MARGIN) - scaleF(6), w = (float)cw - 2 * (float)scale(MARGIN) + scaleF(12);
+    const float top = (float)scale(LY_CONTEXT);
+    K::panel(g, px, x, top, w, scaleF(DISCORD_H));
+    const K::Head head = K::panelHead(g, px, x, top, w, K::Icon::Discord, tr(L"Bedrock Discord"));
+    const float joinW = (std::max)(scaleF(JOIN_W), K::buttonWidth(g, px, tr(L"Join")));
+    joinRect_ = K::button(g, px, x + w - scaleF(HEAD_INSET), top + scaleF(HEAD_MID), tr(L"Join"),
+                          {.w = joinW, .hover = hoverMain_});
+    drawLinkPlace(g, head.room);
+    float at = x + scaleF(K::PANEL_PAD);
+    for (const std::wstring& name : channelNames(tr(L"#crew-finder  \u00B7  #help  \u00B7  #ideas"))) {
+        at = K::chip(g, px, at, top + scaleF(CHIPS_BASE), name).GetRight() + scaleF(BUTTON_GAP);
+    }
+}
+
+std::vector<std::wstring> MinerGUI::channelNames(const std::wstring& line) {
+    std::vector<std::wstring> names;
+    size_t from = 0;
+    while (from <= line.size()) {
+        const size_t dot = (std::min)(line.find(L'\u00B7', from), line.size());
+        const size_t first = line.find_first_not_of(L' ', from);
+        if (first < dot) names.push_back(line.substr(first, line.find_last_not_of(L' ', dot - 1) + 1 - first));
+        from = dot + 1;
+    }
+    return names;
+}
+
+// Left of Join: Link account - or, the player's handle linked, a green light,
+// LINKED and the account's name, cut where it would run into the head's title
+void MinerGUI::drawLinkPlace(Gdiplus::Graphics& g, const Gdiplus::RectF& room) {
+    const float px = scaleF(1.0f);
+    const float mid = joinRect_.Y + joinRect_.Height / 2.0f;
     linkAccountRect_ = Gdiplus::RectF();
     if (!ownLinked()) {
-        const float w = std::round(lineWidth(g, tr(L"Link account"), buttonFont)) + scaleF(28);
-        linkAccountRect_ = Gdiplus::RectF(joinRect_.X - scaleF(8) - w, joinRect_.Y, w, joinRect_.Height);
-        drawButton(g, linkAccountRect_, tr(L"Link account"), buttonFont, ButtonKind::Secondary,
-                   isHot(hoverMain_, linkAccountRect_), scaleF(R_CONTROL));
+        linkAccountRect_ = K::button(g, px, joinRect_.X - scaleF(BUTTON_GAP), mid, tr(L"Link account"), {.hover = hoverMain_});
         return;
     }
-    const std::wstring word = tr(L"LINKED"), rest = L"  \u00B7  " + toW(ownLink_.discord);
-    const float lead = lineLead(stateFont);
-    const float capMiddle = inkMiddle(tr(L"H"), markFamily(), Gdiplus::FontStyleRegular, scaleF(Type::SMALL));
-    const float textTop = std::round(joinRect_.Y + joinRect_.Height / 2.0f - capMiddle);
-    const float right = joinRect_.X - scaleF(14);
-    const float checkS = scaleF(11), checkGap = scaleF(5);
-    const float wordW = lineWidth(g, word, stateFont) - 2 * lead;
-    float restW = lineWidth(g, rest, stateFont) - 2 * lead;
-    const float restRoom = right - (least + checkS + checkGap + wordW);
-    const bool cut = restW > restRoom;
-    if (cut) restW = (std::max)(0.0f, restRoom);
-    const float restX = right - restW, wordX = restX - wordW;
-    checkMark(g, wordX - checkGap - checkS, joinRect_.Y + (joinRect_.Height - checkS) / 2.0f, checkS, COL_GREEN);
-    Gdiplus::StringFormat oneLine;
-    oneLine.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-    Gdiplus::SolidBrush wordBrush(COL_GREEN);
-    Gdiplus::SolidBrush nameBrush(COL_TEXT_DIM);
-    g.DrawString(word.c_str(), -1, &stateFont, Gdiplus::PointF(wordX - lead, textTop), &oneLine, &wordBrush);
-    if (!cut) {
-        g.DrawString(rest.c_str(), -1, &stateFont, Gdiplus::PointF(restX - lead, textTop), &oneLine, &nameBrush);
-    } else if (restW > 0) {
-        Gdiplus::StringFormat shortened;
-        shortened.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-        shortened.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
-        g.DrawString(rest.c_str(), -1, &stateFont,
-                     Gdiplus::RectF(restX - lead, textTop, restW + 2 * lead, std::ceil(stateFont.GetSize() * 1.4f)),
-                     &shortened, &nameBrush);
-    }
+    const float right = joinRect_.X - scaleF(12), base = std::round(mid + scaleF(4));
+    const float nameRoom = right - room.X - K::stateLightWidth(g, px, tr(L"LINKED")) - scaleF(BUTTON_GAP);
+    const std::wstring name = K::cut(g, px, toW(ownLink_.discord), K::Style::Small, nameRoom);
+    const float nameX = name.empty() ? right + scaleF(BUTTON_GAP)
+                                     : K::text(g, px, right, base, name, K::Style::Small, COL_TEXT_DIM, K::Align::Right);
+    K::stateLight(g, px, nameX - scaleF(BUTTON_GAP), base, tr(L"LINKED"), COL_GREEN);
 }
 
 void MinerGUI::ownLinkForShot(const DiscordLink::State& state) {

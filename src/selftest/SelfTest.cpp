@@ -189,6 +189,7 @@ int runSelfTest() {
     checkCoreHelpers(allPassed);
     checkAppServices(allPassed);
     checkCommunity(allPassed);
+    checkCommunityPanels(allPassed);
     checkDiscordLink(allPassed);
     checkTargetPing(allPassed);
     checkLanguage(allPassed);

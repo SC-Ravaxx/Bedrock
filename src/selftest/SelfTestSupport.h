@@ -395,6 +395,7 @@ void checkOverlayStripBack(bool& allPassed);     // ...back as if never docked b
 void checkAppServices(bool& allPassed);
 // CommunityChecks.cpp: the Community page's core (Crews.h)
 void checkCommunity(bool& allPassed);
+void checkCommunityPanels(bool& allPassed);
 // DiscordLinkChecks.cpp: the Discord link's core (DiscordLink.h)
 void checkDiscordLink(bool& allPassed);
 // TargetPingChecks.cpp: the ping for a target ore (TargetPing.h)

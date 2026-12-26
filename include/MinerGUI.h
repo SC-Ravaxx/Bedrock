@@ -298,6 +298,9 @@ public:
         bool full = false;                         // ...but none of it read: as many wait as are kept (Datarunner::KEPT)
     };
     void setDatarunner(const DatarunnerState& state);
+    // Cockpit: Community and Datarunner - the rules their pages lay out by.
+    // The names of the Discord card's channel line, split at its middle dots
+    static std::vector<std::wstring> channelNames(const std::wstring& line);
     // The foot's words for the Datarunner: while a terminal is read, the
     // rows in the picture of the list being read, out of the list's length
     // where it is known (0 not) - none of it read, as many pictures waiting
@@ -2651,9 +2654,10 @@ private:
     Gdiplus::RectF linkAccountRect_, linkCodeRect_, linkSendRect_, linkCancelRect_;
     void openLinkForm();
     void closeLinkForm();
-    // Beside Join on the Discord card: Link account, or the link's state in
-    // its place, from `least` on at most
-    void drawLinkPlace(Gdiplus::Graphics& g, float least);
+    // Cockpit: Community. The Discord panel at the page's head; beside its
+    // Join, Link account or the link's state, its name within `room`
+    void drawDiscordPanel(Gdiplus::Graphics& g, int cw);
+    void drawLinkPlace(Gdiplus::Graphics& g, const Gdiplus::RectF& room);
     void drawLinkForm(Gdiplus::Graphics& g, int cw, int ch);
     bool pressLinkForm(HWND hwnd, float px, float py);
     bool linkKey(HWND hwnd, WPARAM key);

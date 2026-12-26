@@ -7,6 +7,7 @@
 
 #include "Crews.h"
 #include "GameHandle.h"
+#include "MinerGUI.h"
 
 namespace selftest_detail {
 
@@ -593,6 +594,16 @@ void checkCommunity(bool& allPassed) {
                            "Crews: 5.0's log, with the character line at login and no login line, gives the handle "
                            "too - and 4.x's, with both, tells it once");
     }
+}
+
+// The Community page's layout rules
+void checkCommunityPanels(bool& allPassed) {
+    using SCMiner::MinerGUI;
+    const std::vector<std::wstring> three = MinerGUI::channelNames(L"#crew-finder  \u00B7  #help  \u00B7  #ideas");
+    allPassed &= check(three == std::vector<std::wstring>{L"#crew-finder", L"#help", L"#ideas"} &&
+                           MinerGUI::channelNames(L"#one two ") == std::vector<std::wstring>{L"#one two"} &&
+                           MinerGUI::channelNames(L"").empty(),
+                       "the Discord panel's chips are the channel line's names");
 }
 
 }  // namespace selftest_detail
