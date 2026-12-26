@@ -20,10 +20,6 @@ constexpr float TABS_DOWN = 40.0f;       // ...the tabs, today's row
 constexpr float TABS_H = 28.0f;
 constexpr float LIST_DOWN = 76.0f;       // ...the list's panel
 constexpr float ROWS_TOP = K::HEAD_H + 2.0f + K::LABEL_ROW;
-constexpr float ROW_TWO = 48.0f;         // a name's line and the shop line
-constexpr float ROW_ONE = 30.0f;         // a name's line alone
-constexpr float NAME_BASE = 20.0f, LINE_BASE = 39.0f;
-constexpr float TABLE_TOP = 32.0f, TABLE_UNDER = 6.0f, TABLE_SIDE = 8.0f;
 constexpr float PANEL_FOOT = 4.0f;       // under the last row
 constexpr float CATEGORY_AT = 202.0f;    // the category's left edge in the panel
 constexpr float NAME_GAP = 8.0f;
@@ -126,7 +122,7 @@ void MinerGUI::drawShopsPage(Gdiplus::Graphics& g, int cw, int ch) {
     };
     // the unfolded entry, if the search still holds it: taller than the rest
     // by its panel
-    const float pitch = ROW_TWO * px;
+    const float pitch = ShopRow::TWO_LINES * px;
     size_t open = rows;
     std::vector<ShopInOrder> openShops;
     for (size_t i = 0; i < rows && !shopsOpen_.empty(); i++) {
@@ -136,7 +132,9 @@ void MinerGUI::drawShopsPage(Gdiplus::Graphics& g, int cw, int ch) {
         break;
     }
     const float openExtra =
-        open < rows ? (TABLE_TOP + TABLE_UNDER) * px + shopPanelHeight(openShops.size()) - pitch : 0.0f;
+        open < rows
+            ? (ShopRow::TABLE_TOP + ShopRow::TABLE_UNDER) * px + shopPanelHeight(openShops.size()) - pitch
+            : 0.0f;
 
     // ---- the field, outlined while it has the caret
     K::searchField(g, px, cardX, top + FIELD_DOWN * px, cardW, shopsTyped_,
@@ -212,9 +210,9 @@ void MinerGUI::drawShopsPage(Gdiplus::Graphics& g, int cw, int ch) {
         const ShopEntry& e = *found[i];
         const std::vector<ShopInOrder> shops = i == open ? openShops : shopsOf(e);
         if (i) K::rowRule(g, px, cardX, rowY - 1.0f, cardW);
-        const float base = rowY + NAME_BASE * px;
+        const float base = rowY + ShopRow::NAME_BASE * px;
         // the row's own lines, which a click unfolds and folds again
-        const Gdiplus::RectF own(cardX + 1.0f, rowY, cardW - 2.0f, i == open ? ROW_ONE * px : pitch - 1.0f);
+        const Gdiplus::RectF own(cardX + 1.0f, rowY, cardW - 2.0f, i == open ? ShopRow::ONE_LINE * px : pitch - 1.0f);
         // the Blueprint chip, a click of its own, left of the price's column
         // (or of a price wider than that)
         const wchar_t* blueprintWord = tr(L"Blueprint");
@@ -235,7 +233,7 @@ void MinerGUI::drawShopsPage(Gdiplus::Graphics& g, int cw, int ch) {
             pillLit = seen(Gdiplus::RectF(chipLeft, base - scaleF(13), chipRight - chipLeft, scaleF(18)));
         }
         const bool rowLit = !shops.empty() && !pillLit && seen(own);
-        if (i == open && rowLit) K::rowGround(g, px, cardX, rowY, cardW, ROW_ONE * px, K::RowKind::Hovered);
+        if (i == open && rowLit) K::rowGround(g, px, cardX, rowY, cardW, ShopRow::ONE_LINE * px, K::RowKind::Hovered);
         if (e.blueprint >= 0) {
             pill = K::chip(g, px, chipRight, base, blueprintWord, how);
             hit(pill, e.blueprint, e.name);
@@ -258,11 +256,11 @@ void MinerGUI::drawShopsPage(Gdiplus::Graphics& g, int cw, int ch) {
         // where it is sold, or that it is made and not bought; unfolded,
         // every shop of it
         if (i == open) {
-            const Gdiplus::RectF table(cardX + TABLE_SIDE * px, rowY + TABLE_TOP * px, cardW - 2 * TABLE_SIDE * px,
-                                       shopPanelHeight(shops.size()));
+            const Gdiplus::RectF table(cardX + ShopRow::TABLE_SIDE * px, rowY + ShopRow::TABLE_TOP * px,
+                                       cardW - 2 * ShopRow::TABLE_SIDE * px, shopPanelHeight(shops.size()));
             hit(drawShopPanel(g, shops, table, seen), -1, e.name);
         } else {
-            drawShopLine(g, shops, e.name, left, rowY + LINE_BASE * px, right - left,
+            drawShopLine(g, shops, e.name, left, rowY + ShopRow::LINE_BASE * px, right - left,
                          [&](const Gdiplus::RectF&) { return rowLit; });
         }
     }

@@ -105,7 +105,8 @@ Gdiplus::RectF MinerGUI::drawShopPanel(Gdiplus::Graphics& g, const std::vector<S
     const float textX = table.X + TABLE_IN * px, right = table.GetRight() - TABLE_IN * px;
     float priceW = 0;
     for (const ShopInOrder& s : shops) {
-        priceW = (std::max)(priceW, K::textWidth(g, px, formatNumber((int)std::lround(s.offer.price)), K::Style::Count));
+        const std::wstring price = formatNumber((int)std::lround(s.offer.price));
+        priceW = (std::max)(priceW, K::textWidth(g, px, price, K::Style::Count));
     }
     const float awayRight = right - (std::max)(SHOP_PRICE_COLUMN * px, priceW + PRICE_GAP * px);
     float y = table.Y + TABLE_PAD * px;

@@ -16,10 +16,6 @@ constexpr float SHIP_FIELD_W = 244.0f;
 constexpr float PART_GAP = 8.0f;       // ship panel, tabs, list panel
 constexpr float TABS_H = 28.0f;        // today's tab row
 constexpr float ROWS_TOP = K::HEAD_H + 2.0f + K::LABEL_ROW;   // head, its rule, the column labels
-constexpr float ROW_TWO = 48.0f;       // a name's line and the shop line
-constexpr float ROW_ONE = 30.0f;       // a name's line alone
-constexpr float NAME_BASE = 20.0f, LINE_BASE = 39.0f;
-constexpr float TABLE_TOP = 32.0f, TABLE_UNDER = 6.0f, TABLE_SIDE = 8.0f;   // an unfolded row's shops
 constexpr float PANEL_FOOT = 4.0f;     // under the last row ...
 constexpr float MARKED_FOOT = 10.0f;   // ...one with a ground of its own stays clear of the cut corner
 constexpr float MARK_AT = 11.0f, MARK_UP = 4.5f;   // the i: from the name's end, over its baseline
@@ -214,8 +210,8 @@ void MinerGUI::drawGearPage(Gdiplus::Graphics& g, int cw, int ch) {
     for (Row& r : rows) {
         if (gearShops_) r.shops = onePerPlace(nearestFirst(gearShops_->offersFor(r.item), whereSystem_, wherePlace_));
         r.open = !r.shops.empty() && r.item == gearOpen_;
-        r.pitch = r.open ? (TABLE_TOP + TABLE_UNDER) * px + shopPanelHeight(r.shops.size())
-                         : (gearShops_ ? ROW_TWO : ROW_ONE) * px;
+        r.pitch = r.open ? (ShopRow::TABLE_TOP + ShopRow::TABLE_UNDER) * px + shopPanelHeight(r.shops.size())
+                         : (gearShops_ ? ShopRow::TWO_LINES : ShopRow::ONE_LINE) * px;
         if (!r.shops.empty()) {
             priceW = (std::max)(priceW, K::textWidth(g, px, formatNumber((int)std::lround(r.shops.front().offer.price)),
                                                      K::Style::Number));
@@ -292,20 +288,20 @@ void MinerGUI::drawGearPage(Gdiplus::Graphics& g, int cw, int ch) {
         if (i) K::rowRule(g, px, cardX, rowY - 1.0f, cardW);
         // The row's ground: green where the ship carries it. Unfolded, a
         // click on its name's line folds it, and under the pointer it is lit
-        const Gdiplus::RectF own(cardX + 1.0f, rowY, cardW - 2.0f, r.open ? ROW_ONE * px : r.pitch - 1.0f);
+        const Gdiplus::RectF own(cardX + 1.0f, rowY, cardW - 2.0f, r.open ? ShopRow::ONE_LINE * px : r.pitch - 1.0f);
         const bool rowLit = r.open && seen(own);
         if (r.fitted) {
-            K::rowGround(g, px, cardX, rowY, cardW, r.open ? ROW_ONE * px : r.pitch, K::RowKind::Yours);
+            K::rowGround(g, px, cardX, rowY, cardW, r.open ? ShopRow::ONE_LINE * px : r.pitch, K::RowKind::Yours);
             if (rowLit) {
                 Gdiplus::SolidBrush deeper(tint(COL_GREEN, 16));
                 g.FillRectangle(&deeper, own);
             }
         } else if (rowLit) {
-            K::rowGround(g, px, cardX, rowY, cardW, ROW_ONE * px, K::RowKind::Hovered);
+            K::rowGround(g, px, cardX, rowY, cardW, ShopRow::ONE_LINE * px, K::RowKind::Hovered);
         }
         // the nearest shop's price at the right, on the name's baseline, and a
         // head's figures in their columns as Edit ship prints them
-        const float base = rowY + NAME_BASE * px;
+        const float base = rowY + ShopRow::NAME_BASE * px;
         float nameEnd = right;
         if (!r.shops.empty()) nameEnd = drawShopPrice(g, r.shops.front().offer.price, right, base);
         if (headsList) {
@@ -341,12 +337,13 @@ void MinerGUI::drawGearPage(Gdiplus::Graphics& g, int cw, int ch) {
         // click unfolds every shop under the name's line
         if (r.open) {
             // Less in the table's foot folds it again, as a click on the row does
-            const Gdiplus::RectF table(cardX + TABLE_SIDE * px, rowY + TABLE_TOP * px, cardW - 2 * TABLE_SIDE * px,
-                                       shopPanelHeight(r.shops.size()));
+            const Gdiplus::RectF table(cardX + ShopRow::TABLE_SIDE * px, rowY + ShopRow::TABLE_TOP * px,
+                                       cardW - 2 * ShopRow::TABLE_SIDE * px, shopPanelHeight(r.shops.size()));
             hit(drawShopPanel(g, r.shops, table, seen), 6, r.index, r.item);
             hit(own, 9, r.index, r.item);
         } else if (gearShops_) {
-            const Gdiplus::RectF line = drawShopLine(g, r.shops, r.item, left, rowY + LINE_BASE * px, right - left, seen);
+            const Gdiplus::RectF line =
+                drawShopLine(g, r.shops, r.item, left, rowY + ShopRow::LINE_BASE * px, right - left, seen);
             if (!r.shops.empty()) hit(line, 5, r.index, r.item);
         }
     }

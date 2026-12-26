@@ -2443,6 +2443,13 @@ private:
     // table, `shopPanelHeight` tall, and where its Less takes a click; and
     // the fades where a list goes on above `view` or below `bottom`
     static constexpr float SHOP_PRICE_COLUMN = 62.0f;   // px at 100 %: what a list keeps at its right for the price
+    // ...and where such a row's lines stand, px at 100 % (gear_shops_cockpit)
+    struct ShopRow {
+        static constexpr float TWO_LINES = 48.0f;   // a name's line and the shop line
+        static constexpr float ONE_LINE = 30.0f;    // a name's line alone
+        static constexpr float NAME_BASE = 20.0f, LINE_BASE = 39.0f;
+        static constexpr float TABLE_TOP = 32.0f, TABLE_UNDER = 6.0f, TABLE_SIDE = 8.0f;   // an unfolded row's shops
+    };
     float drawShopPrice(Gdiplus::Graphics& g, double price, float right, float baseline);
     Gdiplus::RectF drawShopLine(Gdiplus::Graphics& g, const std::vector<ShopInOrder>& shops, const std::string& item,
                                 float x, float base, float room, const std::function<bool(const Gdiplus::RectF&)>& lit);
