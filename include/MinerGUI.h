@@ -1258,6 +1258,15 @@ public:
     static HelpCard helpCard(const Gdiplus::RectF& card, float unit, float openW);
     // A Settings panel holding `body` px at 100 % under its head, at `unit`. Public for the self-test.
     static float settingsPanelHeight(float unit, float body);
+    // Where the card behind an info mark lies, `w` by `h`: below the mark, above it where the page has no room.
+    // Public for the self-test.
+    static Gdiplus::RectF hintPlace(const Gdiplus::RectF& mark, float w, float h, float pageW, float pageH, float unit);
+    // One setting's line and the SCAN panel as the Settings paint them, and the places that take a click after
+    // them - the first that holds the pointer takes it. Public for the self-test.
+    void drawSettingRow(Gdiplus::Graphics& g, const Gdiplus::RectF& row, const wchar_t* words, std::optional<bool> on,
+                        int kind, const std::wstring& hint = {}, bool enabled = true, const std::wstring& below = {});
+    float drawScanPanel(Gdiplus::Graphics& g, float x, float y);   // its bottom
+    const std::vector<SettingsHit>& settingsHits() const { return settingsHits_; }
     static constexpr int EXPLAINED_PAGES = 5;
     // (the last page's is the 2.5 news page's: a contract in the mobiGlas)
     static constexpr const char* EXPLAINED_PICTURES[EXPLAINED_PAGES] = {
@@ -1280,6 +1289,7 @@ public:
     void settingsColourForShot(int role, uint32_t rgb);   // ...a colour changed by hand
     void hideSettingsForShot();   // ...shut, and Bedrock's own colours back
     void settingsPageForShot(int page);   // ...at a page (SettingsPage)
+    bool pointSettingsInfoForShot(int nth);   // ...the pointer on the page's nth info mark (-1 none): its card
     // ...WINDOW SIZE's slider held at a size, as while it is dragged; 0 lets
     // go of it without taking the size
     void windowSizeDragForShot(int percent);
@@ -3616,17 +3626,29 @@ private:
     Gdiplus::RectF settingsHintMark_;
     int settingsPageNeeds_ = 0;               // how tall the page's panels make it (leastPageHeight)
     void settingsInfo(const Gdiplus::RectF& mark, const std::wstring& words);
-    void drawSettingRow(Gdiplus::Graphics& g, const Gdiplus::RectF& row, const wchar_t* words, std::optional<bool> on,
-                        int kind, const std::wstring& hint = {}, bool enabled = true);
     void drawSettingsHint(Gdiplus::Graphics& g, float pageW, float pageH);
     void settingsSliderHit(const Gdiplus::RectF& track, float mid, int which);
     float drawGeneralPage(Gdiplus::Graphics& g, float x, float top);   // how far down it reaches
+    // A channel's line on the Star Citizen page: its state and ink, who can reach it, what is wrong in red
+    struct ChannelLine {
+        std::wstring state, reach, fault;
+        Gdiplus::Color ink;
+    };
+    ChannelLine channelLine(const GameTelemetry::Channel& c) const;
+    void drawGamePage(Gdiplus::Graphics& g, float x, float top);
+    void drawPhonePage(Gdiplus::Graphics& g, float x, float y);
+    void drawTelemetryPanel(Gdiplus::Graphics& g, float x, float y);
+    void drawGameTextsPanel(Gdiplus::Graphics& g, float x, float y);
+    float drawColoursPanel(Gdiplus::Graphics& g, float x, float y);    // its bottom
+    void drawPickedColour(Gdiplus::Graphics& g, float x, float mid);
+    float drawOverlayPanel(Gdiplus::Graphics& g, float x, float y);    // its bottom
+    void drawLookAlikeNote(Gdiplus::Graphics& g, float x, float bottom);
+    void drawPreviewPanel(Gdiplus::Graphics& g, float pageH);
     // ...its panels, each from x, y down; their bottom
     float drawStartPanel(Gdiplus::Graphics& g, float x, float y);
     float drawSharingPanel(Gdiplus::Graphics& g, float x, float y);
     float drawLanguagePanel(Gdiplus::Graphics& g, float x, float y);
     float drawWindowSizePanel(Gdiplus::Graphics& g, float x, float y);
-    float drawScanPanel(Gdiplus::Graphics& g, float x, float y);
     // The Star Citizen page's Game Telemetry (setGameTelemetry)
     std::vector<GameTelemetry::Channel> telemetryChannels_;
     int telemetryWanted_ = -1;
@@ -3682,10 +3704,8 @@ private:
     void drawMainSample(Gdiplus::Graphics& g, float x, float y, float width);
     static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
     LRESULT handleSettingsMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
-    // (the phone's column on the right: PHONE_COLUMN wide)
     static constexpr int SETTINGS_WIDTH = 1220;
     static constexpr int SETTINGS_HEIGHT = 700;
-    static constexpr int PHONE_COLUMN = 280;
 
     // ---- the phone or tablet: Bedrock in its browser (PhoneServer) ----
     // Switched on in the settings - to look at, or to use as well - and
