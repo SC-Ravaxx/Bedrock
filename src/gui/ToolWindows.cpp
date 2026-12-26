@@ -168,6 +168,7 @@ int MinerGUI::leastPageHeight(HWND hwnd) {
     if (!page) return 0;
     if (hwnd == crafting_ && craftOpen_ < 0) return scale(CRAFT_LIST_LEAST);
     if (hwnd == walletWindow_) return scale(WALLET_PAGE_LEAST);
+    if (hwnd == settings_) return (std::max)(scale(page->designH), settingsPageNeeds_);
     return scale(page->designH);
 }
 

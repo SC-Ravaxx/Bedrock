@@ -2,7 +2,7 @@
 // dialog opened without holding the app up, the file chosen handed to the
 // app, and what the row shows - the name in use or why a file was refused.
 // The check of the file and playing are TargetPing's.
-#include "GuiInternal.h"
+#include "Cockpit.h"
 #include "Lang.h"
 #include "TargetPing.h"
 
@@ -60,43 +60,31 @@ void MinerGUI::pickTargetSound() {
 #endif
 }
 
-// The row under the box: "Choose sound"; beside it the own file's name, or
-// in red why the file just chosen was refused; and at the row's end "Use
-// default", only while an own file is in use.
-void MinerGUI::drawTargetSoundRow(Gdiplus::Graphics& g, const Gdiplus::RectF& row, const Gdiplus::Font& buttonFont,
-                                  const Gdiplus::Font& wordFont) {
-    const auto widthOf = [&](const wchar_t* text) {
-        Gdiplus::RectF box;
-        g.MeasureString(text, -1, &buttonFont, Gdiplus::PointF(0, 0), &box);
-        return box.Width;
-    };
-    const wchar_t* const chooseWords = tr(L"Choose sound");
-    const Gdiplus::RectF choose(row.X, row.Y, widthOf(chooseWords) + scaleF(24), row.Height);
-    drawButton(g, choose, chooseWords, buttonFont, ButtonKind::Secondary, isHot(hoverSettings_, choose), scaleF(R_CONTROL));
+// "Choose sound", ending at `chooseRight` on the SCAN row; under the row, only where there is something to say, the
+// own file's name or in red why the file just chosen was refused, with "Use default" while an own file is in use.
+void MinerGUI::drawTargetSoundRow(Gdiplus::Graphics& g, const Gdiplus::RectF& row, float chooseRight) {
+    namespace K = cockpit;
+    const float px = scaleF(1.0f);
+    const Gdiplus::RectF choose = K::button(g, px, chooseRight, row.Y + row.Height / 2, tr(L"Choose sound"),
+                                            {.hover = hoverSettings_});
     settingsHits_.push_back({choose, 19, 0});
-    float right = row.GetRight();
-    if (!targetSoundName_.empty()) {
-        const wchar_t* const backWords = tr(L"Use default");
-        const float wide = widthOf(backWords) + scaleF(24);
-        const Gdiplus::RectF back(right - wide, row.Y, wide, row.Height);
-        drawButton(g, back, backWords, buttonFont, ButtonKind::Ghost, isHot(hoverSettings_, back), scaleF(R_CONTROL));
-        settingsHits_.push_back({back, 20, 0});
-        right = back.X;
-    }
     std::wstring words = targetSoundName_;
     if (targetSoundFault_ == (int)TargetPing::SoundFault::NotSound) {
         words = tr(L"Not a WAV or MP3 file");
     } else if (targetSoundFault_ == (int)TargetPing::SoundFault::TooLong) {
         words = fill(tr(L"Too long - {0} seconds at most"), {std::to_wstring((int)TargetPing::SOUND_SECONDS_MOST)});
     }
+    const float mid = row.GetBottom() + scaleF(10);
+    float right = row.GetRight() - scaleF(16);
+    if (!targetSoundName_.empty()) {
+        const Gdiplus::RectF back = K::button(g, px, right, mid, tr(L"Use default"), {.hover = hoverSettings_});
+        settingsHits_.push_back({back, 20, 0});
+        right = back.X - scaleF(10);
+    }
     if (words.empty()) return;
-    Gdiplus::StringFormat oneLine;
-    oneLine.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-    oneLine.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-    oneLine.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
-    Gdiplus::SolidBrush ink(targetSoundFault_ != 0 ? COL_RED : COL_TEXT_DIM);
-    const float x = choose.GetRight() + scaleF(10);
-    g.DrawString(words.c_str(), -1, &wordFont, Gdiplus::RectF(x, row.Y, right - scaleF(10) - x, row.Height), &oneLine, &ink);
+    const float x = row.X + scaleF(16);
+    K::text(g, px, x, mid + scaleF(4), K::cut(g, px, words, K::Style::Small, right - x), K::Style::Small,
+            targetSoundFault_ != 0 ? COL_RED : COL_TEXT_DIM);
 }
 
 bool MinerGUI::takeTargetSoundPick(std::wstring& file) {

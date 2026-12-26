@@ -12,6 +12,7 @@
 #include <map>
 #include <set>
 #include <memory>
+#include <optional>
 #include <cstdint>
 #include <functional>
 #include <iosfwd>
@@ -1255,6 +1256,8 @@ public:
         Gdiplus::RectF row, open;
     };
     static HelpCard helpCard(const Gdiplus::RectF& card, float unit, float openW);
+    // A Settings panel holding `body` px at 100 % under its head, at `unit`. Public for the self-test.
+    static float settingsPanelHeight(float unit, float body);
     static constexpr int EXPLAINED_PAGES = 5;
     // (the last page's is the 2.5 news page's: a contract in the mobiGlas)
     static constexpr const char* EXPLAINED_PICTURES[EXPLAINED_PAGES] = {
@@ -3604,11 +3607,26 @@ private:
     std::shared_ptr<TargetSoundPick> targetSoundPick_;
     TargetSoundCallback onTargetSoundDefault_;
     void pickTargetSound();
-    void drawTargetSoundRow(Gdiplus::Graphics& g, const Gdiplus::RectF& row, const Gdiplus::Font& buttonFont,
-                            const Gdiplus::Font& wordFont);
+    void drawTargetSoundRow(Gdiplus::Graphics& g, const Gdiplus::RectF& row, float chooseRight);
     // Settings > General's HELP card: Bedrock explained, and Open (HIT_EXPLAINED)
-    void explainedRow(Gdiplus::Graphics& g, const Gdiplus::RectF& card, const Gdiplus::Font& titleFont,
-                      const Gdiplus::Font& lineFont, const Gdiplus::Font& buttonFont);
+    void explainedRow(Gdiplus::Graphics& g, const Gdiplus::RectF& card);
+    // ---- w-settings: the Settings in the Cockpit look (SettingsWindow.cpp) ----
+    static constexpr int HIT_INFO = 32;       // an info mark: its words show under the pointer, a click does nothing
+    std::wstring settingsHint_;               // ...those of the mark under the pointer this paint
+    Gdiplus::RectF settingsHintMark_;
+    int settingsPageNeeds_ = 0;               // how tall the page's panels make it (leastPageHeight)
+    void settingsInfo(const Gdiplus::RectF& mark, const std::wstring& words);
+    void drawSettingRow(Gdiplus::Graphics& g, const Gdiplus::RectF& row, const wchar_t* words, std::optional<bool> on,
+                        int kind, const std::wstring& hint = {}, bool enabled = true);
+    void drawSettingsHint(Gdiplus::Graphics& g, float pageW, float pageH);
+    void settingsSliderHit(const Gdiplus::RectF& track, float mid, int which);
+    float drawGeneralPage(Gdiplus::Graphics& g, float x, float top);   // how far down it reaches
+    // ...its panels, each from x, y down; their bottom
+    float drawStartPanel(Gdiplus::Graphics& g, float x, float y);
+    float drawSharingPanel(Gdiplus::Graphics& g, float x, float y);
+    float drawLanguagePanel(Gdiplus::Graphics& g, float x, float y);
+    float drawWindowSizePanel(Gdiplus::Graphics& g, float x, float y);
+    float drawScanPanel(Gdiplus::Graphics& g, float x, float y);
     // The Star Citizen page's Game Telemetry (setGameTelemetry)
     std::vector<GameTelemetry::Channel> telemetryChannels_;
     int telemetryWanted_ = -1;

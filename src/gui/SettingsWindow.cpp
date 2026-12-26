@@ -1,14 +1,33 @@
 // The Settings window: the colour sets and their roles, the sliders, the
 // overlay and main window samples, and the window's messages.
-#include "GuiInternal.h"
+#include "Cockpit.h"
 #include "Lang.h"
 #include "WindowSize.h"
 
 namespace SCMiner {
 
+namespace K = cockpit;
+
 #define TIMER_SETTINGS_PULSE 13 // the settings' preview, blinking as the overlay does
 
 namespace {
+
+// The pages' panels in px at 100 %, from the approved sheet (dichte\mockup_settings_cockpit.py): one line per setting
+constexpr float SETTING_ROW = 40.0f;      // ROW
+constexpr float PANEL_FOOT = 4.0f;        // FOOT - under a panel's last row
+constexpr float PANEL_GAP = 16.0f;        // GAP - between panels
+constexpr float SETTINGS_COLUMN = 488.0f; // COL_W - General's and Star Citizen's two columns
+constexpr float SECOND_LINE = 28.0f;      // a row's second line with a control (the own sound)
+constexpr float NOTE_LINE = 20.0f;        // a line of small words under a row
+constexpr float HINT_WIDE = 320.0f;       // the card behind an info mark, at its widest
+constexpr float HINT_LINE = 16.0f;
+
+// A panel with its head: what it holds starts at the head's content
+K::Head settingsPanel(Gdiplus::Graphics& g, float s, const Gdiplus::RectF& r, const K::Sign& icon,
+                      const std::wstring& title, const K::HeadParts& parts = {}) {
+    K::panel(g, s, r.X, r.Y, r.Width, r.Height);
+    return K::panelHead(g, s, r.X, r.Y, r.Width, icon, title, parts);
+}
 
 Gdiplus::Color colourOf(Colours::Rgb c, int alpha = 255) {
     return Gdiplus::Color((BYTE)alpha, (BYTE)Colours::redOf(c), (BYTE)Colours::greenOf(c), (BYTE)Colours::blueOf(c));
@@ -986,16 +1005,16 @@ MinerGUI::LanguageCard MinerGUI::languageCard(float left, float top, float width
                                               const std::vector<float>& chipWidths, int lines, float linkWidth) {
     LanguageCard laid;
     // the chips go on in a new line where the card is full
-    float cx = left + 16 * unit, cy = top + 38 * unit;
+    float cx = left + K::PANEL_PAD * unit, cy = top + (K::HEAD_H + 9.0f) * unit;
     for (const float w : chipWidths) {
-        if (cx + w > left + width - 16 * unit && cx > left + 16 * unit) {
-            cx = left + 16 * unit;
-            cy += 32 * unit;
+        if (cx + w > left + width - K::PANEL_PAD * unit && cx > left + K::PANEL_PAD * unit) {
+            cx = left + K::PANEL_PAD * unit;
+            cy += (K::CONTROL_H + 6.0f) * unit;
         }
-        laid.chips.push_back(Gdiplus::RectF(cx, cy, w, 26 * unit));
+        laid.chips.push_back(Gdiplus::RectF(cx, cy, w, K::CONTROL_H * unit));
         cx += w + 6 * unit;
     }
-    laid.linesTop = cy + 34 * unit;
+    laid.linesTop = cy + (K::CONTROL_H + 8.0f) * unit;
     // the line to translate Bedrock under the faint ones, 20 apart; its
     // words 16 high, the room to click 4 either side and 3 above
     const float linkTop = laid.linesTop + 20 * unit * (float)lines;
@@ -1043,38 +1062,226 @@ void MinerGUI::gameTextBoxClicked(GameTextBox box, bool& contractsOn, bool& name
     if (tell) tell(on);
 }
 
-// Settings > General's HELP card, `card` its place: a line on Bedrock explained and Open beside it (HIT_EXPLAINED),
-// the card's look and its head as paintSettings draws its others
-void MinerGUI::explainedRow(Gdiplus::Graphics& g, const Gdiplus::RectF& card, const Gdiplus::Font& titleFont,
-                            const Gdiplus::Font& lineFont, const Gdiplus::Font& buttonFont) {
-    fillRoundRect(g, card, scaleF(R_CARD), COL_CARD);
-    cardLight(g, card, scaleF(R_CARD), scaleF(44));
-    cardEdge(g, card, scaleF(R_CARD));
-    Gdiplus::Font headFont(&textFamily(), fontPixels(scaleF(10)), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-    Gdiplus::SolidBrush textBrush(COL_TEXT), dimBrush(COL_TEXT_DIM), faintBrush(COL_TEXT_FAINT);
-    g.DrawString(tr(L"HELP"), -1, &headFont, Gdiplus::PointF(card.X + scaleF(16), card.Y + scaleF(14)), &faintBrush);
+float MinerGUI::settingsPanelHeight(float unit, float body) {
+    return (K::HEAD_H + 1.0f + body + PANEL_FOOT) * unit;
+}
+
+// An info mark already drawn: a place under the pointer that shows its words (drawSettingsHint), before the row's
+// hit so a click on it changes nothing
+void MinerGUI::settingsInfo(const Gdiplus::RectF& mark, const std::wstring& words) {
+    Gdiplus::RectF place = mark;
+    place.Inflate(scaleF(4), scaleF(4));
+    settingsHits_.push_back({place, HIT_INFO, 0});
+    if (isHot(hoverSettings_, place)) {
+        settingsHint_ = words;
+        settingsHintMark_ = place;
+    }
+}
+
+// One setting's line across a panel: its words, the info mark where there is something behind it, and its switch
+// at the right (none without `on`). The whole line takes the click, unless it cannot be changed.
+void MinerGUI::drawSettingRow(Gdiplus::Graphics& g, const Gdiplus::RectF& row, const wchar_t* words,
+                              std::optional<bool> on, int kind, const std::wstring& hint, bool enabled) {
+    const float px = scaleF(1.0f), mid = row.Y + row.Height / 2;
+    const float left = row.X + K::PANEL_PAD * px;
+    const float room = row.Width - 2 * K::PANEL_PAD * px - scaleF(on ? 64.0f : 0.0f) - scaleF(hint.empty() ? 0.0f : 20.0f);
+    const std::wstring shown = K::cut(g, px, words, K::Style::Strong, room);
+    const float end = K::text(g, px, left, mid + scaleF(4.5f), shown, K::Style::Strong,
+                              enabled ? COL_TEXT : COL_TEXT_FAINT);
+    if (!hint.empty()) {
+        const Gdiplus::PointF at(end + scaleF(14), mid);
+        const bool hot = isHot(hoverSettings_, Gdiplus::RectF(at.X - scaleF(10), at.Y - scaleF(10), scaleF(20), scaleF(20)));
+        settingsInfo(K::infoMark(g, px, at.X, at.Y, hot ? COL_ACCENT : COL_TEXT_FAINT), hint);
+    }
+    if (!on) return;
+    K::toggle(g, px, row.GetRight() - K::PANEL_PAD * px, mid, *on, {.off = !enabled, .hover = isHot(hoverSettings_, row)});
+    if (enabled) settingsHits_.push_back({row, kind, 0});
+}
+
+// The words behind the info mark under the pointer, on a card below it (above where there is no room), over all else
+void MinerGUI::drawSettingsHint(Gdiplus::Graphics& g, float pageW, float pageH) {
+    if (settingsHint_.empty()) return;
+    const float px = scaleF(1.0f), pad = scaleF(12);
+    const Gdiplus::Font font = K::font(K::Style::Small, px);
+    std::vector<std::wstring> lines;
+    for (size_t from = 0; from <= settingsHint_.size();) {
+        const size_t to = (std::min)(settingsHint_.find(L'\n', from), settingsHint_.size());
+        const Fitted fit = fitLines(g, settingsHint_.substr(from, to - from), font, scaleF(HINT_WIDE) - 2 * pad);
+        for (const std::wstring& line : fittedRows(fit)) lines.push_back(line);
+        from = to + 1;
+    }
+    float wide = 0;
+    for (const std::wstring& line : lines) wide = (std::max)(wide, K::textWidth(g, px, line, K::Style::Small));
+    const float w = wide + 2 * pad, h = scaleF(HINT_LINE) * (float)lines.size() + scaleF(14);
+    const float x = std::clamp(settingsHintMark_.X - pad, pad, (std::max)(pad, pageW - w - pad));
+    float y = settingsHintMark_.GetBottom() + scaleF(4);
+    if (y + h > pageH - scaleF(4)) y = settingsHintMark_.Y - scaleF(4) - h;
+    K::panel(g, px, x, y, w, h, COL_CARD_HI, K::boxInk());
+    for (size_t i = 0; i < lines.size(); i++) {
+        K::text(g, px, x + pad, y + scaleF(18) + scaleF(HINT_LINE) * (float)i, lines[i], K::Style::Small);
+    }
+}
+
+// Settings > General's HELP panel, `card` its place: Bedrock explained, and Open at its right (HIT_EXPLAINED)
+void MinerGUI::explainedRow(Gdiplus::Graphics& g, const Gdiplus::RectF& card) {
+    const float px = scaleF(1.0f);
+    settingsPanel(g, px, card, K::Icon::Help, tr(L"HELP"));
     const wchar_t* open = tr(L"Open");
-    const HelpCard laid = helpCard(card, scaleF(1), lineWidth(g, open, buttonFont) + scaleF(28));
-    const Gdiplus::RectF& row = laid.row;
-    fillRoundRect(g, row, scaleF(R_CONTROL), COL_CARD_HI);
-    const Gdiplus::RectF& button = laid.open;
-    drawButton(g, button, open, buttonFont, ButtonKind::Secondary, isHot(hoverSettings_, button), scaleF(R_CONTROL));
+    const HelpCard laid = helpCard(card, px, K::buttonWidth(g, px, open));
+    drawSettingRow(g, laid.row, tr(L"Bedrock explained"), std::nullopt, 0,
+                   tr(L"The overlay, its icons and the game\u2019s language file"));
+    const Gdiplus::RectF button = K::button(g, px, laid.open.GetRight(), laid.open.Y + laid.open.Height / 2, open,
+                                            {.w = laid.open.Width, .hover = hoverSettings_});
     settingsHits_.push_back({button, HIT_EXPLAINED, 0});
-    Gdiplus::StringFormat oneLine;
-    oneLine.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-    oneLine.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
-    const float tx = row.X + scaleF(12), tw = button.X - scaleF(12) - tx;
-    g.DrawString(tr(L"Bedrock explained"), -1, &titleFont, Gdiplus::RectF(tx, row.Y + scaleF(6), tw, scaleF(18)),
-                 &oneLine, &textBrush);
-    g.DrawString(tr(L"The overlay, its icons and the game\u2019s language file"), -1, &lineFont,
-                 Gdiplus::RectF(tx, row.Y + scaleF(25), tw, scaleF(16)), &oneLine, &dimBrush);
 }
 
 MinerGUI::HelpCard MinerGUI::helpCard(const Gdiplus::RectF& card, float unit, float openW) {
     HelpCard laid;
-    laid.row = Gdiplus::RectF(card.X + 12 * unit, card.Y + 38 * unit, card.Width - 24 * unit, 46 * unit);
-    laid.open = Gdiplus::RectF(laid.row.GetRight() - 10 * unit - openW, laid.row.Y + 10 * unit, openW, 26 * unit);
+    laid.row = Gdiplus::RectF(card.X, card.Y + (K::HEAD_H + 1.0f) * unit, card.Width, SETTING_ROW * unit);
+    laid.open = Gdiplus::RectF(laid.row.GetRight() - K::PANEL_PAD * unit - openW,
+                               laid.row.Y + (SETTING_ROW - K::CONTROL_H) / 2 * unit, openW, K::CONTROL_H * unit);
     return laid;
+}
+
+// START: Bedrock opened with the RSI Launcher, and why Windows did not take it
+float MinerGUI::drawStartPanel(Gdiplus::Graphics& g, float x, float y) {
+    const float px = scaleF(1.0f), w = scaleF(SETTINGS_COLUMN);
+    const float note = launcherStartNote_.empty() ? 0.0f : NOTE_LINE;
+    const Gdiplus::RectF card(x, y, w, settingsPanelHeight(px, SETTING_ROW + note));
+    const K::Head head = settingsPanel(g, px, card, K::Icon::Power, tr(L"START"));
+    drawSettingRow(g, Gdiplus::RectF(x, head.content, w, scaleF(SETTING_ROW)), tr(L"Start Bedrock with the RSI Launcher"),
+                   launcherStartOn_, 11,
+                   tr(L"From Windows start, Bedrock waits without a window and opens with the launcher"));
+    if (!launcherStartNote_.empty()) {
+        K::text(g, px, x + scaleF(16), head.content + scaleF(SETTING_ROW + 12),
+                K::cut(g, px, shownW(launcherStartNote_), K::Style::Small, w - scaleF(32)), K::Style::Small, COL_RED);
+    }
+    return card.GetBottom();
+}
+
+// SHARING: the two switches, those this build has a service for
+float MinerGUI::drawSharingPanel(Gdiplus::Graphics& g, float x, float y) {
+    const float px = scaleF(1.0f), w = scaleF(SETTINGS_COLUMN), row = scaleF(SETTING_ROW);
+    const int rows = (rockShareAvailable_ ? 1 : 0) + (refineryShareAvailable_ ? 1 : 0);
+    const Gdiplus::RectF card(x, y, w, settingsPanelHeight(px, rows * SETTING_ROW));
+    float top = settingsPanel(g, px, card, K::Icon::Share, tr(L"SHARING")).content;
+    if (rockShareAvailable_) {
+        drawSettingRow(g, Gdiplus::RectF(x, top, w, row), tr(L"Share rock scans"), rockShareOn_, 9);
+        top += row;
+        if (refineryShareAvailable_) K::rowRule(g, px, x, top, w);
+    }
+    if (refineryShareAvailable_) {
+        drawSettingRow(g, Gdiplus::RectF(x, top, w, row), tr(L"Share refinery workloads"), refineryShareOn_, 12);
+    }
+    return card.GetBottom();
+}
+
+// LANGUAGE: the languages there are files for and the server's, English first, each in its own words; the chips go
+// on in a new line where the panel is full
+float MinerGUI::drawLanguagePanel(Gdiplus::Graphics& g, float x, float y) {
+    const float px = scaleF(1.0f), w = scaleF(SETTINGS_COLUMN);
+    std::vector<std::string> codes{std::string()};
+    codes.insert(codes.end(), languagesOffered_.begin(), languagesOffered_.end());
+    std::vector<float> chipWidths;
+    for (const std::string& code : codes) chipWidths.push_back(K::buttonWidth(g, px, languageChipName(code)));
+    const bool later = languageChosen_ != languageAtStart_;
+    // a line for each language whose file names its translator
+    std::vector<std::wstring> lines;
+    for (size_t i = 0; i < languagesOffered_.size(); i++) {
+        if (!languagesBy_[i].empty()) {
+            lines.push_back(fill(tr(L"{0} \u2013 translation by {1}"),
+                                 {Lang::nameOf(languagesOffered_[i]), languagesBy_[i]}));
+        }
+    }
+    // the file of the language in use (a new choice has its own line), and what did not come from the server
+    if (later) lines.push_back(tr(L"Takes effect the next time Bedrock starts"));
+    else if (!languageAtStart_.empty() && !languageFileLine_.empty()) lines.push_back(languageFileLine_);
+    if (!languageFailedLine_.empty()) lines.push_back(languageFailedLine_);
+    // ...and last the way to a language Bedrock does not have yet
+    const std::wstring translate = tr(L"Translate Bedrock into your language");
+    const float translateW = (std::min)(K::textWidth(g, px, translate, K::Style::Small), w - scaleF(32));
+    const LanguageCard laid = languageCard(x, y, w, px, chipWidths, (int)lines.size(), translateW);
+    settingsPanel(g, px, Gdiplus::RectF(x, y, w, laid.height), K::Icon::Chat, tr(L"LANGUAGE"));
+    for (size_t i = 0; i < codes.size(); i++) {
+        const Gdiplus::RectF& chip = laid.chips[i];
+        K::button(g, px, chip.GetRight(), chip.Y + chip.Height / 2, languageChipName(codes[i]),
+                  {.w = chip.Width, .on = codes[i] == languageChosen_, .hover = hoverSettings_});
+    }
+    for (const SettingsHit& hit : laid.hits()) settingsHits_.push_back(hit);
+    float base = laid.linesTop + scaleF(11);
+    for (const std::wstring& line : lines) {
+        K::text(g, px, x + scaleF(16), base, K::cut(g, px, line, K::Style::Small, w - scaleF(32)), K::Style::Small,
+                COL_TEXT_FAINT);
+        base += scaleF(NOTE_LINE);
+    }
+    // faint like the lines above, underlined as a link is; lit under the pointer
+    const Gdiplus::RectF& link = laid.translate;
+    const bool hot = isHot(hoverSettings_, link);
+    if (hot) fillRoundRect(g, link, scaleF(R_CONTROL), COL_HOVER);
+    const float tx = link.X + scaleF(4), ly = link.Y + scaleF(3);
+    K::text(g, px, tx, ly + scaleF(11), K::cut(g, px, translate, K::Style::Small, w - scaleF(32)), K::Style::Small,
+            hot ? COL_TEXT_DIM : COL_TEXT_FAINT);
+    Gdiplus::SolidBrush rule(tint(hot ? COL_TEXT_DIM : COL_TEXT_FAINT, 120));
+    g.FillRectangle(&rule, tx, ly + scaleF(14), translateW, scaleF(1));
+    return y + laid.height;
+}
+
+// What takes a slider's click and wheel: its track and a little round it, so the knob at either end is easy to catch
+// (the click takes the 8 px off again)
+void MinerGUI::settingsSliderHit(const Gdiplus::RectF& track, float mid, int which) {
+    settingsHits_.push_back({Gdiplus::RectF(track.X - scaleF(8), mid - scaleF(12), track.Width + scaleF(16), scaleF(24)),
+                             4, which});
+}
+
+// WINDOW SIZE: what Ctrl + and Ctrl - set; a size the slider is dragged to is taken when it is let go - the
+// Settings are one of the windows it sizes, and would move under the pointer
+float MinerGUI::drawWindowSizePanel(Gdiplus::Graphics& g, float x, float y) {
+    const float px = scaleF(1.0f), w = scaleF(SETTINGS_COLUMN);
+    const Gdiplus::RectF card(x, y, w, settingsPanelHeight(px, SETTING_ROW));
+    const K::Head head = settingsPanel(g, px, card, K::Icon::Resize, tr(L"WINDOW SIZE"),
+                                       {.info = true, .hover = hoverSettings_});
+    settingsInfo(head.info, tr(L"Ctrl + and Ctrl - in the main window"));
+    const float mid = head.content + scaleF(SETTING_ROW) / 2;
+    const int shown = windowSizeDragged_ > 0 ? windowSizeDragged_ : uiScale_;
+    K::keyValue(g, px, x + scaleF(16), mid + scaleF(8.5f), std::to_wstring(shown), L"%");
+    // Default at the right, its room kept while it is not shown, so the track stays where it is
+    const wchar_t* words = tr(L"Default");
+    const float right = x + w - scaleF(16), from = x + scaleF(16 + 84);
+    const float to = right - K::buttonWidth(g, px, words) - scaleF(20);
+    const K::SliderPlaces places = K::slider(g, px, from, mid, to - from, WindowSize::onSlider(shown),
+                                             {.held = settingsDrag_ == SLIDE_WINDOW, .hover = hoverSettings_});
+    settingsSliderHit(places.track, mid, SLIDE_WINDOW);
+    if (shown != defaultUiScale()) {
+        settingsHits_.push_back({K::button(g, px, right, mid, words, {.hover = hoverSettings_}), 13, 0});
+    }
+    return card.GetBottom();
+}
+
+// SCAN: a sound when a match is a target ore, and the sound itself - the ping, or a file of one's own
+float MinerGUI::drawScanPanel(Gdiplus::Graphics& g, float x, float y) {
+    const float px = scaleF(1.0f), w = scaleF(SETTINGS_COLUMN);
+    const bool second = !targetSoundName_.empty() || targetSoundFault_ != 0;
+    const Gdiplus::RectF card(x, y, w, settingsPanelHeight(px, SETTING_ROW + (second ? SECOND_LINE : 0.0f)));
+    const K::Head head = settingsPanel(g, px, card, K::Icon::Target, tr(L"SCAN"));
+    const Gdiplus::RectF row(x, head.content, w, scaleF(SETTING_ROW));
+    drawTargetSoundRow(g, row, row.GetRight() - scaleF(16 + 34 + 16));   // before the row: its buttons first
+    drawSettingRow(g, row, tr(L"Play a sound for target ores"), targetPingOn_, 18);
+    return card.GetBottom();
+}
+
+// General's two columns; gives back how far down they reach
+float MinerGUI::drawGeneralPage(Gdiplus::Graphics& g, float x, float top) {
+    const float px = scaleF(1.0f), gap = scaleF(PANEL_GAP);
+    float left = top;
+    if (launcherStartAvailable_) left = drawStartPanel(g, x, left) + gap;
+    if (rockShareAvailable_ || refineryShareAvailable_) left = drawSharingPanel(g, x, left) + gap;
+    if (!languagesOffered_.empty()) left = drawLanguagePanel(g, x, left) + gap;
+    const float x2 = x + scaleF(SETTINGS_COLUMN) + gap;
+    float right = drawWindowSizePanel(g, x2, top) + gap;
+    right = drawScanPanel(g, x2, right) + gap;
+    const Gdiplus::RectF help(x2, right, scaleF(SETTINGS_COLUMN), settingsPanelHeight(px, SETTING_ROW));
+    explainedRow(g, help);
+    return (std::max)(left - gap, help.GetBottom());
 }
 
 bool MinerGUI::clickExplainedOpenForShot() {
@@ -1110,6 +1317,8 @@ void MinerGUI::paintSettings(HDC hdc) {
         Gdiplus::SolidBrush bgBrush(COL_BG);
         g.FillRectangle(&bgBrush, 0.0f, 0.0f, (float)cw, (float)ch);
         settingsHits_.clear();
+        settingsHint_.clear();
+        float reaches = 0;   // how far down the page's panels go (leastPageHeight)
 
         Gdiplus::Font markFont(&markFamily(), fontPixels(scaleF(21)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
         Gdiplus::Font subFont(&textFamily(), fontPixels(scaleF(9)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
@@ -1271,157 +1480,7 @@ void MinerGUI::paintSettings(HDC hdc) {
         const float colW = scaleF(488), colGap = scaleF(16);
         const float col2X = leftX + colW + colGap;
 
-        // ---- General ----
-        if (settingsPage_ == PAGE_GENERAL) {
-            float y = top;
-            if (launcherStartAvailable_) {
-                const float h = scaleF(98) + (launcherStartNote_.empty() ? 0.0f : scaleF(22));
-                card(Gdiplus::RectF(leftX, y, colW, h));
-                cardHead(leftX, y, colW, tr(L"START"), nullptr);
-                tickRow(Gdiplus::RectF(leftX + scaleF(12), y + scaleF(38), colW - scaleF(24), scaleF(46)), launcherStartOn_,
-                        tr(L"Start Bedrock with the RSI Launcher"),
-                        tr(L"From Windows start, Bedrock waits without a window and opens with the launcher"), 11, true);
-                if (!launcherStartNote_.empty()) {
-                    Gdiplus::SolidBrush red(COL_RED);
-                    g.DrawString(shownW(launcherStartNote_).c_str(), -1, &noteFont,
-                                 Gdiplus::RectF(leftX + scaleF(16), y + scaleF(92), colW - scaleF(32), scaleF(16)), &oneLine,
-                                 &red);
-                }
-                y += h + colGap;
-            }
-            if (rockShareAvailable_ || refineryShareAvailable_) {
-                const int rows = (rockShareAvailable_ ? 1 : 0) + (refineryShareAvailable_ ? 1 : 0);
-                const float h = scaleF(38) + rows * scaleF(40) + scaleF(8);
-                card(Gdiplus::RectF(leftX, y, colW, h));
-                cardHead(leftX, y, colW, tr(L"SHARING"), nullptr);
-                float ry = y + scaleF(38);
-                if (rockShareAvailable_) {
-                    tickRow(Gdiplus::RectF(leftX + scaleF(12), ry, colW - scaleF(24), scaleF(34)), rockShareOn_,
-                            tr(L"Share rock scans"), std::wstring(), 9, true);
-                    ry += scaleF(40);
-                }
-                if (refineryShareAvailable_) {
-                    tickRow(Gdiplus::RectF(leftX + scaleF(12), ry, colW - scaleF(24), scaleF(34)), refineryShareOn_,
-                            tr(L"Share refinery workloads"), std::wstring(), 12, true);
-                }
-                y += h + colGap;
-            }
-            // the languages there are files for and the server's, English first,
-            // each in its own words; the chips go on in a new line where the card
-            // is full
-            if (!languagesOffered_.empty()) {
-                std::vector<std::string> codes{std::string()};
-                codes.insert(codes.end(), languagesOffered_.begin(), languagesOffered_.end());
-                std::vector<float> chipWidths;
-                for (const std::string& code : codes) {
-                    chipWidths.push_back(widthOf(languageChipName(code), chipFont) + scaleF(18));
-                }
-                const bool later = languageChosen_ != languageAtStart_;
-                // a line for each language whose file names its translator
-                std::vector<std::wstring> thanks;
-                for (size_t i = 0; i < languagesOffered_.size(); i++) {
-                    if (!languagesBy_[i].empty()) {
-                        thanks.push_back(fill(tr(L"{0} \u2013 translation by {1}"),
-                                              {Lang::nameOf(languagesOffered_[i]), languagesBy_[i]}));
-                    }
-                }
-                // the file of the language in use (a new choice has its own line)
-                const bool dated = !later && !languageAtStart_.empty() && !languageFileLine_.empty();
-                // ...and last the way to a language Bedrock does not have yet
-                const std::wstring translate = tr(L"Translate Bedrock into your language");
-                const float translateW = (std::min)(lineWidth(g, translate, noteFont), colW - scaleF(32));
-                const int lines = (int)thanks.size() + (later || dated ? 1 : 0) + (languageFailedLine_.empty() ? 0 : 1);
-                const LanguageCard laid =
-                    languageCard(leftX, y, colW, scaleF(1), chipWidths, lines, translateW);
-                card(Gdiplus::RectF(leftX, y, colW, laid.height));
-                cardHead(leftX, y, colW, tr(L"LANGUAGE"), nullptr);
-                for (size_t i = 0; i < codes.size(); i++) {
-                    const bool on = codes[i] == languageChosen_;
-                    const std::wstring name = languageChipName(codes[i]);
-                    drawButton(g, laid.chips[i], name.c_str(), chipFont,
-                               on ? ButtonKind::Selected : ButtonKind::Secondary, isHot(hoverSettings_, laid.chips[i]),
-                               scaleF(R_CONTROL));
-                }
-                for (const SettingsHit& hit : laid.hits()) settingsHits_.push_back(hit);
-                float ty = laid.linesTop;
-                for (const std::wstring& line : thanks) {
-                    g.DrawString(line.c_str(), -1, &noteFont,
-                                 Gdiplus::RectF(leftX + scaleF(16), ty, colW - scaleF(32), scaleF(16)), &oneLine,
-                                 &faintBrush);
-                    ty += scaleF(20);
-                }
-                if (later) {
-                    g.DrawString(tr(L"Takes effect the next time Bedrock starts"), -1, &noteFont,
-                                 Gdiplus::RectF(leftX + scaleF(16), ty, colW - scaleF(32), scaleF(16)),
-                                 &oneLine, &faintBrush);
-                }
-                if (dated) {
-                    g.DrawString(languageFileLine_.c_str(), -1, &noteFont,
-                                 Gdiplus::RectF(leftX + scaleF(16), ty, colW - scaleF(32), scaleF(16)), &oneLine,
-                                 &faintBrush);
-                }
-                if (!languageFailedLine_.empty()) {
-                    g.DrawString(languageFailedLine_.c_str(), -1, &noteFont,
-                                 Gdiplus::RectF(leftX + scaleF(16), ty + (later || dated ? scaleF(20) : 0),
-                                                colW - scaleF(32), scaleF(16)),
-                                 &oneLine, &faintBrush);
-                }
-                // faint like the lines above, underlined under its letters as
-                // a link is; lit under the pointer
-                const Gdiplus::RectF& link = laid.translate;
-                const bool hot = isHot(hoverSettings_, link);
-                if (hot) fillRoundRect(g, link, scaleF(R_CONTROL), COL_HOVER);
-                const float tx = link.X + scaleF(4), ly = link.Y + scaleF(3);
-                g.DrawString(translate.c_str(), -1, &noteFont, Gdiplus::RectF(tx, ly, colW - scaleF(32), scaleF(16)),
-                             &oneLine, hot ? &dimBrush : &faintBrush);
-                // (from the first letter to the last as drawn: MeasureString's
-                // width runs on past them, the further the longer the line)
-                const Gdiplus::PointF at(tx, ly);
-                const float from = typedCaretX(g, translate, 0, noteFont, at, &oneLine);
-                const float to = (std::min)(typedCaretX(g, translate, translate.size(), noteFont, at, &oneLine),
-                                            tx + colW - scaleF(32));
-                Gdiplus::SolidBrush rule(tint(hot ? COL_TEXT_DIM : COL_TEXT_FAINT, 120));
-                if (to > from) g.FillRectangle(&rule, from, ly + scaleF(14), to - from, scaleF(1));
-            }
-            // the size of Bedrock's windows: what Ctrl + and Ctrl - set, on a
-            // slider as the overlay's sizes are; a size it is dragged to is
-            // taken when it is let go - the Settings are one of the windows
-            // it sizes, and would move under the pointer
-            {
-                const float y2 = top;
-                card(Gdiplus::RectF(col2X, y2, colW, scaleF(84)));
-                cardHead(col2X, y2, colW, tr(L"WINDOW SIZE"), tr(L"Ctrl + and Ctrl - in the main window"));
-                const int shownSize = windowSizeDragged_ > 0 ? windowSizeDragged_ : uiScale_;
-                // Default at the right, its room kept while it is not shown,
-                // so the track stays where it is when it comes and goes
-                const wchar_t* words = tr(L"Default");
-                const float backW = widthOf(words, chipFont) + scaleF(24);
-                const float sy = y2 + scaleF(42);
-                wchar_t figure[16];
-                std::swprintf(figure, 16, L"%d %%", shownSize);
-                sliderIn(col2X + scaleF(16), colW - scaleF(32) - backW - scaleF(12), 0.0f, SLIDE_WINDOW, nullptr, sy,
-                         WindowSize::onSlider(shownSize), figure, nullptr, COL_TEXT);
-                if (shownSize != defaultUiScale()) {
-                    const Gdiplus::RectF back(col2X + colW - scaleF(16) - backW, sy - scaleF(2), backW, scaleF(26));
-                    drawButton(g, back, words, chipFont, ButtonKind::Ghost, isHot(hoverSettings_, back), scaleF(R_CONTROL));
-                    settingsHits_.push_back({back, 13, 0});
-                }
-            }
-            // the scan, under it: a sound when a match is a target ore, and
-            // under the box the sound itself - the ping, or a file of one's own
-            {
-                const float y3 = top + scaleF(84) + colGap;
-                card(Gdiplus::RectF(col2X, y3, colW, scaleF(38) + scaleF(40) + scaleF(34) + scaleF(8)));
-                cardHead(col2X, y3, colW, tr(L"SCAN"), nullptr);
-                tickRow(Gdiplus::RectF(col2X + scaleF(12), y3 + scaleF(38), colW - scaleF(24), scaleF(34)), targetPingOn_,
-                        tr(L"Play a sound for target ores"), std::wstring(), 18, true);
-                drawTargetSoundRow(g, Gdiplus::RectF(col2X + scaleF(12), y3 + scaleF(80), colW - scaleF(24), scaleF(26)),
-                                   chipFont, labelFont);
-            }
-            // ...and under it the way back to Bedrock explained, the tour a new install opens with
-            explainedRow(g, Gdiplus::RectF(col2X, top + scaleF(84) + colGap + scaleF(120) + colGap, colW, scaleF(98)),
-                         rowTitleFont, labelFont, chipFont);
-        }
+        if (settingsPage_ == PAGE_GENERAL) reaches = drawGeneralPage(g, leftX, top);
 
         // ---- Star Citizen: what Bedrock may change in the game's files ----
         if (settingsPage_ == PAGE_GAME) {
@@ -1848,6 +1907,13 @@ void MinerGUI::paintSettings(HDC hdc) {
                              Gdiplus::RectF(rightX, (float)ch - scaleF(30), rightW, scaleF(28)), nullptr, &cautionBrush);
             }
         }
+        drawSettingsHint(g, (float)cw, (float)ch);
+        // a page that holds more than the window shows grows and scrolls: painted once more at its height
+        const int needs = reaches > 0 ? (int)std::ceil(reaches + scaleF(PANEL_GAP)) : 0;
+        if (needs != settingsPageNeeds_) {
+            settingsPageNeeds_ = needs;
+            InvalidateRect(settings_, nullptr, FALSE);
+        }
     }
     showPage(hdc, memDC, paged);
     SelectObject(memDC, oldBitmap);
@@ -2013,6 +2079,8 @@ LRESULT MinerGUI::handleSettingsMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPA
                         break;
                     case HIT_PASSPHRASE:
                         passphraseClick(hwnd, px);
+                        break;
+                    case HIT_INFO:
                         break;
                 }
                 InvalidateRect(hwnd, nullptr, FALSE);
