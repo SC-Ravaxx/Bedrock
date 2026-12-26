@@ -36,6 +36,11 @@ constexpr const char* ICON_CLOSE = "M3.8 3.8l8.4 8.4M12.2 3.8l-8.4 8.4";
 constexpr const char* ICON_KEYBOARD = "M3 3.6H13A1.6 1.6 0 0 1 14.6 5.2V10.8A1.6 1.6 0 0 1 13 12.4H3A1.6 1.6 0 0 1 "
                                       "1.4 10.8V5.2A1.6 1.6 0 0 1 3 3.6ZM4 6.4v.1M6.7 6.4v.1M9.4 6.4v.1M12 6.4v.1M5 "
                                       "9.6h6";
+constexpr const char* ICON_HEART = "M8 13.6C4 10.9 2 8.7 2 6.3a3 3 0 0 1 6-.8 3 3 0 0 1 6 .8c0 2.4-2 4.6-6 7.3Z";
+constexpr const char* ICON_COPY = "M6.8 5.4H12.4A1.4 1.4 0 0 1 13.8 6.8V12.4A1.4 1.4 0 0 1 12.4 13.8H6.8A1.4 1.4 0 0 "
+                                  "1 5.4 12.4V6.8A1.4 1.4 0 0 1 6.8 5.4ZM3.4 10.6H2.2V2.2h8.4v1.2";
+constexpr const char* ICON_OPEN = "M9.4 2.4h4.2v4.2M13.6 2.4L7.6 8.4M11.8 9.4v4.2H2.4V4.2h4.2";
+constexpr const char* ICON_COMMIT = "M5 8a3 3 0 1 1 6 0a3 3 0 1 1-6 0ZM1.6 8H5M11 8h3.4";
 
 // A part of a sentence: words in one style, or a key drawn as a cap. `gap` px before it on the same line
 struct Piece {
@@ -322,125 +327,118 @@ void MinerGUI::showAbout(bool on) {
 // Who to tell when it reads wrong, and where to put something if it earned it.
 // Two lines on it can be clicked; everything else closes it.
 void MinerGUI::drawAboutCard(Gdiplus::Graphics& g, int cw, int ch) {
-    Gdiplus::Font markFont(&markFamily(), scaleF(Type::TITLE), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font groupFont(&textFamily(), scaleF(Type::LABEL), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-    Gdiplus::Font linkFont(&markFamily(), scaleF(Type::STRONG), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font textFont(&textFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font subFont(&textFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::SolidBrush textBrush(COL_TEXT);
-    Gdiplus::SolidBrush dimBrush(COL_TEXT_DIM);
-    Gdiplus::SolidBrush faintBrush(COL_TEXT_FAINT);
-    Gdiplus::SolidBrush accentBrush(COL_ACCENT);
-    Gdiplus::StringFormat rightAlign;
-    rightAlign.SetAlignment(Gdiplus::StringAlignmentFar);
-
     // what is behind is frosted by the caller before this is drawn
+    const float px = scaleF(1.0f);
+    const float cardX = (float)scale(MARGIN) - scaleF(6);
+    const float cardW = (float)cw - 2 * (float)scale(MARGIN) + scaleF(12);
+    const float cardY = (float)scale(52);
+    const float left = cardX + scaleF(20);
+    const float room = cardW - scaleF(40);
+    const float panelX = cardX + scaleF(CARD_INSET);
+    const float panelW = cardW - 2 * scaleF(CARD_INSET);
+    const float textX = panelX + scaleF(K::PANEL_PAD);
+    const float textRight = panelX + panelW - scaleF(K::PANEL_PAD);
 
-    // The name, then three parts - each a label and a pane round what it
-    // says - then the foot. What is on each pane is counted where it is
-    // drawn, below; these are the same figures. A pane that opens with a
-    // link starts closer to its top: the link's own line has air above the
-    // letters, and at the same padding as the others its words sit low.
-    const float M = (float)scale(MARGIN);
-    const float paneA = 7 + 24 + 2 * 16 + 11;
-    const float paneB = 7 + 24 + 3 * 16 + 11;
-    const float wanted = scaleF(64 + 2 * 18 + paneA + paneB + 14 + 14 + 42);
-    Gdiplus::RectF card(M - scaleF(6), (float)scale(52), (float)cw - 2 * M + scaleF(12),
-                        (std::min)(wanted, (float)ch - (float)scale(104)));
-    glassSheet(g, card, scaleF(R_CARD), scaleF(18));
-
-    const float left = card.X + scaleF(16);
-    const float right = card.GetRight() - scaleF(16);
-    const float width = right - left;
-    float y = card.Y + scaleF(14);
-
-    g.DrawString(L"Bedrock", -1, &markFont, Gdiplus::PointF(left, y), &textBrush);
-    g.DrawString(tr(L"Click anywhere to close"), -1, &subFont,
-                 Gdiplus::RectF(left, y + scaleF(8), width, scaleF(16)), &rightAlign, &faintBrush);
-    y += scaleF(26);
-    g.DrawString(fill(tr(L"Version {0}  ·  commit {1}  ·  Mining companion for Star Citizen"),
-                      {BEDROCK_VERSION_W, BEDROCK_GIT_SHORT_W})
-                     .c_str(),
-                 -1, &subFont, Gdiplus::PointF(left, y), &dimBrush);
-    y += scaleF(24);
-
-    // Each part lies on a pane of its own, a breath lighter than the glass,
-    // so the card reads as three things rather than one run of lines. What
-    // is on a pane is set in from its edge.
-    const float inner = left + scaleF(12);
-    auto group = [&](const wchar_t* name, float paneHeight, float padTop) {
-        g.DrawString(name, -1, &groupFont, Gdiplus::PointF(left, y), &faintBrush);
-        y += scaleF(18);
-        fillRoundRect(g, Gdiplus::RectF(left, y, width, scaleF(paneHeight)), scaleF(R_CONTROL),
-                      tint(COL_TEXT, 10));
-        const float paneBottom = y + scaleF(paneHeight);
-        y += scaleF(padTop);
-        return paneBottom;
+    // The two sections, a panel each: its link with what a click on it does, then what it is for
+    struct Part {
+        const wchar_t* title;
+        K::Sign icon;
+        const wchar_t* link;
+        const wchar_t* place;
+        K::Sign actionIcon;
+        const wchar_t* action;
+        std::vector<const wchar_t*> lines;
     };
-    auto note = [&](const wchar_t* line) {
-        g.DrawString(line, -1, &textFont, Gdiplus::PointF(inner, y), &dimBrush);
-        y += scaleF(16);
+    const Part parts[] = {
+        {tr(L"BUG REPORTS AND IDEAS"), K::Icon::Discord, L".ravaxx", tr(L"Discord"),
+         aboutCopied_ ? K::Sign(K::Icon::Check) : K::Sign(ICON_COPY),
+         aboutCopied_ ? tr(L"Copied - Paste it into Discord") : tr(L"Click to copy"),
+         {tr(L"Please report wrong readings. Ctrl+Alt+S saves a snapshot to debug\\"),
+          tr(L"while the game runs, which makes the issue traceable.")}},
+        {tr(L"SUPPORT DEVELOPMENT"), ICON_HEART, L"ko-fi.com/ravaxx", nullptr, ICON_OPEN, tr(L"Click to open"),
+         {tr(L"Bedrock is free and will stay free, with no features held back. If you would"),
+          tr(L"like to support its development and the server it gets its updates from, a"),
+          tr(L"tip jar is available. Entirely optional.")}},
     };
-    // A line that answers a click. Amber, because in this window amber is the
-    // colour of the thing you are meant to press.
-    auto link = [&](const wchar_t* label, const wchar_t* tail, bool done) -> Gdiplus::RectF {
-        Gdiplus::RectF measured;
-        g.MeasureString(label, -1, &linkFont, Gdiplus::PointF(0, 0), &measured);
-        // (in a phone's picture the words alone: the clipboard and the
-        // browser are the PC's)
-        if (phonePainting_) {
-            g.DrawString(label, -1, &linkFont, Gdiplus::PointF(inner, y), &textBrush);
-            if (tail) {
-                g.DrawString(tail, -1, &subFont, Gdiplus::PointF(inner + measured.Width + scaleF(8), y + scaleF(3)),
-                             &faintBrush);
-            }
-            y += scaleF(24);
-            return Gdiplus::RectF();
+
+    // Laid out first, as a translated line may take two
+    auto lines = [&](const std::vector<const wchar_t*>& words, K::Style style, const Gdiplus::Color& colour,
+                     float wide, int& count) {
+        std::vector<Sentence> out;
+        count = 0;
+        for (const wchar_t* line : words) {
+            out.push_back(layOut(g, px, {{line, style, colour}}, wide));
+            count += out.back().lines;
         }
-        Gdiplus::RectF hit(inner - scaleF(4), y - scaleF(3), measured.Width + scaleF(8), scaleF(22));
-        if (isHot(hoverMain_, hit)) fillRoundRect(g, hit, scaleF(R_CONTROL), COL_HOVER);
-        g.DrawString(label, -1, &linkFont, Gdiplus::PointF(inner, y), &accentBrush);
-        // Underlined under the letters only - not the room GDI+ keeps either
-        // side of them, a sixth of the em - and softer than the words
-        const float pad = scaleF(13) / 6.0f;
-        Gdiplus::SolidBrush rule(tint(COL_ACCENT, 120));
-        g.FillRectangle(&rule, inner + pad, y + measured.Height - scaleF(2),
-                        measured.Width - 2 * pad, scaleF(1));
-        if (tail) {
-            g.DrawString(tail, -1, &subFont,
-                         Gdiplus::PointF(inner + measured.Width + scaleF(8), y + scaleF(3)),
-                         done ? &dimBrush : &faintBrush);
-        }
-        y += scaleF(24);
-        return hit;
+        return out;
     };
+    std::vector<std::vector<Sentence>> texts;
+    std::vector<float> partH;
+    float high = scaleF(98 + 46);
+    for (const Part& part : parts) {
+        int count = 0;
+        texts.push_back(lines(part.lines, K::Style::Body, COL_TEXT_DIM, textRight - textX, count));
+        partH.push_back(scaleF(K::HEAD_H + 1 + 30 + TEXT_LINE * (float)count + 12));
+        high += partH.back() + scaleF(PANEL_GAP);
+    }
+    int legalCount = 0;
+    const std::vector<Sentence> legal =
+        lines({tr(L"Unofficial. Not made by, endorsed by or affiliated with Cloud Imperium Games."),
+               tr(L"It reads the game the way you do: from the screen.")},
+              K::Style::Small, COL_TEXT_FAINT, room, legalCount);
+    high += scaleF(TEXT_LINE * (float)(legalCount - 2));
 
-    float paneBottom = group(tr(L"BUG REPORTS AND IDEAS"), paneA, 7);
-    const Gdiplus::RectF discord = link(L".ravaxx",
-                                        phonePainting_  ? tr(L"Discord")
-                                        : aboutCopied_ ? tr(L"Copied - Paste it into Discord")
-                                                       : tr(L"Discord · Click to copy"),
-                                        aboutCopied_);
-    if (!phonePainting_) aboutDiscordHit_ = discord;
-    note(tr(L"Please report wrong readings. Ctrl+Alt+S saves a snapshot to debug\\"));
-    note(tr(L"while the game runs, which makes the issue traceable."));
-    y = paneBottom + scaleF(14);
+    const float cardH = (std::min)(high, (float)ch - (float)scale(104));
+    K::panel(g, px, cardX, cardY, cardW, cardH, COL_BG, K::boxInk());
+    K::text(g, px * 22 / 13, left, cardY + scaleF(37), L"Bedrock", K::Style::Strong);
+    K::text(g, px, cardX + cardW - scaleF(24), cardY + scaleF(34), tr(L"Click anywhere to close"), K::Style::Small,
+            COL_TEXT_FAINT, K::Align::Right);
+    K::text(g, px, left, cardY + scaleF(57), tr(L"Mining companion for Star Citizen"), K::Style::Body, COL_TEXT_DIM);
+    const float facts = K::iconValue(g, px, left, cardY + scaleF(81), K::Icon::Tag,
+                                     fill(tr(L"Version {0}"), {BEDROCK_VERSION_W}));
+    K::iconValue(g, px, facts + scaleF(16), cardY + scaleF(81), ICON_COMMIT,
+                 fill(tr(L"commit {0}"), {BEDROCK_GIT_SHORT_W}));
 
-    paneBottom = group(tr(L"SUPPORT DEVELOPMENT"), paneB, 7);
-    const Gdiplus::RectF kofi = link(L"ko-fi.com/ravaxx", phonePainting_ ? nullptr : tr(L"Click to open"), false);
-    if (!phonePainting_) aboutKofiHit_ = kofi;
-    note(tr(L"Bedrock is free and will stay free, with no features held back. If you would"));
-    note(tr(L"like to support its development and the server it gets its updates from, a"));
-    note(tr(L"tip jar is available. Entirely optional."));
+    float y = cardY + scaleF(98);
+    for (size_t i = 0; i < std::size(parts); i++) {
+        const Part& part = parts[i];
+        K::panel(g, px, panelX, y, panelW, partH[i]);
+        const float top = K::panelHead(g, px, panelX, y, panelW, part.icon, part.title).content;
+        const float base = top + scaleF(22);
+        // (in a phone's picture the words alone: the clipboard and the browser are the PC's)
+        const Gdiplus::RectF hit(panelX + scaleF(12), top + scaleF(6), panelW - scaleF(24), scaleF(22));
+        if (!phonePainting_ && isHot(hoverMain_, hit)) fillRoundRect(g, hit, scaleF(R_CONTROL), COL_HOVER);
+        // Amber and underlined: in this window that is the thing to press
+        const float linkEnd = K::text(g, px, textX, base, part.link, K::Style::Strong,
+                                      phonePainting_ ? COL_TEXT : COL_ACCENT);
+        float actionX = textRight;
+        if (!phonePainting_) {
+            Gdiplus::SolidBrush underline(COL_ACCENT);
+            g.FillRectangle(&underline, textX, std::floor(top + scaleF(25)), linkEnd - textX,
+                            (std::max)(1.0f, std::floor(px)));
+            actionX -= K::iconValueWidth(g, px, part.action);
+            K::iconValue(g, px, actionX, base, part.actionIcon, part.action,
+                         i == 0 && aboutCopied_ ? COL_TEXT : COL_TEXT_DIM);
+        }
+        // "Discord" gives way to a long "Copied" in a translation
+        if (part.place && linkEnd + scaleF(20) + K::textWidth(g, px, part.place, K::Style::Small) <= actionX) {
+            K::text(g, px, linkEnd + scaleF(12), base, part.place, K::Style::Small, COL_TEXT_DIM);
+        }
+        if (!phonePainting_) (i == 0 ? aboutDiscordHit_ : aboutKofiHit_) = hit;
+        float line = top + scaleF(46);
+        for (const Sentence& sentence : texts[i]) {
+            drawSentence(g, px, sentence, textX, line, scaleF(TEXT_LINE), textRight - textX);
+            line += scaleF(TEXT_LINE * (float)sentence.lines);
+        }
+        y += partH[i] + scaleF(PANEL_GAP);
+    }
 
-    // The footer of the card, at its foot rather than after the text, so the
-    // disclaimer sits where a disclaimer belongs
-    const float fy = card.GetBottom() - scaleF(34);
-    hairline(g, left, fy - scaleF(8), right);
-    g.DrawString(tr(L"Unofficial. Not made by, endorsed by or affiliated with Cloud Imperium Games."),
-                 -1, &subFont, Gdiplus::PointF(left, fy), &faintBrush);
-    g.DrawString(tr(L"It reads the game the way you do: from the screen."),
-                 -1, &subFont, Gdiplus::PointF(left, fy + scaleF(14)), &faintBrush);
+    // The disclaimer under the panels
+    float line = y + scaleF(17);
+    for (const Sentence& sentence : legal) {
+        drawSentence(g, px, sentence, left, line, scaleF(TEXT_LINE), room);
+        line += scaleF(TEXT_LINE * (float)sentence.lines);
+    }
 }
 
 void MinerGUI::showBackup(bool on) {

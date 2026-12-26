@@ -2344,7 +2344,13 @@ Enter
 Game data 5.0	Spieldaten 5.0
 
 # src/gui/InfoCards.cpp  MinerGUI::drawAboutCard
-Version {0}  ·  commit {1}  ·  Mining companion for Star Citizen	Version {0}  ·  Commit {1}  ·  Bergbau-Begleiter für Star Citizen
+Mining companion for Star Citizen	Bergbau-Begleiter für Star Citizen
+
+# src/gui/InfoCards.cpp  MinerGUI::drawAboutCard
+Version {0}	Version {0}
+
+# src/gui/InfoCards.cpp  MinerGUI::drawAboutCard
+commit {0}	Commit {0}
 
 # src/gui/InfoCards.cpp  MinerGUI::drawAboutCard
 BUG REPORTS AND IDEAS	FEHLERBERICHTE UND IDEEN
@@ -2356,7 +2362,7 @@ Discord
 Copied - Paste it into Discord	Kopiert - In Discord einfügen
 
 # src/gui/InfoCards.cpp  MinerGUI::drawAboutCard
-Discord · Click to copy	Discord · Klicken zum Kopieren
+Click to copy	Klicken zum Kopieren
 
 # src/gui/InfoCards.cpp  MinerGUI::drawAboutCard
 Please report wrong readings. Ctrl+Alt+S saves a snapshot to debug\\	Bitte falsche Messwerte melden. Ctrl+Alt+S speichert einen Snapshot in debug\\
