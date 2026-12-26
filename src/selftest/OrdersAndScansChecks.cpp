@@ -701,6 +701,17 @@ void checkOrdersAndRockScans(bool& allPassed) {
 void checkFeedbackMessage(bool& allPassed) {
     // A player's message from the Feedback page, as the service
     // takes it (Feedback.h; server/refinery/README.md, "Feedback")
+    // The Feedback page shows what goes with a message on chips, one for each part of the line
+    {
+        using SCMiner::MinerGUI;
+        using Words = std::vector<std::wstring>;
+        allPassed &= check(
+            MinerGUI::sentWithChips(L"Sent with it: Bedrock 3.3.0") == Words{L"Bedrock 3.3.0"} &&
+                MinerGUI::sentWithChips(L"Mitgeschickt: Bedrock 3.3.0  \u00B7  Star Citizen 4.10.3  \u00B7  Debug-Ordner") ==
+                    Words{L"Bedrock 3.3.0", L"Star Citizen 4.10.3", L"Debug-Ordner"},
+            "the Feedback page's chips are the parts of the line that goes with a message, without its lead");
+    }
+
     {
         namespace F = SCMiner::Feedback;
         const std::string typed = "  The \"rock panel\" reads C:\\ nothing.\r\nSince 4.10.3 \xC3\xA4hnlich.\t(MOLE)\n\n ";

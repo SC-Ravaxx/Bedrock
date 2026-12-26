@@ -277,6 +277,7 @@ void checkBackup(bool& allPassed);
 void checkCraftingCards(bool& allPassed);
 void checkNotes(bool& allPassed);
 void checkNotesLook(bool& allPassed);
+void checkKeyCardSentences(bool& allPassed);   // the keys card's caps in sentences (GuiChecks.cpp)
 void checkOverlayInCaptures(bool& allPassed);
 // the overlay dragged across the border of two screens of different scale (OverlayScreens.h; GuiChecks.cpp)
 void checkOverlayScreens(bool& allPassed);

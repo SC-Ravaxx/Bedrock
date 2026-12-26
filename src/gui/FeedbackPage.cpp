@@ -1,10 +1,12 @@
 // The Feedback page of the main window, the Community page's second tab:
 // typing the message and the name, the debug folder, sending, and drawing
 // the page under the tabs.
-#include "GuiInternal.h"
+#include "Cockpit.h"
 #include "Lang.h"
 
 namespace SCMiner {
+
+namespace K = cockpit;
 
 // ---- the Feedback page ------------------------------------------------------
 // A message for the developer, and who it is from: two fields the window
@@ -412,75 +414,57 @@ bool MinerGUI::feedbackKey(HWND hwnd, WPARAM key) {
     return true;
 }
 
+std::vector<std::wstring> MinerGUI::sentWithChips(const std::wstring& line) {
+    const std::wstring between = L"  \u00B7  ";
+    std::vector<std::wstring> chips;
+    size_t from = 0;
+    for (size_t at = line.find(between); at != std::wstring::npos; at = line.find(between, from)) {
+        chips.push_back(line.substr(from, at - from));
+        from = at + between.size();
+    }
+    chips.push_back(line.substr(from));
+    // the first without its lead, "Sent with it: ", in whatever language: the panel's head says that
+    const size_t name = chips.front().find(L"Bedrock");
+    if (name != std::wstring::npos) chips.front().erase(0, name);
+    return chips;
+}
+
+// The page under the Community page's tabs, as its approved sheet has it (dichte\loadout_feedback_cockpit): the
+// message and the name on one panel, what goes with them on a second, Send under both. Places in px at 100 % from each
+// panel's top
 void MinerGUI::drawFeedbackPage(Gdiplus::Graphics& g, int cw, int ch) {
-    Gdiplus::Font labelFont(&textFamily(), scaleF(Type::LABEL), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+    (void)ch;
     Gdiplus::Font textFont(&textFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font buttonFont(&markFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font smallFont(&textFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font countFont(&numeralFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     Gdiplus::SolidBrush textBrush(COL_TEXT);
-    Gdiplus::SolidBrush dimBrush(COL_TEXT_DIM);
     Gdiplus::SolidBrush faintBrush(COL_TEXT_FAINT);
     Gdiplus::SolidBrush markBrush(tint(COL_ACCENT, 77));
     Gdiplus::StringFormat typedLine;   // (a typed space moves the caret on)
     typedLine.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap | Gdiplus::StringFormatFlagsMeasureTrailingSpaces);
-    Gdiplus::StringFormat lines;       // a text fitLines broke: as it is
-    Gdiplus::StringFormat centred;
-    centred.SetAlignment(Gdiplus::StringAlignmentCenter);
-    centred.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-    centred.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-    Gdiplus::StringFormat rightLine;
-    rightLine.SetAlignment(Gdiplus::StringAlignmentFar);
-    rightLine.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
 
     const float px = scaleF(1.0f);
     const float M = (float)scale(MARGIN);
-    const float cardX = M - scaleF(6), cardW = (float)cw - 2 * M + scaleF(12);
-    const float left = M + scaleF(6), right = (float)cw - M - scaleF(6), wide = right - left;
+    const float panelX = M - scaleF(6), panelW = (float)cw - 2 * M + scaleF(12);
+    const float left = panelX + scaleF(K::PANEL_PAD), wide = panelW - 2 * scaleF(K::PANEL_PAD);
+    const float right = left + wide;
     const float radius = scaleF(R_CONTROL);
     const float top = (float)scale(LY_COMMUNITY);   // under the Community page's tabs
     const float pitch = feedbackPitch();
-    // how tall a text fitLines broke stands
-    const auto heightOf = [&](const Fitted& fit, const Gdiplus::Font& font) {
-        Gdiplus::RectF all;
-        g.MeasureString(fit.text.c_str(), -1, &font, Gdiplus::RectF(0, 0, 100000.0f, 100000.0f), &all);
-        return std::ceil(all.Height);
-    };
+    const Gdiplus::Font smallFont = K::font(K::Style::Small, px);
 
-    // ---- where everything goes: the card ends under its button
-    fbTextRect_ = Gdiplus::RectF(left, top + scaleF(26), wide, FEEDBACK_ROWS * pitch + 2 * scaleF(8));
-    const float nameLabelY = fbTextRect_.GetBottom() + scaleF(14);
-    fbNameRect_ = Gdiplus::RectF(left, nameLabelY + scaleF(16), wide, scaleF(28));
-    // the debug folder's tick under the name, as wide as its words: a quiet
-    // button carrying its box, as Settings has for the rock scans
-    const wchar_t* tickWords = tr(L"Attach debug folder");
-    const float boxS = scaleF(11), boxPad = scaleF(10);
-    fbTickRect_ = Gdiplus::RectF(left, fbNameRect_.GetBottom() + scaleF(12),
-                                 std::ceil(boxPad + boxS + scaleF(7) + lineWidth(g, tickWords, buttonFont) + boxPad),
-                                 scaleF(28));
-    // what goes along with a message, broken where its parts meet (a few
-    // pixels short of the room: fitLines' note on 110 %) - its room the
-    // line's with the debug folder, for Send to stay put when the tick changes
-    const Fitted along = fitLines(g, shownW(Feedback::sentWith(BEDROCK_VERSION, fbGame_, fbInstallSent_, fbAttach_)),
-                                  smallFont, wide - scaleF(4));
-    const Fitted alongMost = fitLines(g, shownW(Feedback::sentWith(BEDROCK_VERSION, fbGame_, fbInstallSent_, true)),
-                                      smallFont, wide - scaleF(4));
-    const float alongY = fbTickRect_.GetBottom() + scaleF(12), alongH = heightOf(alongMost, smallFont);
-    fbSendRect_ = Gdiplus::RectF(left, alongY + alongH + scaleF(12), scaleF(100), scaleF(30));
-    const Gdiplus::RectF card(cardX, top, cardW, fbSendRect_.GetBottom() + scaleF(16) - top);
-    mainscanCard(g, card, px);
-
-    // ---- the message
-    g.DrawString(tr(L"MESSAGE"), -1, &labelFont, Gdiplus::PointF(left, top + scaleF(10)), &faintBrush);
+    // ---- the message and who it is from
+    fbTextRect_ = Gdiplus::RectF(left, top + scaleF(43), wide, FEEDBACK_ROWS * pitch + 2 * scaleF(8));
+    const float nameBase = fbTextRect_.GetBottom() + scaleF(19);
+    fbNameRect_ = Gdiplus::RectF(left, nameBase + scaleF(9), wide, scaleF(24));
+    const float messageH = fbNameRect_.GetBottom() + scaleF(14) - top;
+    K::panel(g, px, panelX, top, panelW, messageH);
     {
         // how much of its room is taken, once most of it is
         const size_t count = fbText_.text().size();
-        if (count * 10 >= Feedback::TEXT_MOST * 9) {
-            const std::wstring taken = formatNumber((int)count) + L" / " + formatNumber((int)Feedback::TEXT_MOST);
-            Gdiplus::SolidBrush countBrush(count >= Feedback::TEXT_MOST ? COL_YELLOW : COL_TEXT_FAINT);
-            g.DrawString(taken.c_str(), -1, &countFont, Gdiplus::RectF(left, top + scaleF(9), wide, scaleF(15)), &rightLine,
-                         &countBrush);
-        }
+        const bool nearFull = count * 10 >= Feedback::TEXT_MOST * 9;
+        K::panelHead(g, px, panelX, top, panelW, K::Icon::Pencil, tr(L"MESSAGE"),
+                     {.right = nearFull ? formatNumber((int)count) + L" / " + formatNumber((int)Feedback::TEXT_MOST)
+                                        : std::wstring(),
+                      .rightColour = count >= Feedback::TEXT_MOST ? COL_YELLOW : COL_TEXT_FAINT});
     }
     const bool typing = feedbackTyping();
     const float pad = lineLead(textFont);
@@ -554,7 +538,8 @@ void MinerGUI::drawFeedbackPage(Gdiplus::Graphics& g, int cw, int ch) {
     }
 
     // ---- the name
-    g.DrawString(tr(L"NAME  \u00B7  OPTIONAL"), -1, &labelFont, Gdiplus::PointF(left, nameLabelY), &faintBrush);
+    K::groupLabel(g, px, left, nameBase, tr(L"NAME"));
+    K::text(g, px, right, nameBase, tr(L"Optional"), K::Style::Small, COL_TEXT_FAINT, K::Align::Right);
     surface(2, fbNameRect_);
     {
         const Gdiplus::RectF inside = feedbackInside(2);
@@ -595,38 +580,55 @@ void MinerGUI::drawFeedbackPage(Gdiplus::Graphics& g, int cw, int ch) {
     }
     fbToCaret_ = false;
 
-    // ---- the debug folder's tick: locked, as the fields are, while a
-    // message is on its way
-    {
-        const bool hot = fbState_ != FeedbackState::Sending && isHot(hoverMain_, fbTickRect_);
-        drawButton(g, fbTickRect_, L"", buttonFont, ButtonKind::Secondary, hot, radius);
-        const Gdiplus::RectF box(fbTickRect_.X + boxPad, fbTickRect_.Y + (fbTickRect_.Height - boxS) / 2.0f, boxS, boxS);
-        const Gdiplus::PointF tick[3] = {
-            {scaleF(2.5f), scaleF(5.5f)}, {scaleF(4.5f), scaleF(8)}, {scaleF(8.5f), scaleF(3)}};
-        drawTickBox(g, box, scaleF(2), fbAttach_, hot, COL_ACCENT, scaleF(1.8f), tick);
-        Gdiplus::StringFormat middleLeft;
-        middleLeft.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-        middleLeft.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-        Gdiplus::SolidBrush ink(hot ? COL_TEXT : tint(COL_TEXT, 215));
-        g.DrawString(tickWords, -1, &buttonFont,
-                     Gdiplus::RectF(box.GetRight() + scaleF(7), fbTickRect_.Y, fbTickRect_.GetRight() - box.GetRight(),
-                                    fbTickRect_.Height),
-                     &middleLeft, &ink);
+    // ---- what goes with it: each thing on a chip - from the line the service's notes are made of, so what is shown
+    // and what is sent stay one. The panel's height counts the debug folder's chip, for Send to stay put when the
+    // switch changes
+    const bool sending = fbState_ == FeedbackState::Sending;
+    const float along = top + messageH + scaleF(8);
+    const std::vector<std::wstring> chips =
+        sentWithChips(shownW(Feedback::sentWith(BEDROCK_VERSION, fbGame_, fbInstallSent_, true)));
+    std::vector<Gdiplus::PointF> at;
+    float chipX = left, chipBase = scaleF(56);
+    for (const std::wstring& words : chips) {
+        const float chipW = K::chipWidth(g, px, words);
+        if (chipX > left && chipX + chipW > right) {
+            chipX = left;
+            chipBase += scaleF(26);
+        }
+        at.push_back({chipX, along + chipBase});
+        chipX += chipW + scaleF(6);
+    }
+    const float rule = along + chipBase + scaleF(16);
+    // what to do first where Bedrock read something wrong
+    const std::vector<std::wstring> hint = fittedRows(fitLines(
+        g, tr(L"For a wrong reading, press Ctrl+Alt+S in the game first, then send with the debug folder attached."),
+        smallFont, wide - scaleF(4)));
+    const float alongH = rule - along + scaleF(61 + 15 * (float)(hint.size() - 1));
+    K::panel(g, px, panelX, along, panelW, alongH);
+    K::panelHead(g, px, panelX, along, panelW, K::Icon::Document, tr(L"Sent with it"));
+    for (size_t i = 0; i < chips.size(); i++) {
+        if (i + 1 == chips.size() && !fbAttach_) continue;   // the debug folder's, its place kept
+        K::chip(g, px, at[i].X, at[i].Y, chips[i]);
+    }
+    K::rowRule(g, px, panelX, rule, panelW);
+    // the debug folder's switch, its whole row to press: locked, as the fields are, while a message is on its way
+    fbTickRect_ = Gdiplus::RectF(left, rule + scaleF(8), wide, scaleF(27));
+    K::text(g, px, left, rule + scaleF(25), tr(L"Attach debug folder"), K::Style::Strong);
+    K::toggle(g, px, right, rule + scaleF(21), fbAttach_,
+              {.off = sending, .hover = !sending && isHot(hoverMain_, fbTickRect_)});
+    float hintBase = rule + scaleF(49);
+    for (const std::wstring& line : hint) {
+        K::text(g, px, left, hintBase, line, K::Style::Small, COL_TEXT_DIM);
+        hintBase += scaleF(15);
     }
 
-    // ---- what goes along, Send, and what came of it
-    g.DrawString(along.text.c_str(), -1, &smallFont, Gdiplus::RectF(left, alongY, wide, alongH), &lines, &dimBrush);
-    const bool sending = fbState_ == FeedbackState::Sending;
+    // ---- Send, and what came of it
+    fbSendRect_ = Gdiplus::RectF(panelX, along + alongH + scaleF(8), scaleF(100), scaleF(30));
     const bool ready = !sending &&
                        Feedback::fault(Chars::toUtf8(fbText_.text()), Chars::toUtf8(fbName_.text())) == Feedback::Fault::None;
-    if (ready) {
-        drawButton(g, fbSendRect_, tr(L"Send"), buttonFont, ButtonKind::Primary, isHot(hoverMain_, fbSendRect_), radius);
-    } else {
-        // nothing to send, or one on its way: its outline, as Edit ship
-        // has without a ship
-        strokeRoundRect(g, fbSendRect_, radius, COL_BORDER);
-        g.DrawString(tr(L"Send"), -1, &buttonFont, fbSendRect_, &centred, &faintBrush);
-    }
+    // (nothing to send, or one on its way: its outline and a faint word)
+    K::primaryButton(g, px, fbSendRect_.GetRight(), fbSendRect_.Y + fbSendRect_.Height / 2, tr(L"Send"),
+                     {.w = fbSendRect_.Width, .h = 30, .off = !ready, .hover = hoverMain_});
     std::wstring state;
     Gdiplus::Color stateInk = COL_TEXT_DIM;
     if (sending) {
@@ -683,25 +685,13 @@ void MinerGUI::drawFeedbackPage(Gdiplus::Graphics& g, int cw, int ch) {
         // beside the button, on its middle; too long for one line there, the
         // state stands over what explains it
         const float stateX = fbSendRect_.GetRight() + scaleF(12), room = right - stateX;
-        const Fitted fit = fitLines(g, state, textFont, room - scaleF(4), L" - ");
-        const float stateH = heightOf(fit, textFont);
-        Gdiplus::SolidBrush stateBrush(stateInk);
-        g.DrawString(fit.text.c_str(), -1, &textFont,
-                     Gdiplus::RectF(stateX, std::round(fbSendRect_.Y + (fbSendRect_.Height - stateH) / 2), room, stateH), &lines,
-                     &stateBrush);
+        const std::vector<std::wstring> said = fittedRows(fitLines(g, state, textFont, room - scaleF(4), L" - "));
+        float base = fbSendRect_.Y + fbSendRect_.Height / 2 + scaleF(4.5f) - scaleF(8 * (float)(said.size() - 1));
+        for (const std::wstring& line : said) {
+            K::text(g, px, stateX, base, line, K::Style::Body, stateInk);
+            base += scaleF(16);
+        }
     }
-
-    // ---- under the card: what to do first where Bedrock read something wrong
-    const Fitted hint = fitLines(g, tr(L"For a wrong reading, press Ctrl+Alt+S in the game first, then send with the debug "
-                                    L"folder attached."),
-                                 smallFont, wide - scaleF(4));
-    // (its box reaches down to the page's foot rather than ending under the
-    // last line: at 110 % the Linux build sets 12.1 px as 12, and the two
-    // lines it measures come out a fraction short of Windows' two)
-    const float hintY = card.GetBottom() + scaleF(12);
-    g.DrawString(hint.text.c_str(), -1, &smallFont,
-                 Gdiplus::RectF(left, hintY, wide, (std::max)(heightOf(hint, smallFont), (float)ch - hintY)), &lines,
-                 &dimBrush);
 }
 
 }  // namespace SCMiner

@@ -7,7 +7,26 @@
 
 namespace selftest_detail {
 
+// The backup card's result: how many of each in words, no separator left over from the sentence they stood in
+static void checkBackupOutcome(bool& allPassed) {
+    using SCMiner::MinerGUI;
+    const auto none = MinerGUI::backedUpOutcome(7, 0, L"a.bedrock");
+    const auto one = MinerGUI::backedUpOutcome(1, 1, L"a.bedrock");
+    const auto three = MinerGUI::backedUpOutcome(7, 3, L"a.bedrock");
+    allPassed &= check(none.state == L"Backed up" && none.files == L"7 files" && none.blackbox.empty() &&
+                           one.files == L"1 file" && one.blackbox == L"1 Blackbox backup" &&
+                           three.blackbox == L"3 Blackbox backups" && three.file == L"a.bedrock" && three.lines.empty(),
+                       "the backup card counts the files and Blackbox backups a backup took");
+    const auto back = MinerGUI::restoredOutcome(2, L"aside\\x", 0, true, L"");
+    allPassed &= check(back.state == L"Restored" && back.files == L"2 files" && back.file.empty() &&
+                           back.lines == std::vector<std::wstring>{L"Previous data moved to aside\\x",
+                                                                   L"Blackbox backups already there",
+                                                                   L"Settings apply after restart"},
+                       "a restore says each thing on a line of its own, with no separator before it");
+}
+
 void checkBackup(bool& allPassed) {
+    checkBackupOutcome(allPassed);
     // --- A backup of everything the player has made: the format, and the
     //     paths it is allowed to write ---
     {

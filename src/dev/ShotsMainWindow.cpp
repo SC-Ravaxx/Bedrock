@@ -197,6 +197,12 @@ void ShotRun::shootMainCards() {
     gui.openBackupForShot();
     pump();
     shoot(gui.windowHandle(), "backup.png");
+    gui.backupResultForShot(false);
+    pump();
+    shoot(gui.windowHandle(), "backup_restored.png");
+    gui.backupResultForShot(true);
+    pump();
+    shoot(gui.windowHandle(), "backup_refused.png");
     // ...and shut again through the window's own click handler, so the
     // action row comes back the way it does for a player
     SendMessageW(gui.windowHandle(), WM_LBUTTONDOWN, 0, MAKELPARAM(4, 4));

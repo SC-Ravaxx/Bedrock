@@ -917,6 +917,20 @@ void ShotRun::shootRockView() {
         gui.showLoadoutForShot(true);
         pump();
         shoot(gui.windowHandle(), "loadout.png");
+        for (int mark = 1; mark <= 2; mark++) {
+            gui.pointAtInfoForShot(mark);
+            pump();
+            shoot(gui.windowHandle(), mark == 1 ? "loadout_info_crafted.png" : "loadout_info_modules.png");
+        }
+        SendMessageW(gui.windowHandle(), WM_MOUSELEAVE, 0, 0);
+        pump();
+        gui.pointAtInfoForShot(3);
+        pump();
+        shoot(gui.windowHandle(), "loadout_module_list.png");
+        gui.showLoadoutForShot(false);
+        gui.showLoadoutForShot(true);
+        SendMessageW(gui.windowHandle(), WM_MOUSELEAVE, 0, 0);
+        pump();
 
         // ...and a crafted figure typed into it, keystroke by keystroke
         // through the real message loop: a painted field can take the click,
@@ -1197,6 +1211,10 @@ void ShotRun::shootRockView() {
         gui.showPlacePickerForShot(true);
         pump();
         shoot(gui.windowHandle(), "places.png");
+        gui.pointAtInfoForShot(0);
+        pump();
+        shoot(gui.windowHandle(), "places_info.png");
+        SendMessageW(gui.windowHandle(), WM_MOUSELEAVE, 0, 0);
         gui.showPlacePickerForShot(false);
         pump();
 }

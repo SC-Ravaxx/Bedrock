@@ -1470,7 +1470,13 @@ Your data	Eigene Daten
 Click anywhere to close	Irgendwo klicken zum Schließen
 
 # src/gui/DataFiles.cpp  MinerGUI::drawBackupCard
-Notes, ships, shopping list, target ores, blueprint library and all Blackbox backups, saved to one file in a location of your choice.	Notizen, Schiffe, Einkaufsliste, Zielerze, Blueprint-Bibliothek und alle Blackbox-Backups, gespeichert in einer Datei an einem frei wählbaren Ort.
+Blueprint library	Blueprint-Bibliothek
+
+# src/gui/DataFiles.cpp  MinerGUI::drawBackupCard
+Blackbox backups	Blackbox-Backups
+
+# src/gui/DataFiles.cpp  MinerGUI::drawBackupCard
+Saved to one file in a location of your choice.	Gespeichert in einer Datei an einem frei wählbaren Ort.
 
 # src/gui/DataFiles.cpp  MinerGUI::drawBackupCard
 Back up	Sichern
@@ -1778,7 +1784,10 @@ MESSAGE	NACHRICHT
 What went wrong, or what is missing?	Was ist schiefgelaufen, oder was fehlt?
 
 # src/gui/FeedbackPage.cpp  MinerGUI::drawFeedbackPage
-NAME  ·  OPTIONAL	NAME  ·  OPTIONAL
+NAME	NAME
+
+# src/gui/FeedbackPage.cpp  MinerGUI::drawFeedbackPage
+Sent with it	Mitgeschickt
 
 # src/gui/FeedbackPage.cpp  MinerGUI::drawFeedbackPage
 Discord or Spectrum name	Discord- oder Spectrum-Name
@@ -2221,19 +2230,22 @@ Overlay	Overlay
 Window	Fenster
 
 # src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
-– Compact view over the game	– Kompakte Ansicht über dem Spiel
+Compact view over the game	Kompakte Ansicht über dem Spiel
 
 # src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
 Ctrl +	
 
 # src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
-Larger – Text only in the overlay	Größer – Nur Text im Overlay
+Larger	Größer
+
+# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
+Text only in the overlay	Nur Text im Overlay
 
 # src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
 Ctrl -	
 
 # src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
-Smaller – Text only in the overlay	Kleiner – Nur Text im Overlay
+Smaller	Kleiner
 
 # src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
 Ctrl 0	
@@ -2266,22 +2278,43 @@ Q
 IN WINDOWS	IN FENSTERN
 
 # src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
-Type to search · Arrow keys move the quality sliders	Tippen zum Suchen · Pfeiltasten bewegen die Qualitätsregler
+Type to search	Tippen zum Suchen
 
 # src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
-Type to start a note · Drag a note onto a folder to move it	Tippen, um eine Notiz zu beginnen · Notiz auf einen Ordner ziehen, um sie zu verschieben
+{0} move the quality sliders	{0} bewegen die Qualitätsregler
 
 # src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
-Ctrl+V pastes a picture from the clipboard into the note	Ctrl+V fügt ein Bild aus der Zwischenablage in die Notiz ein
+Arrow keys	Pfeiltasten
 
 # src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
-Type an ore, location or recipe and press Enter to link it	Erz, Ort oder Rezept eingeben und Enter drücken, um es zu verlinken
+Type to start a note	Tippen, um eine Notiz zu beginnen
+
+# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
+Drag a note onto a folder to move it	Notiz auf einen Ordner ziehen, um sie zu verschieben
+
+# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
+{0} pastes a picture from the clipboard into the note	{0} fügt ein Bild aus der Zwischenablage in die Notiz ein
+
+# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
+Ctrl+V	
+
+# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
+Type an ore, location or recipe and press {0} to link it	Erz, Ort oder Rezept eingeben und {0} drücken, um es zu verlinken
+
+# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
+Enter	
 
 # src/gui/InfoCards.cpp  MinerGUI::drawKeysCard; src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner; src/gui/RefineryWindow.cpp  MinerGUI::paintRefinery
 Game data 5.0	Spieldaten 5.0
 
 # src/gui/InfoCards.cpp  MinerGUI::drawAboutCard
-Version {0}  ·  commit {1}  ·  Mining companion for Star Citizen	Version {0}  ·  Commit {1}  ·  Bergbau-Begleiter für Star Citizen
+Mining companion for Star Citizen	Bergbau-Begleiter für Star Citizen
+
+# src/gui/InfoCards.cpp  MinerGUI::drawAboutCard
+Version {0}	Version {0}
+
+# src/gui/InfoCards.cpp  MinerGUI::drawAboutCard
+commit {0}	Commit {0}
 
 # src/gui/InfoCards.cpp  MinerGUI::drawAboutCard
 BUG REPORTS AND IDEAS	FEHLERBERICHTE UND IDEEN
@@ -2293,7 +2326,7 @@ Discord
 Copied - Paste it into Discord	Kopiert - In Discord einfügen
 
 # src/gui/InfoCards.cpp  MinerGUI::drawAboutCard
-Discord · Click to copy	Discord · Klicken zum Kopieren
+Click to copy	Klicken zum Kopieren
 
 # src/gui/InfoCards.cpp  MinerGUI::drawAboutCard
 Please report wrong readings. Ctrl+Alt+S saves a snapshot to debug\\	Bitte falsche Messwerte melden. Ctrl+Alt+S speichert einen Snapshot in debug\\
@@ -2398,9 +2431,6 @@ Laser head and modules read from the mining HUD in flight	Laserkopf und Module i
 Select a laser head	Laserkopf wählen
 
 # src/gui/LoadoutCard.cpp  MinerGUI::drawLoadoutCard
-CRAFTED BONUS  · \s	HERSTELLUNGSBONUS  · \s
-
-# src/gui/LoadoutCard.cpp  MinerGUI::drawLoadoutCard
 CRAFTED BONUS	HERSTELLUNGSBONUS
 
 # src/gui/LoadoutCard.cpp  MinerGUI::drawLoadoutCard
@@ -2411,9 +2441,6 @@ Second value shown on the item:	Zweiter Wert am Gegenstand:
 
 # src/gui/LoadoutCard.cpp  MinerGUI::drawLoadoutCard
 Leave at 0 for a stock laser head	Bei 0 lassen für einen Standard-Laserkopf
-
-# src/gui/LoadoutCard.cpp  MinerGUI::drawLoadoutCard
-LASER STATS  · \s	LASERWERTE  · \s
 
 # src/gui/LoadoutCard.cpp  MinerGUI::drawLoadoutCard
 LASER STATS	LASERWERTE

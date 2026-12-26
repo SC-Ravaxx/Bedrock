@@ -86,6 +86,7 @@ int runSelfTest() {
     checkCraftingCards(allPassed);
     checkNotes(allPassed);
     checkNotesLook(allPassed);
+    checkKeyCardSentences(allPassed);
     checkOverlayInCaptures(allPassed);
     checkOverlayScreens(allPassed);
     checkOverlayScreensKeptSide(allPassed);

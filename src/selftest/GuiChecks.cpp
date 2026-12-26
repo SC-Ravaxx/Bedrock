@@ -228,6 +228,16 @@ void checkColours(bool& allPassed) {
 // The overlay in screen captures (Settings > Overlay): on unless switched off,
 // and off it is kept out of them only while the scan runs. Left in, Bedrock
 // blacks it out of its own picture (ScreenCapture's ownWindows).
+// The keys card draws a key inside a sentence where the sentence has {0}: at the start, in the middle, nowhere
+void checkKeyCardSentences(bool& allPassed) {
+    using Pieces = std::pair<std::wstring, std::wstring>;
+    using SCMiner::MinerGUI;
+    allPassed &= check(MinerGUI::keyLinePieces(L"{0} move the quality sliders") == Pieces{L"", L"move the quality sliders"} &&
+                           MinerGUI::keyLinePieces(L"press {0} to link it") == Pieces{L"press", L"to link it"} &&
+                           MinerGUI::keyLinePieces(L"Type to search") == Pieces{L"Type to search", L""},
+                       "the keys card puts a key's cap where the sentence has {0}, and none where it has not");
+}
+
 void checkOverlayInCaptures(bool& allPassed) {
     using SCMiner::MinerGUI;
     allPassed &= check(MinerGUI::OVERLAY_IN_CAPTURES_DEFAULT,
