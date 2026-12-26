@@ -2898,7 +2898,7 @@ private:
     void showDatarunner(bool on, bool evenEmpty = false);
     void drawDatarunnerCard(Gdiplus::Graphics& g, int cw, int ch);
     // Cockpit: Datarunner - its page's head and TERMINAL panel
-    void drawDatarunnerHead(Gdiplus::Graphics& g, int cw);
+    void drawDatarunnerHead(Gdiplus::Graphics& g, int cw, bool howItWorks);
     void drawDatarunnerTerminal(Gdiplus::Graphics& g, int cw, const std::wstring& name, bool known,
                                 const std::wstring& place, bool editable);
     void pressDatarunner(const DrHit& hit, HWND owner);

@@ -134,6 +134,77 @@ void MinerGUI::showDatarunner(bool on, bool evenEmpty) {
     if (hwnd_) InvalidateRect(hwnd_, nullptr, TRUE);
 }
 
+// ---- the page's pieces (the approved sheet, community_cockpit), px at 100 % ------
+namespace {
+
+constexpr float DR_EDGE = 10.0f;        // the panels from the page's edges
+constexpr float DR_IN = 12.0f;          // fields and buttons from a panel's edges
+constexpr float DR_TITLE = 22.0f;       // the title's size, as the other pages' titles
+constexpr float DR_TITLE_BASE = 29.0f;  // its baseline, ...
+constexpr float DR_LINE_BASE = 47.0f;   // ...and the visit line's under it
+constexpr float DR_TERMINAL_TOP = 57.0f, DR_TERMINAL_H = 70.0f;
+constexpr float DR_ROWS_TOP = 135.0f;   // the rows' panel
+constexpr float DR_ROW_H = 90.0f;       // a row: its piece of the picture over its fields
+constexpr float DR_BAND_H = 32.0f;      // a further list's heading among the rows
+constexpr float DR_FIELDS_Y = 63.0f;    // a row's fields under its top
+constexpr float DR_FOOT_H = 30.0f;      // Send and its neighbours keep the page's height
+constexpr float DR_LINE_H = 15.0f;      // a further line of the status
+
+// A read value in the kit's field, in the ink of how sure it is: outlined by
+// its state, amber while picked or typed in, grey where the row is gone
+struct DrLook {
+    K::FieldState state = K::FieldState::Plain;
+    Gdiplus::Color ink = COL_TEXT;
+    bool figure = false;   // a number: at the right
+    bool amber = false;
+    bool gone = false;
+    bool hot = false;
+};
+
+// The words' right edge, for a typed figure's caret
+float drawDrField(Gdiplus::Graphics& g, float px, const Gdiplus::RectF& box, const std::wstring& words, const DrLook& look) {
+    K::field(g, px, box.X, box.Y, box.Width, L"",
+             {.h = box.Height / px, .state = look.gone || look.amber ? K::FieldState::Plain : look.state, .hover = look.hot});
+    if (look.gone) strokeRoundRect(g, box, R_CONTROL * px, COL_BORDER);
+    if (look.amber) strokeRoundRect(g, box, R_CONTROL * px, COL_ACCENT);
+    const K::Style style = look.figure ? K::Style::Value : K::Style::Body;
+    const std::wstring shown = K::cut(g, px, words, style, box.Width - 16 * px);
+    const float base = std::round(box.Y + box.Height / 2 + 4 * px);
+    if (!look.figure) return K::text(g, px, box.X + 8 * px, base, shown, style, look.ink);
+    K::text(g, px, box.GetRight() - 8 * px, base, shown, style, look.ink, K::Align::Right);
+    return box.GetRight() - 8 * px;
+}
+
+// Words as a line of their own has them: without the dot that joined them
+std::wstring bareWords(const std::wstring& words) {
+    const size_t from = words.find_first_not_of(L" \u00B7");
+    return from == std::wstring::npos ? std::wstring() : words.substr(from);
+}
+
+// The introduction: a panel per step, numbered in its head
+constexpr float INTRO_VIEW_TOP = 57.0f;
+constexpr float INTRO_BETWEEN = 12.0f;   // from a step's panel to the next
+constexpr float INTRO_END = 12.0f;       // under a step's visual
+constexpr float INTRO_TEXT_STEP = 16.0f;
+constexpr float INTRO_DISC_R = 9.0f;     // the step's number
+constexpr float INTRO_FOOT = 9.0f;       // the footer's buttons over the page's bottom
+
+// The head band of a step's panel: its number on a disc, amber for the one
+// being read, its heading in capitals and the rule under them
+void drawStepHead(Gdiplus::Graphics& g, float px, float x, float y, float w, int number, const std::wstring& heading,
+                  bool lit) {
+    const float cx = x + 24 * px, cy = y + 16 * px, r = INTRO_DISC_R * px;
+    Gdiplus::SolidBrush disc(lit ? COL_ACCENT : COL_CARD_HI);
+    g.FillEllipse(&disc, cx - r, cy - r, 2 * r, 2 * r);
+    K::text(g, px, cx, std::round(cy + 4 * px), std::to_wstring(number), K::Style::Count,
+            lit ? inkOn(COL_ACCENT) : COL_TEXT_DIM, K::Align::Centre);
+    K::text(g, px, x + 40 * px, y + 21 * px, K::cut(g, px, K::caps(heading), K::Style::Head, w - 56 * px), K::Style::Head,
+            COL_TEXT_DIM);
+    K::rowRule(g, px, x, y + K::HEAD_H * px, w);
+}
+
+}  // namespace
+
 // ---------------------------------------------------------------------------
 // The Datarunner's introduction: how it works, five steps standing one under
 // the other. They move up by themselves, one at a time, the one being read
@@ -299,122 +370,49 @@ void MinerGUI::showUexAccountCard() {
 }
 
 void MinerGUI::drawDatarunnerIntro(Gdiplus::Graphics& g, int cw, int ch) {
-    Gdiplus::Font markFont(&markFamily(), scaleF(Type::TITLE), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font headFont(&textFamily(), scaleF(Type::LABEL), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-    Gdiplus::Font stepFont(&markFamily(), scaleF(Type::STRONG), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font textFont(&textFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font btnFont(&markFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font strongFont(&markFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::SolidBrush textBrush(COL_TEXT), dimBrush(COL_TEXT_DIM), faintBrush(COL_TEXT_FAINT);
-    Gdiplus::SolidBrush accentBrush(COL_ACCENT), greenBrush(COL_GREEN);
-    Gdiplus::StringFormat rightLine;
-    rightLine.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-    rightLine.SetAlignment(Gdiplus::StringAlignmentFar);
-    rightLine.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-    Gdiplus::StringFormat middleLeft;
-    middleLeft.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-    middleLeft.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-    Gdiplus::StringFormat centred;
-    centred.SetAlignment(Gdiplus::StringAlignmentCenter);
-    centred.SetLineAlignment(Gdiplus::StringAlignmentCenter);
+    const float px = scaleF(1.0f);
+    Gdiplus::Font textFont = K::font(K::Style::Body, px);
     const POINT hover = hoverMain_;
-    auto measure = [&](const std::wstring& text, const Gdiplus::Font& font) {
-        Gdiplus::RectF room;
-        g.MeasureString(text.c_str(), -1, &font, Gdiplus::PointF(0, 0), &room);
-        return room.Width;
-    };
 
-    // The card the page's is, with its title, and what this is
-    const float cardX = scaleF(8), cardY = scaleF(8);
-    drRect_ = Gdiplus::RectF(cardX, cardY, (float)cw - 2 * cardX, (float)ch - 2 * cardY);
-    refplanGlassPane(g, drRect_, scaleF(R_CARD), scaleF(18), COL_CARD);
-    const float left = cardX + scaleF(14), width = drRect_.Width - 2 * scaleF(14), right = left + width;
-    float y = cardY + scaleF(12);
-    g.DrawString(tr(L"UEX DATARUNNER"), -1, &markFont, Gdiplus::PointF(left, y), &textBrush);
-    g.DrawString(tr(L"Esc to close"), -1, &headFont, Gdiplus::RectF(left, y, width, scaleF(24)), &rightLine, &faintBrush);
-    y += scaleF(32);
-    g.DrawString(tr(L"HOW IT WORKS"), -1, &headFont, Gdiplus::PointF(left, y), &dimBrush);
-    y += scaleF(26);
-    const float viewTop = y;
+    // a page as the Datarunner's, with its head, and what this is
+    drRect_ = Gdiplus::RectF(0, 0, (float)cw, (float)ch);
+    Gdiplus::SolidBrush page(COL_BG);
+    g.FillRectangle(&page, drRect_);
+    const float panelX = scaleF(DR_EDGE), panelW = (float)cw - 2 * panelX, right = panelX + panelW;
+    drawDatarunnerHead(g, cw, false);
+    K::text(g, px, panelX + scaleF(4), scaleF(DR_LINE_BASE), K::caps(tr(L"HOW IT WORKS")), K::Style::Label, COL_TEXT_DIM);
+    const float viewTop = scaleF(INTRO_VIEW_TOP);
 
     // The foot: the box on the left, the ways on the right - the box on a
     // line of its own where both do not fit on one
-    const float bh = scaleF(30), gap = scaleF(10);
+    const float bh = scaleF(DR_FOOT_H), gap = scaleF(10);
     const std::wstring tickWords = tr(L"Don\u2019t show next time");
     const std::wstring uexWords = uexAccount_.keyEnd.empty() ? tr(L"Connect UEX") : tr(L"UEX account");
-    const float boxS = scaleF(11), pad = scaleF(10);
-    const float tickW = pad + boxS + scaleF(7) + measure(tickWords, btnFont) + pad;
-    const float uexW = measure(uexWords, btnFont) + scaleF(32);
+    const K::Button tickLook{.h = DR_FOOT_H, .check = drIntroTicked_, .hover = hover};
+    const float tickW = K::buttonWidth(g, px, tickWords, tickLook);
+    const float uexW = K::buttonWidth(g, px, uexWords, {.h = DR_FOOT_H});
     const float closeW = scaleF(96);
-    const bool oneLine = tickW + gap + uexW + gap + closeW <= width;
-    const float buttonsY = drRect_.GetBottom() - scaleF(14) - bh;
+    const bool oneLine = tickW + gap + uexW + gap + closeW <= panelW;
+    const float buttonsY = (float)ch - scaleF(INTRO_FOOT) - bh;
     const float tickY = oneLine ? buttonsY : buttonsY - gap - bh;
-    const Gdiplus::RectF closeBox(right - closeW, buttonsY, closeW, bh);
-    const Gdiplus::RectF uexBox(closeBox.X - gap - uexW, buttonsY, uexW, bh);
-    const Gdiplus::RectF tickBox(left, tickY, tickW, bh);
-    hairline(g, left, tickY - scaleF(12), right);
-    const float viewBottom = tickY - scaleF(20);
-    drawButton(g, closeBox, tr(L"Close"), btnFont, ButtonKind::Primary, isHot(hover, closeBox), scaleF(R_CONTROL));
-    drHits_.push_back({closeBox, 32, -1, 0});
-    drawButton(g, uexBox, uexWords.c_str(), btnFont, ButtonKind::Secondary, isHot(hover, uexBox), scaleF(R_CONTROL));
-    drHits_.push_back({uexBox, 31, -1, 0});
-    {
-        // the box, as the Blueprints window has its
-        const bool hot = isHot(hover, tickBox);
-        drawButton(g, tickBox, L"", btnFont, ButtonKind::Secondary, hot, scaleF(R_CONTROL));
-        const Gdiplus::RectF box(tickBox.X + pad, tickBox.Y + (bh - boxS) / 2.0f, boxS, boxS);
-        if (drIntroTicked_) {
-            fillRoundRect(g, box, scaleF(2), COL_ACCENT);
-            Gdiplus::Pen tick(COL_ACCENT_INK, scaleF(1.8f));
-            g.DrawLine(&tick, box.X + scaleF(2.5f), box.Y + scaleF(5.5f), box.X + scaleF(4.5f), box.Y + scaleF(8));
-            g.DrawLine(&tick, box.X + scaleF(4.5f), box.Y + scaleF(8), box.X + scaleF(8.5f), box.Y + scaleF(3));
-        } else {
-            strokeRoundRect(g, box, scaleF(2), hot ? COL_TEXT_DIM : COL_TEXT_FAINT);
-        }
-        Gdiplus::SolidBrush ink(hot ? COL_TEXT : tint(COL_TEXT, 215));
-        g.DrawString(tickWords.c_str(), -1, &btnFont,
-                     Gdiplus::RectF(box.GetRight() + scaleF(7), tickBox.Y, tickBox.GetRight() - box.GetRight(), bh),
-                     &middleLeft, &ink);
-        drHits_.push_back({tickBox, 30, -1, 0});
-    }
+    K::rowRule(g, px, panelX, tickY - scaleF(9), panelW);
+    const float viewBottom = tickY - scaleF(11);
+    drHits_.push_back({K::primaryButton(g, px, right, buttonsY + bh / 2, tr(L"Close"),
+                                        {.w = closeW, .h = DR_FOOT_H, .hover = hover}),
+                       32, -1, 0});
+    drHits_.push_back({K::button(g, px, right - closeW - gap, buttonsY + bh / 2, uexWords, {.h = DR_FOOT_H, .hover = hover}),
+                       31, -1, 0});
+    drHits_.push_back({K::button(g, px, panelX + tickW, tickY + bh / 2, tickWords, tickLook), 30, -1, 0});
 
     // What goes with each step, under its words: the buttons it names as
     // the app draws them, the game's terminal, a row being checked. Its
     // height, and drawn where `draw` says so. Measuring, it notes where its
-    // texts and buttons stand in the steps (`bands`, with the numbers,
-    // headings and lines): the view shows each whole or not at all.
-    const float numD = scaleF(24);
-    const float textLeft = left + numD + scaleF(12);
-    const float textW = right - textLeft;
+    // texts and buttons stand in the steps (`bands`, with the heads and
+    // lines): the view shows each whole or not at all.
+    const float textLeft = panelX + scaleF(K::PANEL_PAD);
+    const float textW = panelW - 2 * scaleF(K::PANEL_PAD);
     std::vector<std::pair<float, float>> bands;
-    const auto lineHeight = [&](const Gdiplus::Font& font) {
-        Gdiplus::RectF one;
-        g.MeasureString(tr(L"Ag"), -1, &font, Gdiplus::PointF(0, 0), &one);
-        return one.Height;
-    };
-    const float textLineH = lineHeight(textFont), strongLineH = lineHeight(strongFont);
-    // A text broken by fitLines (at GDI+'s widths, so the Linux build breaks
-    // where Windows does), drawn a line at a time: a line the view's edge
-    // would cut is left out whole
-    const auto linesOf = [](const std::wstring& text) {
-        std::vector<std::wstring> lines;
-        for (size_t from = 0;;) {
-            const size_t at = text.find(L'\n', from);
-            lines.push_back(text.substr(from, at == std::wstring::npos ? std::wstring::npos : at - from));
-            if (at == std::wstring::npos) break;
-            from = at + 1;
-        }
-        return lines;
-    };
-    Gdiplus::StringFormat plainLines;
-    plainLines.SetTrimming(Gdiplus::StringTrimmingNone);
-    const auto drawLines = [&](const std::vector<std::wstring>& lines, const Gdiplus::Font& font, float lineH, float x,
-                               float y, const Gdiplus::Brush& brush) {
-        for (size_t k = 0; k < lines.size(); k++) {
-            g.DrawString(lines[k].c_str(), -1, &font,
-                         Gdiplus::RectF(x, y + (float)k * lineH, textW, lineH + scaleF(2)), &plainLines, &brush);
-        }
-    };
+    const float textLineH = scaleF(INTRO_TEXT_STEP);
     struct Fit {
         float w, h;
     };
@@ -430,47 +428,59 @@ void MinerGUI::drawDatarunnerIntro(Gdiplus::Graphics& g, int cw, int ch) {
         const auto band = [&](float top, float height) {
             if (!draw) bands.push_back({top, top + height});
         };
-        const auto button = [&](const wchar_t* label, float bx, float by2, ButtonKind kind) {
-            const float bw = (std::max)(scaleF(96), measure(label, btnFont) + scaleF(32));
-            if (draw) drawButton(g, Gdiplus::RectF(bx, by2, bw, bh), label, btnFont, kind, false, scaleF(R_CONTROL));
-            band(by2, bh);
+        // a button the step names, only drawn (nothing presses it)
+        const auto button = [&](const wchar_t* label, float bx, float top) {
+            const float bw = (std::max)(scaleF(96), K::buttonWidth(g, px, label, {.h = DR_FOOT_H}));
+            if (draw) K::button(g, px, bx + bw, top + bh / 2, label, {.w = bw, .h = DR_FOOT_H});
+            band(top, bh);
             return bw;
         };
         switch (i) {
             case 0: {
-                const float w = button(tr(L"Get key"), vx, vy, ButtonKind::Secondary);
-                button(tr(L"Paste key"), vx + w + gap, vy, ButtonKind::Secondary);
+                const float w = button(tr(L"Get key"), vx, vy);
+                button(tr(L"Paste key"), vx + w + gap, vy);
                 return bh;
             }
             case 1: {
                 if (draw) {
-                    const std::wstring heading = tr(L"UEX DATARUNNER");
-                    g.DrawString(heading.c_str(), -1, &btnFont, Gdiplus::PointF(vx, vy), &textBrush);
-                    g.DrawString(tr(L"  \u00B7  OFF"), -1, &btnFont, Gdiplus::PointF(vx + measure(heading, btnFont), vy),
-                                 &faintBrush);
+                    const float end = K::groupLabel(g, px, vx, vy + scaleF(11), tr(L"UEX DATARUNNER"));
+                    K::stateLight(g, px, end + scaleF(12), vy + scaleF(11), bareWords(tr(L"  \u00B7  OFF")),
+                                  COL_TEXT_FAINT, K::Align::Left);
                 }
-                band(vy, lineHeight(btnFont));
-                const float w = button(tr(L"Turn on"), vx, vy + scaleF(24), ButtonKind::Primary);
-                button(tr(L"Sign up on UEX"), vx + w + gap, vy + scaleF(24), ButtonKind::Secondary);
-                return scaleF(24) + bh;
+                band(vy, scaleF(16));
+                const float w = button(tr(L"Turn on"), vx, vy + scaleF(22));
+                button(tr(L"Sign up on UEX"), vx + w + gap, vy + scaleF(22));
+                return scaleF(22) + bh;
             }
             case 2: {
                 const Fit s = sized(terminal, 0.68f);
                 const float lineY = vy + (s.h > 0 ? s.h + scaleF(8) : 0.0f);
-                // the foot's line as it reads then, broken where its parts meet
-                const Fitted line = fitLines(g, datarunnerFootWords(true, 0, 4, 14), strongFont, textW);
-                const std::vector<std::wstring> lines = linesOf(line.text);
-                if (draw) {
-                    if (terminal) {
-                        g.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
-                        g.DrawImage(terminal, Gdiplus::RectF(vx, vy, s.w, s.h));
+                if (draw && terminal) {
+                    g.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
+                    g.DrawImage(terminal, Gdiplus::RectF(vx, vy, s.w, s.h));
+                }
+                // the foot's line as it reads then: a light for its first
+                // part, the others after it, each whole on a row
+                const std::wstring line = datarunnerFootWords(true, 0, 4, 14);
+                float at = vx, y = lineY;
+                for (size_t from = 0, k = 0;; k++) {
+                    const size_t dot = line.find(L"  \u00B7  ", from);
+                    const std::wstring part = line.substr(from, dot == std::wstring::npos ? dot : dot - from);
+                    const float w = k == 0 ? K::stateLightWidth(g, px, part) : K::textWidth(g, px, part, K::Style::Small);
+                    if (k > 0 && at + w > vx + textW) {
+                        at = vx;
+                        y += textLineH;
                     }
-                    drawLines(lines, strongFont, strongLineH, vx, lineY + scaleF(1), accentBrush);
+                    if (k == 0 || at == vx) band(y, textLineH);
+                    if (draw) {
+                        if (k == 0) K::stateLight(g, px, at, y + scaleF(12), part, COL_ACCENT, K::Align::Left);
+                        else K::text(g, px, at, y + scaleF(12), part, K::Style::Small, COL_TEXT_DIM);
+                    }
+                    at += w + scaleF(12);
+                    if (dot == std::wstring::npos) break;
+                    from = dot + 5;
                 }
-                for (size_t k = 0; k < lines.size(); k++) {
-                    band(lineY + scaleF(1) + (float)k * strongLineH, strongLineH);
-                }
-                return lineY - vy + scaleF(18) + line.more;
+                return y - vy + textLineH;
             }
             case 3: {
                 const Fit s = sized(rowShot, 1.0f);
@@ -478,16 +488,19 @@ void MinerGUI::drawDatarunnerIntro(Gdiplus::Graphics& g, int cw, int ch) {
                     g.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
                     g.DrawImage(rowShot, Gdiplus::RectF(vx, vy, s.w, s.h));
                 }
+                band(vy, s.h);
                 return s.h;
             }
             default: {
+                const auto [light, sentence] = datarunnerStatusParts(tr(L"READY - Click Send to report 3 rows to UEX"));
                 if (draw) {
-                    g.DrawString(tr(L"READY - Click Send to report 3 rows to UEX"), -1, &textFont,
-                                 Gdiplus::RectF(vx, vy, textW, scaleF(18)), &middleLeft, &greenBrush);
+                    const float end = K::stateLight(g, px, vx, vy + scaleF(12), light, COL_GREEN, K::Align::Left);
+                    K::text(g, px, end + scaleF(light.empty() ? 6 : 12), vy + scaleF(12), sentence, K::Style::Small,
+                            COL_TEXT_DIM);
                 }
-                band(vy, scaleF(18));
-                button(tr(L"Send"), vx, vy + scaleF(26), ButtonKind::Primary);
-                return scaleF(26) + bh;
+                band(vy, textLineH);
+                button(tr(L"Send"), vx, vy + scaleF(24));
+                return scaleF(24) + bh;
             }
         }
     };
@@ -499,16 +512,17 @@ void MinerGUI::drawDatarunnerIntro(Gdiplus::Graphics& g, int cw, int ch) {
     };
     std::vector<Laid> laid;
     float contentY = 0.0f;
-    const float between = scaleF(28);
+    const float between = scaleF(INTRO_BETWEEN);
+    const float wordsTop = scaleF(K::HEAD_H + 9), visualGap = scaleF(8);
     for (int i = 0; i < INTRO_STEP_COUNT; i++) {
-        Laid l{contentY, 0.0f, linesOf(fitLines(g, introText(i, uexAccount_.datarunnerAuto), textFont, textW).text)};
-        bands.push_back({contentY, contentY + numD});   // its number and heading
-        float y = contentY + numD + scaleF(6);
+        Laid l{contentY, 0.0f, fittedRows(fitLines(g, introText(i, uexAccount_.datarunnerAuto), textFont, textW))};
+        bands.push_back({contentY, contentY + scaleF(K::HEAD_H)});   // its number and heading
+        float y = contentY + wordsTop;
         for (size_t k = 0; k < l.lines.size(); k++) {
             bands.push_back({y + (float)k * textLineH, y + (float)(k + 1) * textLineH});
         }
-        y += (float)l.lines.size() * textLineH + scaleF(10);
-        y += visual(i, textLeft, y, false);
+        y += (float)l.lines.size() * textLineH + visualGap;
+        y += visual(i, textLeft, y, false) + scaleF(INTRO_END);
         l.height = y - contentY;
         laid.push_back(std::move(l));
         contentY = y + between;
@@ -565,32 +579,35 @@ void MinerGUI::drawDatarunnerIntro(Gdiplus::Graphics& g, int cw, int ch) {
             }
         }
     }
+    // a panel runs to the view's edge, what stands in it whole lines only
+    const Gdiplus::RectF viewRect(0.0f, std::round(viewTop), (float)cw, std::round(view));
+    const Gdiplus::RectF whole(0.0f, clipTop, (float)cw, (std::max)(0.0f, clipBottom - clipTop));
     const Gdiplus::GraphicsState outside = g.Save();
-    g.SetClip(Gdiplus::RectF(drRect_.X, clipTop, drRect_.Width, (std::max)(0.0f, clipBottom - clipTop)));
     for (int i = 0; i < INTRO_STEP_COUNT; i++) {
         const Laid& l = laid[(size_t)i];
-        const float top = viewTop + l.top - drIntroScroll_;
+        const float top = std::round(viewTop + l.top - drIntroScroll_);
         if (top > viewTop + view || top + l.height < viewTop) continue;
-        const bool on = lit[(size_t)i] > 0.5f;
-        const Gdiplus::RectF disc(left, top, numD, numD);
-        Gdiplus::SolidBrush discBrush(on ? COL_ACCENT : tint(COL_TEXT, 26));
-        g.FillEllipse(&discBrush, disc);
-        Gdiplus::SolidBrush numberInk(on ? COL_ACCENT_INK : COL_TEXT_DIM);
-        g.DrawString(std::to_wstring(i + 1).c_str(), -1, &btnFont, disc, &centred, &numberInk);
-        g.DrawString(tr(INTRO_STEPS[i].heading), -1, &stepFont, Gdiplus::RectF(textLeft, top, textW, numD), &middleLeft,
-                     &textBrush);
-        float sy = top + numD + scaleF(6);
-        drawLines(l.lines, textFont, textLineH, textLeft, sy, dimBrush);
-        sy += (float)l.lines.size() * textLineH + scaleF(10);
+        g.SetClip(viewRect);
+        K::panel(g, px, panelX, top, panelW, l.height);
+        g.SetClip(whole);
+        drawStepHead(g, px, panelX, top, panelW, i + 1, tr(INTRO_STEPS[i].heading), lit[(size_t)i] > 0.5f);
+        float sy = top + wordsTop;
+        for (size_t k = 0; k < l.lines.size(); k++) {
+            K::text(g, px, textLeft, sy + (float)k * textLineH + scaleF(12), l.lines[k], K::Style::Body, COL_TEXT_DIM);
+        }
+        sy += (float)l.lines.size() * textLineH + visualGap;
         visual(i, textLeft, sy, true);
         // the steps not being read, faded
+        g.SetClip(viewRect);
         if (lit[(size_t)i] < 1.0f) {
-            Gdiplus::SolidBrush veil(tint(COL_CARD, (int)std::lround(170.0f * (1.0f - lit[(size_t)i]))));
-            g.FillRectangle(&veil, Gdiplus::RectF(drRect_.X, top - scaleF(8), drRect_.Width, l.height + scaleF(16)));
+            Gdiplus::GraphicsPath shape;
+            K::addPanelShape(shape, px, panelX, top, panelW, l.height);
+            Gdiplus::SolidBrush veil(tint(K::panelFace(), (int)std::lround(170.0f * (1.0f - lit[(size_t)i]))));
+            g.FillPath(&veil, &shape);
         }
         // a click on a step: read on by hand
         const float hitTop = (std::max)(top, viewTop), hitBottom = (std::min)(top + l.height, viewTop + view);
-        if (hitBottom > hitTop) drHits_.push_back({Gdiplus::RectF(left, hitTop, width, hitBottom - hitTop), 33, i, 0});
+        if (hitBottom > hitTop) drHits_.push_back({Gdiplus::RectF(panelX, hitTop, panelW, hitBottom - hitTop), 33, i, 0});
     }
     g.Restore(outside);
 }
@@ -887,55 +904,6 @@ void MinerGUI::pressDatarunner(const DrHit& hit, HWND owner) {
     if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
 }
 
-// ---- the page's pieces (the approved sheet, community_cockpit), px at 100 % ------
-namespace {
-
-constexpr float DR_EDGE = 10.0f;        // the panels from the page's edges
-constexpr float DR_IN = 12.0f;          // fields and buttons from a panel's edges
-constexpr float DR_TITLE = 22.0f;       // the title's size, as the other pages' titles
-constexpr float DR_TITLE_BASE = 29.0f;  // its baseline, ...
-constexpr float DR_LINE_BASE = 47.0f;   // ...and the visit line's under it
-constexpr float DR_TERMINAL_TOP = 57.0f, DR_TERMINAL_H = 70.0f;
-constexpr float DR_ROWS_TOP = 135.0f;   // the rows' panel
-constexpr float DR_ROW_H = 90.0f;       // a row: its piece of the picture over its fields
-constexpr float DR_BAND_H = 32.0f;      // a further list's heading among the rows
-constexpr float DR_FIELDS_Y = 63.0f;    // a row's fields under its top
-constexpr float DR_FOOT_H = 30.0f;      // Send and its neighbours keep the page's height
-constexpr float DR_LINE_H = 15.0f;      // a further line of the status
-
-// A read value in the kit's field, in the ink of how sure it is: outlined by
-// its state, amber while picked or typed in, grey where the row is gone
-struct DrLook {
-    K::FieldState state = K::FieldState::Plain;
-    Gdiplus::Color ink = COL_TEXT;
-    bool figure = false;   // a number: at the right
-    bool amber = false;
-    bool gone = false;
-    bool hot = false;
-};
-
-// The words' right edge, for a typed figure's caret
-float drawDrField(Gdiplus::Graphics& g, float px, const Gdiplus::RectF& box, const std::wstring& words, const DrLook& look) {
-    K::field(g, px, box.X, box.Y, box.Width, L"",
-             {.h = box.Height / px, .state = look.gone || look.amber ? K::FieldState::Plain : look.state, .hover = look.hot});
-    if (look.gone) strokeRoundRect(g, box, R_CONTROL * px, COL_BORDER);
-    if (look.amber) strokeRoundRect(g, box, R_CONTROL * px, COL_ACCENT);
-    const K::Style style = look.figure ? K::Style::Value : K::Style::Body;
-    const std::wstring shown = K::cut(g, px, words, style, box.Width - 16 * px);
-    const float base = std::round(box.Y + box.Height / 2 + 4 * px);
-    if (!look.figure) return K::text(g, px, box.X + 8 * px, base, shown, style, look.ink);
-    K::text(g, px, box.GetRight() - 8 * px, base, shown, style, look.ink, K::Align::Right);
-    return box.GetRight() - 8 * px;
-}
-
-// Words as a line of their own has them: without the dot that joined them
-std::wstring bareWords(const std::wstring& words) {
-    const size_t from = words.find_first_not_of(L" \u00B7");
-    return from == std::wstring::npos ? std::wstring() : words.substr(from);
-}
-
-}  // namespace
-
 std::pair<std::wstring, std::wstring> MinerGUI::datarunnerStatusParts(const std::wstring& sentence) {
     const size_t at = sentence.find(L" - ");
     if (at == std::wstring::npos) return {std::wstring(), sentence};
@@ -944,11 +912,12 @@ std::pair<std::wstring, std::wstring> MinerGUI::datarunnerStatusParts(const std:
 
 // The page's head, where the other pages have theirs: the title, "How it
 // works" and the way out
-void MinerGUI::drawDatarunnerHead(Gdiplus::Graphics& g, int cw) {
+void MinerGUI::drawDatarunnerHead(Gdiplus::Graphics& g, int cw, bool howItWorks) {
     const float px = scaleF(1.0f);
     const float x = scaleF(DR_EDGE + 4), right = (float)cw - scaleF(DR_EDGE), base = scaleF(DR_TITLE_BASE);
     K::text(g, px * DR_TITLE / 13, x, base, tr(L"UEX DATARUNNER"), K::Style::Strong);
     const float esc = K::text(g, px, right, base, tr(L"Esc to close"), K::Style::Button, COL_TEXT_FAINT, K::Align::Right);
+    if (!howItWorks) return;
     const std::wstring how = tr(L"How it works");
     const float w = K::textWidth(g, px, how, K::Style::Button), end = esc - scaleF(20);
     const Gdiplus::RectF at(end - w - scaleF(2), base - scaleF(16), w + scaleF(4), scaleF(24));
@@ -991,7 +960,7 @@ void MinerGUI::drawDatarunnerCard(Gdiplus::Graphics& g, int cw, int ch) {
     const float panelX = scaleF(DR_EDGE), panelW = (float)cw - 2 * panelX;
     const float left = panelX + scaleF(DR_IN), width = panelW - 2 * scaleF(DR_IN);
     const float lineBase = scaleF(DR_LINE_BASE);
-    drawDatarunnerHead(g, cw);
+    drawDatarunnerHead(g, cw, true);
     if (datarunner_.shots.empty()) {
         // the rail's page with no picture waiting, saying so
         K::text(g, px, panelX + scaleF(4), lineBase, K::caps(tr(L"NO TERMINAL SCREENSHOTS TO CHECK")), K::Style::Label,
