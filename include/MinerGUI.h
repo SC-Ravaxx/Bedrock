@@ -2362,8 +2362,7 @@ private:
     bool paintLeftPanel(Gdiplus::Graphics& g, int ch, bool byPlace);
     void paintOreList(Gdiplus::Graphics& g, float x, float y, float w, bool byPlace);
     bool paintPlaceList(Gdiplus::Graphics& g, float x, float top, float w, float bottom);
-    // One painting of the page; true where its height changed, so it is painted once more
-    bool drawPlannerPage(HDC hdc);
+    void drawPlannerPage(HDC hdc);
     // The right column, each panel from y down; gives back where the next one begins (y: nothing drawn)
     float paintFindPanel(Gdiplus::Graphics& g, float x, float y, float w, bool byPlace, const std::string& gem);
     float paintRockPanel(Gdiplus::Graphics& g, float x, float y, float w);

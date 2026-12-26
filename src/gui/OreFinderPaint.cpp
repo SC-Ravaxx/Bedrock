@@ -33,6 +33,8 @@ constexpr float SELL_ROW = 34;       // a terminal's two lines ...
 constexpr float SELL_LINE = 14;      // ... and a third
 constexpr float DEAL_ROW = 34;       // a deal's two lines
 constexpr float BETWEEN = 14;        // between two facts on a line
+constexpr int PAGE_ROOM = 2000;      // px of page under the window to draw on: the tallest (15 places, rock,
+                                     // prices, trades) is about 1450
 
 // A colour between two roles: the sheet's unpicked names, between the text and the dim
 Gdiplus::Color between(const Gdiplus::Color& a, const Gdiplus::Color& b, float share) {
@@ -50,8 +52,7 @@ void MinerGUI::paintPlanner(HDC hdc) {
         plannerScrollList_ = shown;
         if (ToolPage* page = toolPageOf(planner_)) page->top = 0;
     }
-    // the panels set the page's height: once more where this painting changed it
-    if (drawPlannerPage(hdc)) drawPlannerPage(hdc);
+    drawPlannerPage(hdc);
 }
 
 std::string MinerGUI::plannerPickedGem() const {
@@ -87,19 +88,23 @@ bool MinerGUI::oreFinderGroundNote(const std::string& note) {
     return note == "caves" || note == "loose rock" || ends(" ground");
 }
 
-bool MinerGUI::drawPlannerPage(HDC hdc) {
-    const PageView paged = pageView(planner_);
-    const int cw = paged.width, ch = paged.pageH;
+// The right column first, on a bitmap with room below the window: its panels set how tall the page is, and
+// the left panel, the footer and the lists go down with it
+void MinerGUI::drawPlannerPage(HDC hdc) {
+    const PageView window = pageView(planner_);
+    const int cw = window.width, designH = scale(PLANNER_HEIGHT);
+    // (the market fits the window: it is set for the design's height, or the window's where that is taller)
+    const int marketH = (std::max)(window.viewH, designH);
 
     HDC memDC = CreateCompatibleDC(hdc);
-    HBITMAP memBitmap = CreateCompatibleBitmap(hdc, cw, ch);
+    HBITMAP memBitmap = CreateCompatibleBitmap(hdc, cw, window.viewH + scale(PAGE_ROOM));
     HBITMAP oldBitmap = (HBITMAP)SelectObject(memDC, memBitmap);
-    float contentBottom = 0;   // the right column's panels end here (the market fits the window)
+    float contentBottom = 0;   // the right column's panels end here
     {
         Gdiplus::Graphics g(memDC);
         prepareGraphics(g);
         Gdiplus::SolidBrush bgBrush(COL_BG);
-        g.FillRectangle(&bgBrush, 0, 0, cw, ch);
+        g.FillRectangle(&bgBrush, 0, 0, cw, window.viewH + scale(PAGE_ROOM));
         planHits_.clear();
 
         Gdiplus::Font markFont(&markFamily(), scaleF(Type::TITLE), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
@@ -185,14 +190,13 @@ bool MinerGUI::drawPlannerPage(HDC hdc) {
         // one window would each say the card is about them.
         const bool byPlace = !plannerPlace_.empty();
 
-        const bool placesScroll = paintLeftPanel(g, ch, byPlace);   // (the footer says how to see the rest)
         // a list whose family is not in the system on the tabs goes with it
         if (gemMenuAnchor_.Width <= 0) gemMenu_.clear();
 
         haloMenuAnchor_ = Gdiplus::RectF();   // (the Aaron Halo's fields set it while one's list is open)
         // The UEX tab puts the marketplace where the places are
         if (plannerUex_) {
-            paintMarketColumn(g, cw, ch, M + scaleF(LEFT_W + GUTTER), scaleF(BODY_TOP));
+            paintMarketColumn(g, cw, marketH, M + scaleF(LEFT_W + GUTTER), scaleF(BODY_TOP));
         } else {
             const float x = M + scaleF(LEFT_W + GUTTER), w = (float)cw - M - x;
             const std::string gem = plannerPickedGem();
@@ -204,6 +208,10 @@ bool MinerGUI::drawPlannerPage(HDC hdc) {
             }
             contentBottom = y - scaleF(PANEL_GAP);
         }
+        plannerPageH_ = oreFinderPageHeight(designH, contentBottom, scaleF(FOOT_ROOM));
+        const PageView paged = pageView(planner_);
+        const int ch = paged.pageH, inView = paged.top + paged.viewH;   // the page's end, and the window's
+        const bool placesScroll = paintLeftPanel(g, ch, byPlace);   // (the footer says how to see the rest)
 
         // Footer, without a rule over it, as the Refinery has it: the list
         // and the card end the page on their own
@@ -235,21 +243,25 @@ bool MinerGUI::drawPlannerPage(HDC hdc) {
         g.DrawString(footer.c_str(), -1, &subFont, Gdiplus::PointF(M, fy), &faintBrush);
         // a family's list of gems over all of it but the UEX card, and the
         // Aaron Halo's list of places
-        paintGemMenu(g, ch);
+        paintGemMenu(g, inView);
         if (haloMenuAnchor_.Width <= 0) haloMenu_ = 0;
-        paintHaloMenu(g, ch);
+        paintHaloMenu(g, inView);
         // Report to UEX, over everything else
-        if (uexCard_.step) drawUexCard(g, cw, ch, uexCard_, hoverPlan_);
+        if (uexCard_.step) {
+            // over the part of the page in view; its hits as the page's
+            g.TranslateTransform(0, (float)paged.top);
+            drawUexCard(g, cw, paged.viewH, uexCard_,
+                        {hoverPlan_.x, hoverPlan_.x < 0 ? hoverPlan_.y : hoverPlan_.y - paged.top});
+            g.ResetTransform();
+            uexCard_.rect.Y += (float)paged.top;
+            for (auto& hit : uexCard_.hits) hit.rect.Y += (float)paged.top;
+        }
         else uexCard_.hits.clear();
     }
-    const int asked = oreFinderPageHeight(scale(PLANNER_HEIGHT), contentBottom, scaleF(FOOT_ROOM));
-    const bool changed = asked != plannerPageH_;
-    plannerPageH_ = asked;
-    showPage(hdc, memDC, paged);
+    showPage(hdc, memDC, pageView(planner_));
     SelectObject(memDC, oldBitmap);
     DeleteObject(memBitmap);
     DeleteDC(memDC);
-    return changed;
 }
 
 // The left panel: its two tabs, and under them the ores or the places. True where the places run past it.
@@ -455,6 +467,7 @@ float MinerGUI::paintFindPanel(Gdiplus::Graphics& g, float x, float y, float w, 
     // gem of its caves, those with a cave nearest them (CAVE_PLACES)
     struct OutpostRow {
         std::wstring name, region, figure;
+        bool down = false;   // the region on a line of its own
     };
     std::vector<OutpostRow> outposts;
     std::wstring outpostsHead, outpostsGround, outpostsFigures;
@@ -559,8 +572,11 @@ float MinerGUI::paintFindPanel(Gdiplus::Graphics& g, float x, float y, float w, 
                            K::textWidth(g, px, K::caps(outpostsFigures), K::Style::Label) > end - nameX;
         bottom = rowsEnd - 3 * px + (37 + 13) * px + (figuresUnder ? 16 * px : 0.0f);
         for (size_t i = 0; i < outposts.size(); i++) {
-            const bool down = nameX + K::textWidth(g, big, outposts[i].name, K::Style::Strong) > x + (COL2 - 6) * px;
-            bottom += (i ? FIND_ROW * px : 0.0f) + (down ? MORE_LINE * px : 0.0f);
+            OutpostRow& place = outposts[i];
+            place.down = nameX + K::textWidth(g, big, place.name, K::Style::Strong) > x + (COL2 - 6) * px ||
+                         x + COL2 * px + K::textWidth(g, px, place.region, K::Style::Small) + 6 * px >
+                             end - K::textWidth(g, px, place.figure, K::Style::Number);
+            bottom += (i ? FIND_ROW * px : 0.0f) + (place.down ? MORE_LINE * px : 0.0f);
         }
     }
     const bool haloPlace = byPlace && plannerPlace_ == "Aaron Halo";
@@ -639,13 +655,11 @@ float MinerGUI::paintFindPanel(Gdiplus::Graphics& g, float x, float y, float w, 
         K::columnLabels(g, px, top + (figuresUnder ? 18 : 2) * px, {{end, outpostsFigures, K::Align::Right}});
         float at = top + (figuresUnder ? 53 : 37) * px;
         for (const OutpostRow& place : outposts) {
-            const float wide = K::textWidth(g, big, place.name, K::Style::Strong);
-            const bool down = nameX + wide > x + (COL2 - 6) * px;
             K::text(g, big, nameX, at, place.name, K::Style::Strong);
-            K::text(g, px, down ? nameX : x + COL2 * px, down ? at + 15 * px : at, place.region, K::Style::Small,
-                    COL_TEXT_FAINT);
+            K::text(g, px, place.down ? nameX : x + COL2 * px, place.down ? at + 15 * px : at, place.region,
+                    K::Style::Small, COL_TEXT_FAINT);
             K::text(g, px, end, at, place.figure, K::Style::Number, COL_TEXT, K::Align::Right);
-            at += FIND_ROW * px + (down ? MORE_LINE * px : 0.0f);
+            at += FIND_ROW * px + (place.down ? MORE_LINE * px : 0.0f);
         }
     }
     if (haloPlace) drawHaloCard(g, nameX, rowsEnd, end - nameX, halo, true);
