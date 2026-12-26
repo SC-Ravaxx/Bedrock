@@ -780,24 +780,6 @@ EVERY BLUEPRINT	JEDER BLUEPRINT
 # src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList; src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail; src/gui/DatarunnerPage.cpp  MinerGUI::datarunnerFootWords; and 5 more
 \sof\s	\svon\s
 
-# src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList
-\s ·  grade\s	\s ·  Stufe\s
-
-# src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList
-\s ·  size\s	\s ·  Größe\s
-
-# src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList
-\s ·  In library	\s ·  In der Bibliothek
-
-# src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList
-\s ·  Not in library	\s ·  Nicht in der Bibliothek
-
-# src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList
-\s ·  Contract reward	\s ·  Auftragsbelohnung
-
-# src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList
-\s ·  in\s	\s ·  in\s
-
 # src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList; src/gui/NotesWindow.cpp  MinerGUI::drawNotes
 \s ·  from\s	\s ·  von\s
 
@@ -818,9 +800,6 @@ Any	Beliebig
 
 # src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList; src/gui/GrindList.cpp  MinerGUI::paintGrindList; src/gui/MissionsDatabase.cpp  MinerGUI::paintMissionsDb
 Select faction	Fraktion wählen
-
-# src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList
-Select faction  · \s	Fraktion wählen  · \s
 
 # src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList
 Shopping list	Einkaufsliste
@@ -911,9 +890,6 @@ MATERIALS TO MINE	ABZUBAUENDE MATERIALIEN
 
 # src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList
 Refined at	Raffiniert in
-
-# src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList
-refined at	raffiniert in
 
 # src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList
 by	mit
@@ -1102,16 +1078,7 @@ H
 \s ·  Grade\s	\s ·  Stufe\s
 
 # src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail
-\sto craft	\szum Herstellen
-
-# src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail
 \s ·  Known from start	\s ·  Von Anfang an bekannt
-
-# src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail
-Reward from 1 contract	Belohnung aus 1 Auftrag
-
-# src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail
-Reward from {0} contracts	Belohnung aus {0} Aufträgen
 
 # src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail
 \s ·  No known contract reward	\s ·  Keine bekannte Auftragsbelohnung
@@ -1162,9 +1129,6 @@ Q\s	Q\s
 \s ·  base\s	\s ·  Basis\s
 
 # src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail
-MINE IT AT	HIER ABBAUEN
-
-# src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail
 No location data	Keine Ortsdaten
 
 # src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail; src/gui/GrindList.cpp  MinerGUI::paintGrindList; src/gui/MissionsDatabase.cpp  MinerGUI::paintMissionsDb; and 3 more
@@ -1193,9 +1157,6 @@ RESULT	ERGEBNIS
 
 # src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail
 \s stock	\s Standard
-
-# src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail
-Quality: Drag, click a comb tooth or use the arrow keys  ·  Material → Mining locations  ·  Contract → Contract card  ·  Esc: Back	Qualität: Ziehen, auf einen Kammzahn klicken oder Pfeiltasten  ·  Material → Abbauorte  ·  Auftrag → Auftragskarte  ·  Esc: Zurück
 
 # src/gui/BlueprintsRecipe.cpp  MinerGUI::paintQualityInfo
 Slot\s	Slot\s

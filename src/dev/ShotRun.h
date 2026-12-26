@@ -63,6 +63,7 @@ struct ShotRun {
     void shootOreFinder();                     // ShotsOreFinder.cpp
     void shootRefinery();                      // ShotsRefinery.cpp
     void shootBlueprints();                    // ShotsBlueprints.cpp
+    void shootBlueprintHovers();               // ShotsBlueprints.cpp
     void shootGrindPlanner();                  // ShotsBlueprints.cpp
     void shootRepeatsNote();                   // ShotsBlueprints.cpp - in shootGrindPlanner
     void shootNotes();                         // ShotsNotes.cpp

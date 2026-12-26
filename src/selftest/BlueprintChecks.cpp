@@ -1500,6 +1500,40 @@ void checkQualitySlider(bool& allPassed) {
     }
 }
 
+// The Blueprints list in the Cockpit look: its heads are the old lines
+// without their separators, a total's unit stands apart, and a recipe row's
+// figures end left of the stepper's room, kept in every row
+void checkBlueprintList(bool& allPassed) {
+    using G = SCMiner::MinerGUI;
+    allPassed &= check(G::craftWords(L"BUILT WITH  \u00B7  ") == L"BUILT WITH" &&
+                           G::craftWords(L"  \u00B7  Lowest first") == L"Lowest first" &&
+                           G::craftWords(L"  \u00B7  ").empty(),
+                       "a Blueprints head is said without the separator it was joined with");
+    const auto hours = G::craftFigure(L"2 h 14 min"), bare = G::craftFigure(L"15");
+    allPassed &= check(hours.first == L"2 h 14" && hours.second == L"min" && bare.first == L"15" &&
+                           bare.second.empty(),
+                       "a shopping list's total time keeps its last word as the unit");
+    const G::CraftColumns at = G::craftColumns(866.0f, 1.0f);
+    allPassed &= check(at.actions - at.stepper == 88.0f && at.contracts < at.stepper && at.time < at.contracts,
+                       "a recipe row's time and contracts end left of the stepper's room");
+}
+
+// A recipe's page holds every slot of every recipe: one that does not fit the
+// window is left out without a word
+void checkBlueprintRecipe(bool& allPassed) {
+    Gdiplus::Bitmap picture(1, 1, PixelFormat32bppPARGB);
+    Gdiplus::Graphics g(&picture);
+    std::string over;
+    for (int b = 0; b < SCMiner::CRAFT_BLUEPRINT_COUNT; b++) {
+        if (!SCMiner::MinerGUI::craftRecipeFits(g, b)) {
+            over = SCMiner::CRAFT_BLUEPRINTS[b].name;
+            break;
+        }
+    }
+    allPassed &= check(over.empty(), "every recipe's result and slots fit the Blueprints window" +
+                                         (over.empty() ? std::string() : " - " + over));
+}
+
 // The headings of the Blueprints list hold every component type of the data, each under one only. A type no list
 // named stood under the last heading: fuel nozzles, mining lasers and trousers under HANDHELD in 3.1.1
 void checkComponentGroups(bool& allPassed) {
