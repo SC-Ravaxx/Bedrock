@@ -267,6 +267,7 @@ void checkHaloRoute(bool& allPassed);
 void checkUexReports(bool& allPassed);
 void checkDatarunnerCard(bool& allPassed);
 void checkDatarunnerReport(bool& allPassed);
+void checkDatarunnerPage(bool& allPassed);
 void checkUexMarket(bool& allPassed);
 void checkGameTexts(bool& allPassed);
 void checkNotebookNames(bool& allPassed);

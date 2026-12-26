@@ -301,6 +301,9 @@ public:
     // Cockpit: Community and Datarunner - the rules their pages lay out by.
     // The names of the Discord card's channel line, split at its middle dots
     static std::vector<std::wstring> channelNames(const std::wstring& line);
+    // The Datarunner's status sentence as its light's word and the rest, split
+    // at its first " - " (no word where it has none)
+    static std::pair<std::wstring, std::wstring> datarunnerStatusParts(const std::wstring& sentence);
     // A crew's panel: its baselines, its buttons' middle and its height under
     // its top, px at 100 %, by how many rows each part takes
     struct CrewPlaces {
@@ -2894,6 +2897,10 @@ private:
     // `evenEmpty`: the rail's page, which opens with no picture waiting too
     void showDatarunner(bool on, bool evenEmpty = false);
     void drawDatarunnerCard(Gdiplus::Graphics& g, int cw, int ch);
+    // Cockpit: Datarunner - its page's head and TERMINAL panel
+    void drawDatarunnerHead(Gdiplus::Graphics& g, int cw);
+    void drawDatarunnerTerminal(Gdiplus::Graphics& g, int cw, const std::wstring& name, bool known,
+                                const std::wstring& place, bool editable);
     void pressDatarunner(const DrHit& hit, HWND owner);
     bool datarunnerChar(wchar_t c);           // a key typed while the card is up
     void datarunnerDo(int action, int shot, int row, int value);   // `shot` 0: the card's picture

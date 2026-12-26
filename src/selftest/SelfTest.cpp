@@ -76,6 +76,7 @@ int runSelfTest() {
     checkUexReports(allPassed);
     checkDatarunnerCard(allPassed);
     checkDatarunnerReport(allPassed);
+    checkDatarunnerPage(allPassed);
     checkUexMarket(allPassed);
     checkGameTexts(allPassed);
     checkNotebookNames(allPassed);

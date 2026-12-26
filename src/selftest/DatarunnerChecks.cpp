@@ -1737,4 +1737,14 @@ void checkDatarunnerReport(bool& allPassed) {
     }
 }
 
+// The Datarunner page's status line: a light's word and the sentence
+void checkDatarunnerPage(bool& allPassed) {
+    using SCMiner::MinerGUI;
+    const auto ready = MinerGUI::datarunnerStatusParts(L"READY - Click Send to report 7 rows to UEX - now");
+    const auto plain = MinerGUI::datarunnerStatusParts(L"Select the terminal");
+    allPassed &= check(ready.first == L"READY" && ready.second == L"Click Send to report 7 rows to UEX - now" &&
+                           plain.first.empty() && plain.second == L"Select the terminal",
+                       "the Datarunner's status is its light's word and the sentence after the first dash");
+}
+
 }  // namespace selftest_detail
