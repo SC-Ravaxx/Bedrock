@@ -365,6 +365,7 @@ void checkWalletSaleLiveOnly(bool& allPassed);
 void checkWalletGoal(bool& allPassed);
 void checkWalletWholeLines(bool& allPassed);
 void checkWalletEsc(bool& allPassed);
+void checkWalletCockpit(bool& allPassed);
 void checkWalletSaleFetch(bool& allPassed);
 void checkRailOrder(bool& allPassed);
 void checkGuiLeavesGdiplus(bool& allPassed);   // a window never opened ends no GDI+ (runSelfTest calls it first)

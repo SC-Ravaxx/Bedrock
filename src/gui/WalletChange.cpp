@@ -1,6 +1,6 @@
 // The Day tab's changes up close: the panel under a change (KIND here, SPLIT in WalletSplitPanel.cpp), the sale pills
 // on label lines, Export CSV beside the tabs. Panels and export are the PC's; the phone's page shows the pills alone.
-#include "GuiInternal.h"
+#include "Cockpit.h"
 #include "Lang.h"
 #include "SaleCheck.h"
 #include "WalletCsv.h"
@@ -15,16 +15,17 @@
 
 namespace SCMiner {
 
+namespace K = cockpit;
+
 namespace {
 
 // The page's hit kinds 20-29 (WalletHit): a change's row, a kind's chip, Export CSV
 constexpr int HIT_CHANGE = 20, HIT_KIND = 21, HIT_EXPORT = 22;
 
-// The KIND panel's measures at 100 %, from the approved mockup: the label's baseline, the chips' first row, a
-// chip's height, the gap and padding around one, the room under the last row
-constexpr float KIND_BASE = 16.0f, KIND_CHIPS = 26.0f, CHIP_H = 26.0f, CHIP_GAP = 6.0f, CHIP_PAD = 18.0f,
-                KIND_END = 12.0f;
-constexpr int KINDS_FIRST_ROW = 4;   // the kinds in the panel's first row of chips
+// The KIND panel's measures at 100 %: the label's baseline, the choices' first row (the kit's 24 px buttons), the
+// gap between them, the room under the last row
+constexpr float KIND_BASE = 18.0f, KIND_CHIPS = 28.0f, CHIP_GAP = 6.0f, KIND_END = 10.0f;
+constexpr int KINDS_FIRST_ROW = 4;   // the kinds in the panel's first row of choices
 
 }  // namespace
 
@@ -46,36 +47,38 @@ bool MinerGUI::walletHit(const Gdiplus::RectF& r, const Gdiplus::RectF& view, in
     return true;
 }
 
-// A change that opens a panel (changePanel): a step up under the pointer, on
-// CARD_HI while its panel is open, and a click on it opens or closes the panel
+// A change that opens a panel (changePanel): marked and raised while its panel is open, raised under the pointer,
+// and a click on it opens or closes the panel
 void MinerGUI::drawWalletRow(Gdiplus::Graphics& g, const Wallet::Change& c, const Gdiplus::RectF& row,
                              const Gdiplus::RectF& view) {
     if (phonePainting_ || changePanel(c) == ChangePanel::None) return;
-    const bool hot = isHot(hoverMain_, row) && view.Contains((float)hoverMain_.x, (float)hoverMain_.y);
-    if (hot || c.at == walletOpen_) fillRoundRect(g, row, scaleF(R_CONTROL), hot ? COL_HOVER : COL_CARD_HI);
+    const bool open = c.at == walletOpen_;
+    if (open || (isHot(hoverMain_, row) && view.Contains((float)hoverMain_.x, (float)hoverMain_.y))) {
+        K::rowGround(g, scaleF(1.0f), row.X, row.Y + 1.0f, row.Width, row.Height - 1.0f,
+                     open ? K::RowKind::Selected : K::RowKind::Hovered);
+    }
     if (walletHit(row, view, HIT_CHANGE, (int)walletRowsAt_.size())) walletRowsAt_.push_back(c.at);
 }
 
-// Where the chips go under a panel's top: four in the first row, three under them, as the approved mockup; a chip
+// Where the choices go under a panel's top: four in the first row, three under them, as the approved mockup; one
 // that does not fit beside the one before it (a longer language) starts a row
-std::vector<Gdiplus::RectF> MinerGUI::walletKindChips(Gdiplus::Graphics& g, const Gdiplus::Font& font, float left,
-                                                      float right, float top) {
+std::vector<Gdiplus::RectF> MinerGUI::walletKindChips(Gdiplus::Graphics& g, float left, float right, float top) {
     std::vector<Gdiplus::RectF> chips;
-    const float x0 = left + scaleF(10);
-    float x = x0, y = top + scaleF(KIND_CHIPS);
+    const float px = scaleF(1.0f);
+    float x = left, y = top + scaleF(KIND_CHIPS);
     for (int k = 0; k < HAND_KIND_COUNT; k++) {
-        const float w = lineWidth(g, shownW(HAND_KINDS[k]), font) + scaleF(CHIP_PAD);
-        if (x > x0 && (k == KINDS_FIRST_ROW || x + w > right)) {
-            x = x0;
-            y += scaleF(CHIP_H + CHIP_GAP);
+        const float w = std::round(K::buttonWidth(g, px, shownW(HAND_KINDS[k])));
+        if (x > left && (k == KINDS_FIRST_ROW || x + w > right)) {
+            x = left;
+            y += scaleF(K::CONTROL_H + CHIP_GAP);
         }
-        chips.emplace_back(x, y, w, scaleF(CHIP_H));
+        chips.emplace_back(x, y, w, scaleF(K::CONTROL_H));
         x += w + scaleF(CHIP_GAP);
     }
     return chips;
 }
 
-// How much the open change's panel adds to the day's list: KIND's chips or SPLIT's rows (0 none, and on the phone)
+// How much the open change's panel adds to the day's list: KIND's choices or SPLIT's rows (0 none, and on the phone)
 float MinerGUI::walletPanelRoom(Gdiplus::Graphics& g, const WalletDay& day, float left, float right) {
     if (phonePainting_ || walletOpen_ == 0) return 0.0f;
     for (const Wallet::Change& c : day.changes) {
@@ -84,8 +87,7 @@ float MinerGUI::walletPanelRoom(Gdiplus::Graphics& g, const WalletDay& day, floa
             return walletSplitRoom(refineryBillFor(c, wallet_.sessions) != nullptr);
         }
         if (changePanel(c) != ChangePanel::Kind) return 0.0f;
-        Gdiplus::Font chipFont(&markFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-        return walletKindChips(g, chipFont, left, right, 0.0f).back().GetBottom() + scaleF(KIND_END);
+        return walletKindChips(g, left, right, 0.0f).back().GetBottom() + scaleF(KIND_END);
     }
     return 0.0f;
 }
@@ -98,41 +100,24 @@ float MinerGUI::drawWalletPanel(Gdiplus::Graphics& g, const Wallet::Change& c, f
     return drawWalletKind(g, c, left, right, top, view);
 }
 
-// The KIND panel under the open change from `top`: the label and why it is asked on one baseline, then the chips;
+// The KIND panel under the open change from `top`: the label and why it is asked on one baseline, then the choices;
 // its height (0 under any other change)
 float MinerGUI::drawWalletKind(Gdiplus::Graphics& g, const Wallet::Change& c, float left, float right, float top,
                                const Gdiplus::RectF& view) {
     if (phonePainting_ || c.at != walletOpen_ || !kindByHand(c.what)) return 0.0f;
-    Gdiplus::Font labelFont(&textFamily(), scaleF(Type::LABEL), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-    Gdiplus::Font smallFont(&textFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font chipFont(&markFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::SolidBrush faintBrush(COL_TEXT_FAINT);
-    Gdiplus::StringFormat rightLine;
-    rightLine.SetAlignment(Gdiplus::StringAlignmentFar);
-    rightLine.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-    Gdiplus::StringFormat centre;
-    centre.SetAlignment(Gdiplus::StringAlignmentCenter);
-    centre.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-    centre.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-    const float base = std::round(top + scaleF(KIND_BASE));
-    // its line and each chip whole or not at all at the view's edges (wholeLineClip), a chip's click with it
-    const float lineTop = std::round(base - fontAscent(smallFont));
-    wholeLineClip(g, view, lineTop, lineTop + scaleF(16));
-    g.DrawString(tr(L"KIND"), -1, &labelFont, Gdiplus::PointF(left + scaleF(8), std::round(base - fontAscent(labelFont))),
-                 &faintBrush);
-    g.DrawString(tr(L"Not in the game's log"), -1, &smallFont,
-                 Gdiplus::RectF(left, std::round(base - fontAscent(smallFont)), right - left, scaleF(16)), &rightLine,
-                 &faintBrush);
-    const std::vector<Gdiplus::RectF> chips = walletKindChips(g, chipFont, left, right, top);
-    const float radius = scaleF(R_CONTROL - 1.0f);
+    const float px = scaleF(1.0f), base = top + scaleF(KIND_BASE);
+    // its line and each choice whole or not at all at the view's edges (wholeLineClip), a choice's click with it
+    wholeLineClip(g, view, base - scaleF(11), base + scaleF(4));
+    K::groupLabel(g, px, left, base, tr(L"KIND"));
+    K::text(g, px, right, base, tr(L"Not in the game's log"), K::Style::Small, COL_TEXT_FAINT, K::Align::Right);
+    const std::vector<Gdiplus::RectF> chips = walletKindChips(g, left, right, top);
     for (int k = 0; k < HAND_KIND_COUNT; k++) {
         const Gdiplus::RectF& r = chips[(size_t)k];
         const Gdiplus::RectF shown = wholeLineClip(g, view, r.Y, r.GetBottom());
         const bool hot = isHot(hoverMain_, r) && shown.Contains((float)hoverMain_.x, (float)hoverMain_.y);
-        fillRoundRect(g, r, radius, COL_CARD_HI);
-        Gdiplus::SolidBrush ink(choiceFace(g, r, radius, c.what == HAND_KINDS[k], hot, false));
-        g.DrawString(shownW(HAND_KINDS[k]).c_str(), -1, &chipFont, r, &centre, &ink);
-        walletHit(r, shown, HIT_KIND, k);
+        walletHit(K::button(g, px, r.GetRight(), r.Y + r.Height / 2, shownW(HAND_KINDS[k]),
+                            {.w = r.Width, .on = c.what == HAND_KINDS[k], .hover = hot}),
+                  shown, HIT_KIND, k);
     }
     g.SetClip(view);
     return chips.back().GetBottom() - top + scaleF(KIND_END);
@@ -144,19 +129,10 @@ float MinerGUI::drawWalletKind(Gdiplus::Graphics& g, const Wallet::Change& c, fl
 float MinerGUI::drawSalePill(Gdiplus::Graphics& g, const Wallet::Change& c, float right, float baseline) {
     const std::wstring words = salePillIn(wallet_.channel, c.sale);
     if (words.empty()) return 0.0f;
-    Gdiplus::Font pillFont(&markFamily(), scaleF(Type::LABEL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     const Gdiplus::Color colour = c.sale.under == 0 ? COL_GREEN : COL_YELLOW;
-    const float w = lineWidth(g, words, pillFont) + scaleF(10), h = scaleF(16);
-    // (its right end on the figures' ink above it: GDI+ keeps a little clear after a line)
-    const Gdiplus::RectF pill(right - scaleF(3) - w, baseline - scaleF(12), w, h);
-    fillRoundRect(g, pill, h / 2.0f, tint(colour, 33));
-    Gdiplus::StringFormat centred;
-    centred.SetAlignment(Gdiplus::StringAlignmentCenter);
-    centred.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-    Gdiplus::SolidBrush ink(colour);
-    g.DrawString(words.c_str(), -1, &pillFont,
-                 Gdiplus::RectF(pill.X, std::round(baseline - fontAscent(pillFont)), pill.Width, h), &centred, &ink);
-    return w + scaleF(11);
+    const Gdiplus::RectF pill = K::chip(g, scaleF(1.0f), right, baseline, words,
+                                        {.colour = colour, .back = tint(colour, 33), .align = K::Align::Right});
+    return pill.Width + scaleF(8);
 }
 
 void MinerGUI::pressWalletChange(int kind, int value) {

@@ -4,7 +4,7 @@
 // recorded its time and aUEC an hour; one row opened at a time shows what it
 // is made of (Mining: ORE SOLD, CONTRACTS, COSTS, TIME; Contracts: CONTRACTS;
 // Trading: SOLD, BOUGHT; Other: EARNED, SPENT - each where it has rows).
-#include "GuiInternal.h"
+#include "Cockpit.h"
 #include "Lang.h"
 #include "WalletActivity.h"
 #include "WalletPeriods.h"
@@ -17,18 +17,18 @@
 
 namespace SCMiner {
 
+namespace K = cockpit;
+
 namespace {
 
-// The card at 100 % as the mockup has it: the head over the first row, a
-// row, an opened row's section head and line, the room after a section and
-// after the last, the card's end under its last row
-constexpr float ACT_HEAD = 40.0f, ACT_ROW = 45.0f, ACT_SECTION = 20.0f, ACT_LINE = 22.0f, ACT_SECTION_END = 6.0f,
+// The panel at 100 % under the kit's head: a row, one with its time under the name, an opened row's section head
+// and line, the room after a section and after the last, the panel's end under its last row
+constexpr float ACT_ROW = 38.0f, ACT_ROW_TIMED = 46.0f, ACT_SECTION = 20.0f, ACT_LINE = 22.0f, ACT_SECTION_END = 6.0f,
                 ACT_OPEN_END = 4.0f, ACT_CARD_END = 6.0f;
 // Contracts opened: the biggest this many, then a line for the rest
 constexpr size_t ACT_CONTRACTS_SHOWN = 8;
-// A line's box in ems as GDI+ lays it out (Segoe UI 1.33, with room), and how
-// far a scroll view's edge may cut into it, in px (ui-design.md, "clip:")
-constexpr float LINE_BOX = 1.4f, CUT_TOLERATED = 1.0f;
+// How far a scroll view's edge may cut into a line, in px (ui-design.md, "clip:")
+constexpr float CUT_TOLERATED = 1.0f;
 
 const wchar_t* activityName(WalletActivity activity) {
     switch (activity) {
@@ -181,13 +181,15 @@ ActivitySums MinerGUI::walletActivitySums(const WalletPeriodSums& sums) const {
 float MinerGUI::walletActivityHeight(const ActivitySums& sums) const {
     const std::vector<WalletActivity> rows = rowsOf(sums);
     if (rows.empty()) return 0.0f;
-    float h = ACT_HEAD + (float)rows.size() * ACT_ROW + ACT_CARD_END;
+    float h = K::HEAD_H + 1.0f + ACT_CARD_END;
     for (const WalletActivity a : rows) {
+        long long perHour = 0;
+        h += activityAnHour(sums, a, perHour) ? ACT_ROW_TIMED : ACT_ROW;
         if ((int)a != walletActivityOpen_) continue;
         const std::vector<Section> sections = sectionsOf(a, sums);
         if (!sections.empty()) h += openHeight(sections);
     }
-    return scaleF(h) + scaleF(12);   // (and the gap under it, as under the cards before it)
+    return scaleF(h) + scaleF(12);   // (and the gap under it, as under the panels before it)
 }
 
 float MinerGUI::drawWalletActivity(Gdiplus::Graphics& g, const Gdiplus::RectF& at, const ActivitySums& sums,
@@ -195,69 +197,59 @@ float MinerGUI::drawWalletActivity(Gdiplus::Graphics& g, const Gdiplus::RectF& a
     const float y = at.Y;
     const std::vector<WalletActivity> rows = rowsOf(sums);
     if (rows.empty()) return y;
-    Gdiplus::Font labelFont(&textFamily(), scaleF(Type::LABEL), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-    Gdiplus::Font bodyFont(&textFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font smallFont(&textFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font sumFont(&numeralFamily(), scaleF(Type::NUMBER), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font figureFont(&numeralFamily(), scaleF(Type::BODY + 1), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font markFont(&markFamily(), scaleF(Type::STRONG), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::SolidBrush textBrush(COL_TEXT), dimBrush(COL_TEXT_DIM), faintBrush(COL_TEXT_FAINT), greenBrush(COL_GREEN),
-        redBrush(COL_RED);
-    const auto toneBrush = [&](int tone) -> const Gdiplus::Brush& {
-        return tone > 0 ? greenBrush : tone < 0 ? redBrush : dimBrush;
-    };
     const float px = scaleF(1.0f);
-    const float left = at.X + scaleF(12), right = at.GetRight() - scaleF(12);
-    // where the mockup puts the ink: a row's words and its sum, the mark
-    // right of it, an opened row's lines
-    const float nameX = left + scaleF(11), sumRight = right - scaleF(19), markRight = right - scaleF(3),
-                lineX = left + scaleF(19);
+    const float x0 = at.X + K::PANEL_PAD * px, x1 = at.GetRight() - K::PANEL_PAD * px;
+    const float sumRight = x1 - scaleF(16);   // the chevron stands right of the sums
+    const auto tone = [](int t) { return t > 0 ? COL_GREEN : t < 0 ? COL_RED : COL_TEXT_DIM; };
     const Gdiplus::RectF card(at.X, y, at.Width, walletActivityHeight(sums) - scaleF(12));
-    mainscanCard(g, card, px);
+    K::panel(g, px, card.X, y, card.Width, card.Height);
     // each line drawn whole or not at all where the view's edge would cut it
-    const auto whole = [&](float base, const Gdiplus::Font& font) {
-        const float top = std::round(base - fontAscent(font));
-        wholeLineClip(g, view, top, top + font.GetSize() * LINE_BOX);
-    };
-    wholeLineClip(g, view, y + scaleF(12), y + scaleF(12) + labelFont.GetSize() * LINE_BOX);
-    g.DrawString(tr(L"BY ACTIVITY"), -1, &labelFont, Gdiplus::PointF(left, y + scaleF(12)), &faintBrush);
+    const auto whole = [&](float base) { wholeLineClip(g, view, base - scaleF(16), base + scaleF(5)); };
+    wholeLineClip(g, view, y + scaleF(9), y + scaleF(27));
+    const K::Head head = K::panelHead(g, px, card.X, y, card.Width, K::Icon::Pulse, tr(L"BY ACTIVITY"));
     const bool pointed = view.Contains((float)hoverMain_.x, (float)hoverMain_.y);
-    float ry = y + scaleF(ACT_HEAD);
+    float ry = head.content;
     for (const WalletActivity a : rows) {
         g.SetClip(view);
         const std::vector<Section> sections = sectionsOf(a, sums);
         const bool open = (int)a == walletActivityOpen_ && !sections.empty();
-        const Gdiplus::RectF row(at.X + scaleF(6), ry - scaleF(6), at.Width - scaleF(12), scaleF(42));
-        if (open) fillRoundRect(g, row, scaleF(R_CONTROL), COL_CARD_HI);
-        else if (!sections.empty() && pointed && isHot(hoverMain_, row)) fillRoundRect(g, row, scaleF(R_CONTROL), COL_HOVER);
-        const long long money = sums.aUec[(int)a];
-        whole(ry + scaleF(13), sumFont);
-        drawOnBaseline(g, activityName(a), bodyFont, textBrush, nameX, ry + scaleF(12));
-        drawOnBaselineRight(g, signedUec(money), sumFont, toneBrush(money > 0 ? 1 : money < 0 ? -1 : 0), left, sumRight,
-                            ry + scaleF(13));
-        if (!sections.empty() && !open) drawOnBaselineRight(g, L"\u203A", markFont, faintBrush, left, markRight, ry + scaleF(13));
-        // the time recorded, and what an hour of it brought (Other: the time alone)
         long long perHour = 0;
-        if (activityAnHour(sums, a, perHour)) {
-            std::wstring words = hoursW(sums.seconds[(int)a]);
-            if (a != WalletActivity::Other) words += L"  \u00B7  " + aUec(perHour) + L" " + tr(L"an hour");
-            whole(ry + scaleF(28), smallFont);
-            drawOnBaseline(g, words, smallFont, faintBrush, nameX, ry + scaleF(28));
+        const bool timed = activityAnHour(sums, a, perHour);
+        const Gdiplus::RectF row(card.X, ry, card.Width, scaleF(timed ? ACT_ROW_TIMED : ACT_ROW));
+        if (open || (!sections.empty() && pointed && isHot(hoverMain_, row))) {
+            K::rowGround(g, px, row.X, ry + 1.0f, row.Width, row.Height - 1.0f,
+                         open ? K::RowKind::Selected : K::RowKind::Hovered);
         }
+        if (a != rows.front()) K::rowRule(g, px, card.X, ry, card.Width);
+        const long long money = sums.aUec[(int)a];
+        const float base = ry + scaleF(timed ? 19.0f : 24.0f);
+        whole(base);
+        K::text(g, px, x0, base, activityName(a), K::Style::Strong);
+        K::text(g, px, sumRight, base, signedUec(money), K::Style::Number, tone(money > 0 ? 1 : money < 0 ? -1 : 0),
+                K::Align::Right);
         if (!sections.empty()) {
-            const float y0 = (std::max)(row.Y, view.Y), y1 = (std::min)(row.GetBottom(), view.GetBottom());
-            if (y1 - y0 >= 1.0f) walletHits_.push_back({Gdiplus::RectF(row.X, y0, row.Width, y1 - y0), 30, (int)a});
+            K::chevron(g, px, x1 - scaleF(4), base - scaleF(4), open ? K::Direction::Down : K::Direction::Right);
         }
-        ry += scaleF(ACT_ROW);
+        // the time recorded, and what an hour of it brought (Other: the time alone)
+        if (timed) {
+            whole(ry + scaleF(37));
+            const float next = K::iconValue(g, px, x0, ry + scaleF(37), K::Icon::Clock, hoursW(sums.seconds[(int)a]));
+            if (a != WalletActivity::Other) {
+                K::iconValue(g, px, next + scaleF(16), ry + scaleF(37), K::Icon::Coin, aUec(perHour) + L" " + tr(L"an hour"));
+            }
+        }
+        if (!sections.empty()) walletHit(row, view, 30, (int)a);
+        ry += row.Height;
         if (!open) continue;
         for (const Section& s : sections) {
-            whole(ry + scaleF(12), labelFont);
-            drawOnBaseline(g, s.title, labelFont, faintBrush, lineX, ry + scaleF(12));
+            whole(ry + scaleF(14));
+            K::groupLabel(g, px, x0, ry + scaleF(14), s.title);
             ry += scaleF(ACT_SECTION);
             for (const Line& l : s.lines) {
-                whole(ry + scaleF(13), figureFont);
-                drawOnBaseline(g, l.left, bodyFont, dimBrush, lineX, ry + scaleF(13));
-                drawOnBaselineRight(g, l.right, figureFont, toneBrush(l.tone), lineX, sumRight, ry + scaleF(13));
+                whole(ry + scaleF(15));
+                const float room = sumRight - K::textWidth(g, px, l.right, K::Style::Value) - scaleF(8) - x0;
+                K::text(g, px, x0, ry + scaleF(15), K::cut(g, px, l.left, K::Style::Body, room), K::Style::Body, COL_TEXT_DIM);
+                K::text(g, px, sumRight, ry + scaleF(15), l.right, K::Style::Value, tone(l.tone), K::Align::Right);
                 ry += scaleF(ACT_LINE);
             }
             ry += scaleF(ACT_SECTION_END);

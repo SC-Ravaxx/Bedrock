@@ -1047,6 +1047,15 @@ public:
     // change, BY ACTIVITY's row on Summary (tab 1); another tab's or day's stays open. Public for the self-test.
     enum class WalletEsc { Nothing, Panel, Activity };
     static WalletEsc walletEscCloses(int tab, const WalletDay* dayShown, long long panelAt, int activityOpen);
+    // ---- Cockpit: Wallet (WalletPage.cpp) ----
+    // A change's second line: WalletLog's label split at its dots, each part with what it is
+    enum class WalletFactKind { Cart, Cube, Flask, Shield, Ship, Pin, Coin, Document };
+    struct WalletFact { WalletFactKind kind; std::wstring words; };
+    static std::vector<WalletFact> walletFacts(const std::string& what);
+    // ...the room of each on its row, the first giving way first
+    static std::vector<float> walletFactRooms(std::vector<float> wide, float gap, float room, float least);
+    // Whether the day's change takes a line of its own under the balance, which never shrinks
+    static bool walletChangeWraps(float balanceWidth, float changeWidth, float room, float gap);
     // The savings goal's picker (WalletGoalCard.cpp): UEX's ship prices as the
     // app fetched them - null while none came - and why not ("" when all went
     // well); the goal's price follows them. Wanted while the picker is up on
@@ -2521,6 +2530,25 @@ private:
     void walletFreshLook();   // a fresh look: the day going on, at the top, the goal's picker down
     void scrollWallet(int wheelDelta);   // what is under the balance, a notch of the wheel (WM_MOUSEWHEEL's delta)
     void drawWalletPage(Gdiplus::Graphics& g, int cw, int ch);
+    // Cockpit: Wallet - its panels, each gives back its bottom where something stands under it
+    float drawWalletBalance(Gdiplus::Graphics& g, float cardX, float cardW, float y, bool live);
+    float drawWalletNoUpdates(Gdiplus::Graphics& g, float cardX, float cardW, float y);
+    float drawWalletNoBalance(Gdiplus::Graphics& g, float cardX, float cardW, float y);
+    void drawWalletSettingsButton(Gdiplus::Graphics& g, float x, float mid, const wchar_t* words);
+    float drawWalletChart(Gdiplus::Graphics& g, float cardX, float cardW, float y, const WalletDay& s,
+                          const std::wstring& name, bool going, bool picked, const Gdiplus::RectF& view);
+    float walletChangesHeight(Gdiplus::Graphics& g, const WalletDay& s, float left, float right);
+    void drawWalletChanges(Gdiplus::Graphics& g, float cardX, float cardW, float y, const WalletDay& s,
+                           const Gdiplus::RectF& view);
+    void drawWalletFacts(Gdiplus::Graphics& g, const std::vector<WalletFact>& facts, float x, float base, float room);
+    float drawWalletSummaryHead(Gdiplus::Graphics& g, float cardX, float cardW, float y, const std::wstring& name,
+                                const WalletDay& s, const WalletPeriodSums* period, long long total, bool going,
+                                const Gdiplus::RectF& view);
+    float walletSharesHeight(size_t rows) const;
+    float drawWalletShares(Gdiplus::Graphics& g, float cardX, float cardW, float y, bool earned,
+                           const std::vector<std::pair<std::string, long long>>& rows, const Gdiplus::RectF& view);
+    void drawWalletHistory(Gdiplus::Graphics& g, float cardX, float cardW, float y, const std::vector<int>& earlier,
+                           bool afterToday, const Gdiplus::RectF& view);
     void pressWallet(HWND hwnd, float px, float py);
     // The Day tab's changes up close (WalletChange.cpp): the change whose panel is open (0 none) - KIND or SPLIT, by
     // what it is (changePanel) -, the rows' moments by the hit's value, where a kind set there goes, the pieces drawn
@@ -2531,8 +2559,7 @@ private:
     void drawWalletExport(Gdiplus::Graphics& g, float right, float y, float h, const Gdiplus::Font& font);
     void drawWalletRow(Gdiplus::Graphics& g, const Wallet::Change& c, const Gdiplus::RectF& row,
                        const Gdiplus::RectF& view);
-    std::vector<Gdiplus::RectF> walletKindChips(Gdiplus::Graphics& g, const Gdiplus::Font& font, float left, float right,
-                                                float top);
+    std::vector<Gdiplus::RectF> walletKindChips(Gdiplus::Graphics& g, float left, float right, float top);
     float walletPanelRoom(Gdiplus::Graphics& g, const WalletDay& day, float left, float right);
     float drawWalletPanel(Gdiplus::Graphics& g, const Wallet::Change& c, float left, float right, float top,
                           const Gdiplus::RectF& view);
@@ -2601,7 +2628,7 @@ private:
     bool walletGoalPickerUp() const;
     bool walletGoalTyping() const;   // the picker has the keys
     float walletGoalRowHeight();     // what the row adds to the balance card
-    void drawWalletGoalRow(Gdiplus::Graphics& g, float left, float right, float top, long long balance);
+    void drawWalletGoalRow(Gdiplus::Graphics& g, float cardX, float cardW, float top, long long balance);
     void drawWalletGoalPicker(Gdiplus::Graphics& g, float cardX, float cardW, float top, int ch, long long balance);
     void openWalletGoalPicker(bool open);
     void pressWalletGoal(int kind, int value);
