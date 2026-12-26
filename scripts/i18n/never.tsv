@@ -6,8 +6,9 @@
 *	Nyx	a system's name from the game (round 2: the game's own language files)
 *	re:Segoe UI.*|Bahnschrift.*|Consolas|DejaVu Sans.*|Liberation Sans.*|Microsoft (YaHei|JhengHei).*|Noto Sans.*|Yu Gothic.*|Meiryo.*|Malgun Gothic	a font's name
 src/gui/GuiInternal.cpp	re:\[[A-Z|]+\]	the game's placeholder in a contract title, searched for by fillSlots
-src/gui/OreFinderPaint.cpp	aeiou	English grammar: picks "a" or "an" by the next word's first letter
 src/gui/GuiInternal.cpp	\sModule	the end of a game item's name, cut off by comparison
+src/gui/Cockpit.cpp	H	the letter the kit draws off screen to measure a face's stem, never shown
+src/gui/Cockpit.cpp	SS	the capital of the sharp s when a text is put in capitals, not a text
 src/Updater.cpp	re:.*/d /s /c.*	a command line for cmd.exe
 src/gui/SettingsWindow.cpp	re:QUANTAINIUM|LARANITE|COPPER|(Taranite|Beryl|Borase)  ×2	a sample of the game's ore names in the Settings preview
 src/gui/SettingsWindow.cpp	re:[\d,]+  ·  Δ\d+	a sample figure in the Settings preview

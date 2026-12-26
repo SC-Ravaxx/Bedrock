@@ -241,7 +241,7 @@ void MinerGUI::drawGearPage(Gdiplus::Graphics& g, int cw, int ch) {
     // the head: what the list holds - over the heads, the size of head the
     // ship takes - and where the figures come from
     {
-        std::wstring title = tr(tab == 1 ? L"Modules" : tab == 2 ? L"Gadgets" : L"Laser heads");
+        std::wstring title = tab == 1 ? tr(L"Modules") : tab == 2 ? tr(L"Gadgets") : tr(L"Laser heads");
         if (headsList && ship_) title = tr(L"SIZE ") + std::to_wstring((int)ship_->size);
         const K::Icon sign = tab == 1 ? K::Icon::Layers : tab == 2 ? K::Icon::Rock : K::Icon::Laser;
         const float labelsTop =
