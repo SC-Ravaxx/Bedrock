@@ -1546,6 +1546,22 @@ void checkReportAndWhereToFind(bool& allPassed, SCMiner::SignatureAnalyzer& anal
     }
 }
 
+void checkOreFinderPage(bool& allPassed) {
+    // --- The Ore Finder's page: its own rules ---
+    {
+        const auto gui = std::make_unique<SCMiner::MinerGUI>();
+        const std::vector<std::string> byPrice = gui->marketSortHitsForCheck(false),
+                                       byRecent = gui->marketSortHitsForCheck(true);
+        auto all = [](const std::vector<std::string>& hits, const char* value) {
+            return !hits.empty() && std::all_of(hits.begin(), hits.end(), [&](const std::string& h) { return h == value; });
+        };
+        allPassed &= check(all(byPrice, "newest") && all(byRecent, "price"),
+                           "the Ore Finder's market: the order not in use is the one a click chooses, Newest and back "
+                           "to Price (got " + (byPrice.empty() ? std::string("-") : byPrice.front()) + ", " +
+                               (byRecent.empty() ? std::string("-") : byRecent.front()) + ")");
+    }
+}
+
 void checkHdrToneCurve(bool& allPassed) {
 #ifdef _WIN32
     // --- HDR tone curve ---

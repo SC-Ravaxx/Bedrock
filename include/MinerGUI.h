@@ -1447,6 +1447,8 @@ public:
     // ...and the wheel turned over the list of places (or over the card),
     // the way a real wheel's message comes: false where none is drawn
     bool wheelPlannerForShot(bool places, int notches);
+    // What a click on the market's sort words would choose, the column painted unseen (the self-test)
+    std::vector<std::string> marketSortHitsForCheck(bool byRecent);
     int plannerPlaceScrollForShot() const { return plannerPlaceScroll_; }
     const std::string& plannerPlaceForShot() const { return plannerPlace_; }
     const std::string& plannerSystemForShot() const { return plannerSystem_; }

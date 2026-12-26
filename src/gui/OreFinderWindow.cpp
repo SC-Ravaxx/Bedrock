@@ -990,14 +990,16 @@ void MinerGUI::paintMarketColumn(Gdiplus::Graphics& g, int cw, int ch, float car
         // the order, on the right: the one in use bright, the other a link
         float sortLeft = rx + rw;
         for (const wchar_t* way : {tr(L"Newest"), tr(L"Price")}) {
-            const bool on = (way == std::wstring(tr(L"Newest"))) == marketByRecent_;
+            const bool newest = way == std::wstring(tr(L"Newest"));
+            const bool on = newest == marketByRecent_;
             Gdiplus::RectF wayW;
             g.MeasureString(way, -1, &subFont, Gdiplus::PointF(0, 0), &wayW);
             sortLeft -= wayW.Width;
             const Gdiplus::RectF hit(sortLeft - scaleF(3), sortY - scaleF(2), wayW.Width + scaleF(6), scaleF(18));
             Gdiplus::SolidBrush wayBrush(on ? COL_TEXT : (isHot(hoverPlan_, hit) ? COL_ACCENT_HI : COL_ACCENT));
             g.DrawString(way, -1, &subFont, Gdiplus::PointF(sortLeft, sortY + scaleF(1)), &wayBrush);
-            if (!on) planHits_.push_back({hit, 9, MinerGUI::fromW(way)});
+            // (by a fixed value, not the word shown: that is translated, and capitalised)
+            if (!on) planHits_.push_back({hit, 9, newest ? "newest" : "price"});
             sortLeft -= scaleF(8);
         }
         const std::wstring count = countOf(rows);
@@ -1093,6 +1095,20 @@ void MinerGUI::paintMarketColumn(Gdiplus::Graphics& g, int cw, int ch, float car
     };
     card(buyLabel, buying, buyShown, false);
     card(sellLabel, selling, sellShown, true);
+}
+
+std::vector<std::string> MinerGUI::marketSortHitsForCheck(bool byRecent) {
+    Gdiplus::Bitmap page(PLANNER_WIDTH, PLANNER_HEIGHT);
+    Gdiplus::Graphics g(&page);
+    prepareGraphics(g);
+    marketByRecent_ = byRecent;
+    planHits_.clear();
+    paintMarketColumn(g, PLANNER_WIDTH, PLANNER_HEIGHT, scaleF(244), scaleF(96));
+    std::vector<std::string> values;
+    for (const PlanHit& hit : planHits_) {
+        if (hit.kind == 9) values.push_back(hit.value);
+    }
+    return values;
 }
 
 }  // namespace SCMiner
