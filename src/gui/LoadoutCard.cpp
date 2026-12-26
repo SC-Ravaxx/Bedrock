@@ -1,9 +1,17 @@
 // The Edit ship card: a fit's heads, modules and gadgets, the place picker
 // and the ship picker. The fits themselves are kept by ShipFits.cpp.
-#include "GuiInternal.h"
+#include "Cockpit.h"
 #include "Lang.h"
 
 namespace SCMiner {
+
+namespace K = cockpit;
+
+// The places list as its approved sheet has it (dichte\backup_places_cockpit), px at 100 %
+constexpr float PLACE_ROW = 21.0f;     // a place's row: today's pitch
+constexpr float FOLLOW_H = 32.0f;      // "Follow game log", the first row under the head
+constexpr float PLACE_LABEL = 25.0f;   // the systems' names over their columns
+constexpr float PLACE_FOOT = 6.0f;
 
 std::wstring MinerGUI::moduleListWords(const MiningModule& m) {
     std::wstring out = m.active ? tr(L"Active") : L"";
@@ -744,6 +752,21 @@ void MinerGUI::drawLoadoutCard(Gdiplus::Graphics& g, int cw, int ch) {
     }
 }
 
+// What stands behind an info mark, under it while the pointer is on the mark: a card its words wide, kept left of
+// `right` (kit candidate)
+static void drawInfoCard(Gdiplus::Graphics& g, float px, const Gdiplus::RectF& mark,
+                         const std::vector<std::wstring>& lines, float right) {
+    float wide = 0;
+    for (const std::wstring& line : lines) wide = (std::max)(wide, K::textWidth(g, px, line, K::Style::Small));
+    wide += 24 * px;
+    const float x = (std::max)(16 * px, (std::min)(mark.X - 12 * px, right - wide));
+    const float y = mark.GetBottom() + 6 * px;
+    K::panel(g, px, x, y, wide, (16 * (float)lines.size() + 12) * px, COL_CARD_HI, K::boxInk());
+    for (size_t i = 0; i < lines.size(); i++) {
+        K::text(g, px, x + 12 * px, y + (18 + 16 * (float)i) * px, lines[i], K::Style::Small);
+    }
+}
+
 // The ship list, dropped under its field. Three entries and no scrolling -
 // the table is short enough that a list is honest about how short it is.
 // The place, picked by hand. Under each system, because that is how a player
@@ -754,14 +777,6 @@ void MinerGUI::drawLoadoutCard(Gdiplus::Graphics& g, int cw, int ch) {
 // points make its list 37 long: a system's list runs on in a column beside
 // it where the window has no room for it.
 void MinerGUI::drawPlacePicker(Gdiplus::Graphics& g, int cw, int ch) {
-    Gdiplus::Font headFont(&textFamily(), scaleF(Type::LABEL), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-    Gdiplus::Font rowFont(&textFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font noteFont(&textFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::SolidBrush textBrush(COL_TEXT);
-    Gdiplus::SolidBrush dimBrush(COL_TEXT_DIM);
-    Gdiplus::SolidBrush faintBrush(COL_TEXT_FAINT);
-    Gdiplus::SolidBrush accentBrush(COL_ACCENT);
-
     placeHits_.clear();
     const auto& places = minablePlaces();
 
@@ -779,17 +794,16 @@ void MinerGUI::drawPlacePicker(Gdiplus::Graphics& g, int cw, int ch) {
         });
     };
 
+    const float px = scaleF(1.0f);
     const float M = (float)scale(MARGIN);
-    const float rowH = scaleF(21);
-    const float pad = scaleF(16);
-    const float headH = scaleF(46);          // the "follow the log" row
-    const float colHeadH = scaleF(20);
+    const float rowH = scaleF(PLACE_ROW);
     const float cardTop = placeField_.Width > 0 ? placeField_.GetBottom() + scaleF(6)
                                                 : (float)scale(96);
-    // As many rows as the window has room for under the card's head - a
+    const float namesTop = scaleF(K::HEAD_H + 1 + FOLLOW_H + PLACE_LABEL);   // from the panel's top
+    // As many rows as the window has room for under the panel's head - a
     // system with more runs on in a column beside it, the rows shared out
     // evenly between its columns
-    const float roomFor = (float)ch - cardTop - (float)scale(20) - pad - headH - colHeadH - pad;
+    const float roomFor = (float)ch - cardTop - (float)scale(20) - namesTop - scaleF(PLACE_FOOT);
     // ...and at least eight. A window shorter than the card's head (a high
     // zoom on a low screen) leaves room for less than none: cast straight to
     // size_t, that becomes the largest size_t, the column step 0, and the loop
@@ -798,7 +812,7 @@ void MinerGUI::drawPlacePicker(Gdiplus::Graphics& g, int cw, int ch) {
     const size_t fits = (std::max)(static_cast<size_t>(8), rows);
     struct Column {
         std::string system;
-        bool first;                          // the one under the system's name
+        int count;                           // how many places its system has: the one under the system's name
         std::vector<const GamePlace*> rows;
     };
     std::vector<Column> columns;
@@ -812,85 +826,75 @@ void MinerGUI::drawPlacePicker(Gdiplus::Graphics& g, int cw, int ch) {
         const size_t parts = (list.size() + fits - 1) / fits;
         const size_t each = parts > 0 ? (list.size() + parts - 1) / parts : 0;
         for (size_t at = 0; each > 0 && at < list.size(); at += each) {
-            Column column{sys, at == 0, {}};
+            Column column{sys, at == 0 ? (int)list.size() : 0, {}};
             column.rows.assign(list.begin() + at, list.begin() + (std::min)(list.size(), at + each));
             columns.push_back(std::move(column));
         }
     }
     size_t tallest = 0;
     for (const Column& column : columns) tallest = (std::max)(tallest, column.rows.size());
-    const float h = pad + headH + colHeadH + rowH * tallest + pad;
-    Gdiplus::RectF card(M, cardTop, (float)cw - 2 * M,
-                        (std::min)(h, (float)ch - cardTop - (float)scale(20)));
-    // a list dropped out of the place field, like the ship's and the ores':
-    // a pane of glass over the blurred window, the field it came from sharp
-    mainscanDropList(g, card, scaleF(1.0f), frost_);
-
-    const float left = card.X + pad;
-    const float wide = card.Width - 2 * pad;
-    float y = card.Y + pad;
+    const float h = namesTop + rowH * tallest + scaleF(PLACE_FOOT);
+    const Gdiplus::RectF card(M, cardTop, (float)cw - 2 * M,
+                              (std::min)(h, (float)ch - cardTop - (float)scale(20)));
+    K::panel(g, px, card.X, card.Y, card.Width, card.Height);
+    const float top = K::panelHead(g, px, card.X, card.Y, card.Width, K::Icon::Pin, tr(L"LOCATION")).content;
+    const float left = card.X + scaleF(K::PANEL_PAD);
+    const float right = card.GetRight() - scaleF(K::PANEL_PAD);
 
     // Back to the log. First, because it is the state the app should be in
     // nearly always - a hand-picked place that nobody clears is its own bug.
-    {
-        Gdiplus::RectF row(left, y, wide, scaleF(30));
-        const bool live = placeOverride_.empty();
-        if (live) {
-            selectionFrame(g, row, scaleF(R_CONTROL));
-        } else {
-            // the way back, while a place is set by hand: a plain button's face
-            fillRoundRect(g, row, scaleF(R_CONTROL), isHot(hoverMain_, row) ? COL_HOVER : COL_CARD_HI);
-        }
-        Gdiplus::Font leadFont(&markFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-        Gdiplus::StringFormat middle;
-        middle.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-        middle.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-        g.DrawString(tr(L"Follow game log"), -1, &leadFont,
-                     Gdiplus::RectF(left + scaleF(12), y, scaleF(150), row.Height), &middle,
-                     live ? &accentBrush : &textBrush);
-        {
-            Gdiplus::StringFormat oneNote;
-            oneNote.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-            oneNote.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-            oneNote.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
-            Gdiplus::RectF leadW;
-            g.MeasureString(tr(L"Follow game log"), -1, &leadFont, Gdiplus::PointF(0, 0), &leadW);
-            const float noteX = left + scaleF(12) + leadW.Width + scaleF(20);
-            g.DrawString(tr(L"Accurate unless the log cannot identify the location"), -1, &noteFont,
-                         Gdiplus::RectF(noteX, y, left + wide - scaleF(12) - noteX, row.Height),
-                         &oneNote, &faintBrush);
-        }
-        placeHits_.push_back({row, std::string()});
-        y += scaleF(30) + scaleF(14);
+    const Gdiplus::RectF follow(card.X, top, card.Width, scaleF(FOLLOW_H));
+    const bool live = placeOverride_.empty();
+    if (live) {
+        K::rowGround(g, px, follow.X, follow.Y, follow.Width, follow.Height);
+    } else if (isHot(hoverMain_, follow)) {
+        K::rowGround(g, px, follow.X, follow.Y, follow.Width, follow.Height, K::RowKind::Hovered);
     }
+    const float wordEnd = K::text(g, px, left, top + scaleF(21),
+                                  K::cut(g, px, tr(L"Follow game log"), K::Style::Strong, right - left - scaleF(48)),
+                                  K::Style::Strong, live ? COL_ACCENT : COL_TEXT);
+    placeInfo_ = K::infoMark(g, px, wordEnd + scaleF(14), top + scaleF(FOLLOW_H / 2),
+                             isHot(hoverMain_, Gdiplus::RectF(wordEnd + scaleF(6), top + scaleF(8), scaleF(16),
+                                                              scaleF(16)))
+                                 ? COL_ACCENT
+                                 : COL_TEXT_FAINT);
+    if (live) K::icon(g, px, K::Icon::Check, right - scaleF(14), top + scaleF(9), COL_ACCENT);
+    placeHits_.push_back({follow, std::string()});
+    K::rowRule(g, px, card.X, follow.GetBottom(), card.Width);
 
-    // the columns, each system's name as a section label over its first -
-    // the amber is left for the place that is picked
-    const float colW = wide / (float)(columns.empty() ? 1 : columns.size());
+    // the columns, each system's name and count over its first, a rule between
+    // the systems - the amber is left for the place that is picked
+    const float colW = (right - left) / (float)(columns.empty() ? 1 : columns.size());
+    const float namesY = card.Y + namesTop;
     for (size_t c = 0; c < columns.size(); c++) {
         const Column& column = columns[c];
         const float cx = left + colW * (float)c;
-        float cy = y;
-        if (column.first) {
-            std::wstring heading = toW(column.system);
-            std::transform(heading.begin(), heading.end(), heading.begin(), ::towupper);
-            g.DrawString(heading.c_str(), -1, &headFont, Gdiplus::PointF(cx + scaleF(6), cy), &faintBrush);
+        if (column.count > 0) {
+            K::groupLabel(g, px, cx, follow.GetBottom() + scaleF(19), toW(column.system), column.count);
+            if (c > 0) {
+                Gdiplus::SolidBrush rule(K::lineInk());
+                const float from = follow.GetBottom() + scaleF(8);
+                g.FillRectangle(&rule, std::floor(cx - scaleF(12)), from, (std::max)(1.0f, std::floor(px)),
+                                card.GetBottom() - scaleF(10) - from);
+            }
         }
-        cy += colHeadH;
+        float cy = namesY;
         for (const GamePlace* pl : column.rows) {
-            Gdiplus::RectF row(cx, cy, colW - scaleF(8), rowH);
+            const Gdiplus::RectF row(cx - scaleF(8), cy, colW - scaleF(8), rowH);
             const bool chosen = (placeOverride_ == pl->name);
             if (chosen) {
-                selectionFrame(g, row, scaleF(R_CONTROL));
+                K::rowGround(g, px, row.X, row.Y, row.Width, row.Height);
             } else if (isHot(hoverMain_, row)) {
-                fillRoundRect(g, row, scaleF(R_CONTROL), COL_HOVER);
+                K::rowGround(g, px, row.X, row.Y, row.Width, row.Height, K::RowKind::Hovered);
             }
-            g.DrawString(toW(pl->name).c_str(), -1, &rowFont,
-                         Gdiplus::PointF(cx + scaleF(8), cy + scaleF(3)),
-                         chosen ? &accentBrush : &textBrush);
+            K::text(g, px, cx, cy + scaleF(15), K::cut(g, px, toW(pl->name), K::Style::Body, colW - scaleF(12)),
+                    K::Style::Body, chosen ? COL_ACCENT : COL_TEXT);
             placeHits_.push_back({row, pl->name});
             cy += rowH;
         }
+    }
+    if (!phonePainting_ && isHot(hoverMain_, placeInfo_)) {
+        drawInfoCard(g, px, placeInfo_, {tr(L"Accurate unless the log cannot identify the location")}, (float)cw - M);
     }
 }
 

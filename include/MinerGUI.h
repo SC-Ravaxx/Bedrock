@@ -1560,6 +1560,7 @@ public:
     static BackupOutcome restoredOutcome(int files, const std::wstring& aside, int added, bool alreadyThere,
                                          const std::wstring& error);
     void backupResultForShot(bool refused);
+    Gdiplus::RectF placeInfo_{};   // the places list's info mark
     void scrollKeysForShot(int by) { scrollKeys(by); }   // ...and its list moved, on a window too short for it
     void openUexWelcomeForShot(int step);   // ...and the first start's offer over the main window, the same steps
     // ...and its UEX tab on an ore - or on a ground family, at one of its
