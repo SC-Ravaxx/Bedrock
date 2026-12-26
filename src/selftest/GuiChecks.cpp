@@ -681,6 +681,29 @@ void checkRailOrder(bool& allPassed) {
                        "one group moved leaves the other, railorder= written and read");
 }
 
+void checkGuiLeavesGdiplus(bool& allPassed) {
+    // --- A window made and never opened, as the language list's checks make theirs, ends no GDI+: GDI+ counts its
+    //     starts, and ~MinerGUI took back one it never made. With the run's own start (runSelfTest) taken back so, the
+    //     faces kept since (GuiInternal.cpp) were gone, and the next check to set words in them ended the run with an
+    //     access violation. Windows only: the Linux build's GDI+ is a shim with nothing to end. It runs first, before
+    //     a face is kept, and starts GDI+ again where it finds it ended, so the checks after a failure keep theirs. ---
+#ifdef _WIN32
+    { const auto gui = std::make_unique<SCMiner::MinerGUI>(); }
+    Gdiplus::Bitmap probe(2, 2, PixelFormat32bppPARGB);
+    const Gdiplus::Status after = probe.GetLastStatus();
+    if (after == Gdiplus::GdiplusNotInitialized) {
+        Gdiplus::GdiplusStartupInput input;
+        ULONG_PTR token = 0;
+        Gdiplus::GdiplusStartup(&token, &input, nullptr);   // (never ended: it stands in for the run's own)
+    }
+    if (after != Gdiplus::Ok) std::cout << "  (GDI+ status after the window: " << (int)after << ")" << std::endl;
+    allPassed &= check(after == Gdiplus::Ok, "Window: one made and never opened leaves GDI+ running for the checks "
+                                             "after it");
+#else
+    (void)allPassed;
+#endif
+}
+
 #ifdef _WIN32
 namespace {
 

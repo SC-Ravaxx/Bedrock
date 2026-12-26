@@ -54,6 +54,7 @@ int runSelfTest() {
     const GdiplusRun gdiplus;
 #endif
 
+    checkGuiLeavesGdiplus(allPassed);   // (first: before a face is kept, see the check)
     checkDecimalPoint(allPassed);
     checkBlueprintLog(allPassed);
     checkOrdersAndRockScans(allPassed);

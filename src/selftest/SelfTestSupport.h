@@ -362,6 +362,7 @@ void checkWalletWholeLines(bool& allPassed);
 void checkWalletEsc(bool& allPassed);
 void checkWalletSaleFetch(bool& allPassed);
 void checkRailOrder(bool& allPassed);
+void checkGuiLeavesGdiplus(bool& allPassed);   // a window never opened ends no GDI+ (runSelfTest calls it first)
 void checkCargoPack(bool& allPassed);
 void checkSessionRecording(bool& allPassed);
 void checkCursorLog(bool& allPassed);

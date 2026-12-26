@@ -64,7 +64,7 @@ MinerGUI::~MinerGUI() {
     uexBadge_.reset();   // ...and UEX's badge in the Ore Finder
     settingsPreview_.reset();   // ...and the settings' preview
     for (FrostCache* cache : {&frostMain_, &frostCraft_, &frostGrind_, &frostRef_}) cache->clear();
-    Gdiplus::GdiplusShutdown(gdiplusToken_);
+    if (gdiplusStarted_) Gdiplus::GdiplusShutdown(gdiplusToken_);
     g_guiInstance = nullptr;
 }
 
@@ -77,6 +77,7 @@ bool MinerGUI::initialize(HINSTANCE hInstance) {
         std::cerr << "[GUI] GDI+ initialization failed!" << std::endl;
         return false;
     }
+    gdiplusStarted_ = true;
 
     // The colours the player picked, before anything is made with them: the
     // window classes' brushes below take theirs from them

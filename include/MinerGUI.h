@@ -1600,8 +1600,10 @@ private:
     RECT overlayAtNewDpi(const RECT& suggested) const;   // WM_DPICHANGED's rect for it
     void keepOverlayHeight();
 
-    // GDI+ token
+    // GDI+ token, and whether initialize() started GDI+ with it: a window never opened ends none (GDI+ counts its
+    // starts, and the one ended so would be another's - the self-test's, whose kept faces then go)
     ULONG_PTR gdiplusToken_ = 0;
+    bool gdiplusStarted_ = false;
 
     // DPI scaling
     UINT dpi_ = 96;
