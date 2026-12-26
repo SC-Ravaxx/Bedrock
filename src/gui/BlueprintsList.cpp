@@ -1,42 +1,13 @@
 // The Blueprints list: search on top, materials on the left, recipes on
 // the right (paintCraftingList).
-#include "GuiInternal.h"
+#include "Cockpit.h"
 #include "Lang.h"
 
 namespace SCMiner {
 
+namespace K = cockpit;
+
 namespace {
-
-// A switch with a surface of its own: a tick box and its words, amber once
-// on, the way a picked segment is
-float toggleWidth(Gdiplus::Graphics& g, const wchar_t* label, const Gdiplus::Font& font, float s) {
-    Gdiplus::RectF w;
-    g.MeasureString(label, -1, &font, Gdiplus::PointF(0, 0), &w);
-    return 10.0f * s + 11.0f * s + 5.0f * s + w.Width + 8.0f * s;
-}
-
-void drawToggle(Gdiplus::Graphics& g, const Gdiplus::RectF& r, const wchar_t* label, const Gdiplus::Font& font,
-                bool on, bool hot, float s) {
-    const float radius = R_CONTROL * s;
-    fillRoundRect(g, r, radius, COL_CARD_HI);
-    const Gdiplus::Color ink = choiceFace(g, r, radius, on, hot, false);
-    const float boxS = 11.0f * s;
-    const Gdiplus::RectF box(r.X + 10.0f * s, r.Y + (r.Height - boxS) / 2.0f, boxS, boxS);
-    if (on) {
-        fillRoundRect(g, box, 2.0f * s, COL_ACCENT);
-        Gdiplus::Pen tick(COL_ACCENT_INK, 1.8f * s);
-        g.DrawLine(&tick, box.X + 2.5f * s, box.Y + 5.5f * s, box.X + 4.5f * s, box.Y + 8.0f * s);
-        g.DrawLine(&tick, box.X + 4.5f * s, box.Y + 8.0f * s, box.X + 8.5f * s, box.Y + 3.0f * s);
-    } else {
-        strokeRoundRect(g, box, 2.0f * s, hot ? COL_TEXT_DIM : COL_TEXT_FAINT);
-    }
-    Gdiplus::StringFormat middleLeft;
-    middleLeft.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-    middleLeft.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-    Gdiplus::SolidBrush brush(ink);
-    const float tx = box.GetRight() + 5.0f * s;
-    g.DrawString(label, -1, &font, Gdiplus::RectF(tx, r.Y, r.GetRight() - tx, r.Height), &middleLeft, &brush);
-}
 
 // One entry of the left column under "All"
 struct FilterEntry {
@@ -98,12 +69,8 @@ std::wstring MinerGUI::craftSubtitle(int recipes, int owned, const std::wstring&
 
 void MinerGUI::paintCraftingList(Gdiplus::Graphics& g, int cw, int ch) {
     Gdiplus::Font markFont(&markFamily(), scaleF(Type::TITLE), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font smallFont(&textFamily(), scaleF(Type::LABEL), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
     Gdiplus::Font subFont(&textFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font rowFont(&textFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     Gdiplus::Font searchFont(&textFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font nameFont(&markFamily(), scaleF(Type::STRONG), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font numFont(&numeralFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     Gdiplus::SolidBrush dimBrush(COL_TEXT_DIM);
     Gdiplus::SolidBrush faintBrush(COL_TEXT_FAINT);
     Gdiplus::SolidBrush textBrush(COL_TEXT);
@@ -297,62 +264,78 @@ void MinerGUI::paintCraftingList(Gdiplus::Graphics& g, int cw, int ch) {
         }
     }
 
-    float y = listTop + scaleF(26);
-    const float mrowH = scaleF(19);
+    // ---- left: the materials or the components; right: the filters over
+    // the recipes, or over the shopping list
+    drawCraftMaterialList(g, listTop + scaleF(22), (float)ch - scaleF(46));
+    const std::vector<int> rows = craftRows();
+    const float rx = M + scaleF(212), rw = (float)cw - M - rx;
+    const float below = drawCraftFilters(g, rx, listTop - scaleF(2), rw, (int)rows.size()) + scaleF(8);
+    if (cartOpen_) drawCartMaterials(g, rx, drawCartList(g, rx, below, rw, ch) + scaleF(8), rw, ch);
+    else drawCraftRecipes(g, rx, below, rw, ch, rows);
 
-    // One row shape for both lists: a dot, a name, a count, and the pick
-    // marked as a selection, its count in amber. "All", which is no pick at
-    // all, is marked in plain ink instead, so amber in this list always
-    // means it is narrowed.
-    Gdiplus::StringFormat trimmed;
-    trimmed.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-    trimmed.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
-    auto filterRow = [&](const wchar_t* label, int kind, int index, bool chosen, const std::wstring& right,
-                         const Gdiplus::Color& chipColor, bool hasChip) {
-        Gdiplus::RectF row(M, y, leftW, mrowH);
-        const bool hot = isHot(hoverCraft_, row);
-        const bool narrows = chosen && index >= 0;
-        if (narrows) {
-            selectionFrame(g, row, scaleF(R_CONTROL));
-        } else if (chosen) {
-            // a firm rim, so it does not read as the row under the pointer
-            fillRoundRect(g, row, scaleF(R_CONTROL), COL_HOVER);
-            strokeRoundRect(g, row, scaleF(R_CONTROL), tint(COL_TEXT, 90));
-        } else if (hot) {
-            fillRoundRect(g, row, scaleF(R_CONTROL), COL_HOVER);
+    const float fy = (float)ch - scaleF(24);
+    hairline(g, M, fy - scaleF(10), (float)cw - M);
+    // Esc alone: every letter is the search's (bf0a95c), B among them
+    g.DrawString(cartOpen_ ? tr(L"Click a recipe to open it  \u00B7  Click a material "
+                           L"for mining locations  \u00B7  Esc: Close")
+                           : tr(L"Click a blueprint for its slots  \u00B7  + adds "
+                             L"it to the shopping list  \u00B7  Esc: Close"),
+                 -1, &subFont, Gdiplus::PointF(M, fy), &faintBrush);
+    Gdiplus::RectF fr(M, fy, (float)cw - 2 * M, scaleF(16));
+    std::wstring src = tr(L"Game data  \u00B7  ") + toW(CRAFT_DATA_VERSION);
+    g.DrawString(src.c_str(), -1, &subFont, fr, &rightAlign, &faintBrush);
+    // the info mark's card lies over everything
+    if (cartOpen_) drawCartInfoCard(g, cw);
+}
+
+// ---- the left column ----------------------------------------------------
+
+// One panel: "All", then the materials, or the component types under their
+// groups; the pick is raised and marked, its count in amber
+void MinerGUI::drawCraftMaterialList(Gdiplus::Graphics& g, float top, float bottom) {
+    const float px = scaleF(1.0f);
+    const float x = (float)scale(MARGIN), w = scaleF(196);
+    const float allH = scaleF(26), rowH = scaleF(19);
+    K::panel(g, px, x, top, w, bottom - top);
+
+    auto row = [&](float y, float h, const std::wstring& name, int kind, int index, bool chosen, int count,
+                   const Gdiplus::Color* dot) {
+        const Gdiplus::RectF at(x, y, w, h);
+        const bool hot = isHot(hoverCraft_, at), narrows = chosen && index >= 0;
+        // amber means narrowed: "All" chosen is raised without the mark
+        if (chosen || hot) {
+            K::rowGround(g, px, x, y, w, h, narrows ? K::RowKind::Selected : K::RowKind::Hovered);
         }
-        if (hasChip) {
-            Gdiplus::SolidBrush chip(chipColor);
-            g.FillEllipse(&chip, M + scaleF(10), y + mrowH / 2 - scaleF(3), scaleF(6), scaleF(6));
+        const float mid = y + h / 2.0f, base = std::round(mid + 4.5f * px);
+        if (dot) {
+            Gdiplus::SolidBrush brush(*dot);
+            g.FillEllipse(&brush, x + scaleF(10), mid - scaleF(3), scaleF(6), scaleF(6));
         }
-        // the name ends before the count, a long one on "..." as the Ore
-        // Finder's places do (Recycled Material Composite ran into its 10)
-        const float nx = M + scaleF(22);
-        const float nameW = M + leftW - scaleF(8) - lineWidth(g, right, numFont) - scaleF(6) - nx;
-        g.DrawString(label, -1, &rowFont, Gdiplus::RectF(nx, y + scaleF(1), nameW, mrowH), &trimmed,
-                     (chosen || hot) ? &textBrush : &dimBrush);
-        Gdiplus::RectF num(M, y + scaleF(3), leftW - scaleF(8), mrowH);
-        g.DrawString(right.c_str(), -1, &numFont, num, &rightAlign, narrows ? &accentBrush : &faintBrush);
-        craftHits_.push_back({row, kind, index});
-        y += mrowH;
+        const std::wstring number = std::to_wstring(count);
+        const float right = x + w - scaleF(10);
+        K::text(g, px, right, base, number, K::Style::Count, narrows ? COL_ACCENT : COL_TEXT_DIM, K::Align::Right);
+        const float nx = x + scaleF(24);
+        const float room = right - K::textWidth(g, px, number, K::Style::Count) - scaleF(8) - nx;
+        K::text(g, px, nx, base, K::cut(g, px, name, K::Style::Body, room), K::Style::Body);
+        craftHits_.push_back({at, kind, index});
     };
 
+    float y = top;
     if (!craftByComponent_) {
-        filterRow(tr(L"All materials"), 0, -1, craftMaterial_ < 0,
-                  std::to_wstring(CRAFT_BLUEPRINT_COUNT), COL_TEXT_FAINT, false);
+        row(y, allH, tr(L"All materials"), 0, -1, craftMaterial_ < 0, CRAFT_BLUEPRINT_COUNT, nullptr);
     } else {
-        filterRow(tr(L"All components"), 7, -1, craftType_ < 0 && craftGroup_ < 0,
-                  std::to_wstring(CRAFT_BLUEPRINT_COUNT), COL_TEXT_FAINT, false);
+        row(y, allH, tr(L"All components"), 7, -1, craftType_ < 0 && craftGroup_ < 0, CRAFT_BLUEPRINT_COUNT,
+            nullptr);
     }
-    y += scaleF(4);
+    drawCraftCutCorner(g, x, top);
+    y += allH;
 
     // Under "All" the materials, or the component types under their three
-    // groups. Where the column is shorter than the list - 43 materials need
-    // 817 px, and the column has 805 at the window's full height - the wheel
-    // walks it (craftFilterScroll_) and a bar beside it shows where.
-    const std::vector<FilterEntry> entries = filterEntries(craftByComponent_, mrowH, scaleF(18), scaleF(4));
-    const float top = y;
-    const float room = (float)ch - scaleF(44) - top;
+    // groups. Where the column is shorter than the list the wheel walks it
+    // (craftFilterScroll_) and a bar beside it shows where.
+    const std::vector<FilterEntry> entries = filterEntries(craftByComponent_, rowH, scaleF(19), scaleF(4));
+    const float first_y = y;
+    const float room = bottom - scaleF(2) - first_y;
     // how many fit from `first` on, never a heading last with none of its rows
     auto fitFrom = [&](int first) {
         float h = 0;
@@ -368,19 +351,18 @@ void MinerGUI::paintCraftingList(Gdiplus::Graphics& g, int cw, int ch) {
     craftFilterScroll_ = std::clamp(craftFilterScroll_, 0, lastFirst);
     const int first = craftFilterScroll_;
     const int shown = entries.empty() ? 0 : fitFrom(first);
-    craftFilterList_ = Gdiplus::RectF(0, top, M + leftW + scaleF(9), room);
+    craftFilterList_ = Gdiplus::RectF(0, first_y, x + w + scaleF(9), room);
     std::vector<int> perType(CRAFT_TYPE_COUNT, 0);   // how many recipes each type has, counted once
     if (craftByComponent_) {
         for (int b = 0; b < CRAFT_BLUEPRINT_COUNT; b++) perType[CRAFT_BLUEPRINTS[b].type]++;
     }
     for (int e = first; e < first + shown; e++) {
         const FilterEntry& entry = entries[(size_t)e];
-        const float rowTop = y;
+        K::rowRule(g, px, x, y, w);
         if (entry.kind == FilterEntry::Material) {
-            const std::wstring name = toW(CRAFT_MATERIALS[entry.index].name);
-            filterRow(name.c_str(), 0, entry.index, craftMaterial_ == entry.index,
-                      std::to_wstring(CRAFT_MATERIALS[entry.index].blueprints),
-                      getMineralColor(CRAFT_MATERIALS[entry.index].name), true);
+            const Gdiplus::Color dot = getMineralColor(CRAFT_MATERIALS[entry.index].name);
+            row(y, rowH, toW(CRAFT_MATERIALS[entry.index].name), 0, entry.index, craftMaterial_ == entry.index,
+                CRAFT_MATERIALS[entry.index].blueprints, &dot);
         } else if (entry.kind == FilterEntry::Heading) {
             // The heading is a filter of its own: the whole group at once,
             // which is the only way to ask for "armour" rather than "helmets"
@@ -390,16 +372,14 @@ void MinerGUI::paintCraftingList(Gdiplus::Graphics& g, int cw, int ch) {
                 if (typeInGroup(t, gi)) inGroup += perType[t];
             }
             const bool on = (craftGroup_ == gi);
-            Gdiplus::RectF head(M, y, leftW, scaleF(17));
+            const Gdiplus::RectF head(x, y, w, scaleF(19));
             const bool hot = isHot(hoverCraft_, head);
-            if (on) selectionFrame(g, head, scaleF(R_CONTROL));
-            else if (hot) fillRoundRect(g, head, scaleF(R_CONTROL), COL_HOVER);
-            g.DrawString(tr(typeGroups()[gi].title), -1, &smallFont,
-                         Gdiplus::PointF(M + scaleF(8), y + scaleF(3)),
-                         on ? &accentBrush : (hot ? &dimBrush : &faintBrush));
-            Gdiplus::RectF cnt(M, y + scaleF(3), leftW - scaleF(8), scaleF(14));
-            g.DrawString(std::to_wstring(inGroup).c_str(), -1, &subFont, cnt, &rightAlign,
-                         on ? &accentBrush : &faintBrush);
+            if (on || hot) {
+                K::rowGround(g, px, x, y, w, head.Height, on ? K::RowKind::Selected : K::RowKind::Hovered);
+            }
+            K::groupLabel(g, px, x + scaleF(10), y + scaleF(13), tr(typeGroups()[gi].title));
+            K::text(g, px, x + w - scaleF(10), y + scaleF(13), std::to_wstring(inGroup), K::Style::Count,
+                    on ? COL_ACCENT : COL_TEXT_FAINT, K::Align::Right);
             craftHits_.push_back({head, 24, gi});
         } else {
             // "Helmet (Armor)" reads better as plain "Helmet" under a
@@ -408,57 +388,48 @@ void MinerGUI::paintCraftingList(Gdiplus::Graphics& g, int cw, int ch) {
             std::string plain = CRAFT_TYPES[t];
             const size_t bracket = plain.find(" (");
             if (entry.grouped && bracket != std::string::npos) plain = plain.substr(0, bracket);
-            filterRow(toW(plain).c_str(), 7, t, craftType_ == t, std::to_wstring(perType[t]),
-                      entry.grouped ? COL_ACCENT : COL_TEXT_FAINT, false);
+            row(y, rowH, toW(plain), 7, t, craftType_ == t, perType[t], nullptr);
         }
-        y = rowTop + entry.height;
+        y += entry.height;
     }
     if (lastFirst > 0) {
         const float thumb = (std::max)(scaleF(28), room * (float)shown / (float)entries.size());
-        scrollBar(g, Gdiplus::RectF(M + leftW + scaleF(4), top, scaleF(3), room),
+        scrollBar(g, Gdiplus::RectF(x + w + scaleF(4), first_y, scaleF(3), room),
                   (room - thumb) * (float)first / (float)lastFirst, thumb);
     }
+}
 
-    // ---- right: the recipes ----
-    const float rx = M + leftW + scaleF(18);
-    const float rw = (float)cw - M - rx;
-    Gdiplus::Pen divider(COL_BORDER, 1.0f);
-    g.DrawLine(&divider, rx - scaleF(9), listTop, rx - scaleF(9), (float)ch - scaleF(44));
+// A row ground is a rectangle: the panel's cut top left corner is taken out
+// of it again, and its outline redrawn
+void MinerGUI::drawCraftCutCorner(Gdiplus::Graphics& g, float x, float y) {
+    const float cut = std::round(K::PANEL_CUT * scaleF(1.0f));
+    const float left = std::round(x), top = std::round(y);
+    Gdiplus::GraphicsPath corner;
+    corner.AddLine(left, top, left + cut, top);
+    corner.AddLine(left + cut, top, left, top + cut);
+    corner.CloseFigure();
+    Gdiplus::SolidBrush ground(COL_BG);
+    g.FillPath(&ground, &corner);
+    Gdiplus::Pen edge(K::lineInk(), 1.0f);
+    g.DrawLine(&edge, left + 0.5f, top + cut + 0.5f, left + cut + 0.5f, top + 0.5f);
+}
 
-    const std::vector<int> rows = craftRows();
-    std::wstring title;
-    if (craftMaterial_ >= 0 && craftType_ >= 0) {
-        title = toW(CRAFT_TYPES[craftType_]) + tr(L"  \u00B7  WITH ") + toW(CRAFT_MATERIALS[craftMaterial_].name);
-    } else if (craftMaterial_ >= 0) {
-        title = tr(L"BUILT WITH  \u00B7  ") + toW(CRAFT_MATERIALS[craftMaterial_].name);
-    } else if (craftType_ >= 0) {
-        title = toW(CRAFT_TYPES[craftType_]);
-    } else {
-        title = tr(L"EVERY BLUEPRINT");
-    }
-    std::transform(title.begin(), title.end(), title.begin(), ::towupper);
-    g.DrawString(title.c_str(), -1, &smallFont, Gdiplus::PointF(rx, listTop), &faintBrush);
-    {
-        std::wstring count = std::to_wstring((int)rows.size()) + tr(L" of ") + std::to_wstring(CRAFT_BLUEPRINT_COUNT);
-        if (craftGrade_) { count += tr(L"  \u00B7  grade "); count += (wchar_t)craftGrade_; }
-        if (craftSize_ >= 0) count += tr(L"  \u00B7  size ") + std::to_wstring(craftSize_);
-        if (craftClass_ >= 0) count += L"  \u00B7  " + toW(CRAFT_CLASSES[craftClass_]);
-        if (craftOwned_ == 1) count += tr(L"  \u00B7  In library");
-        if (craftOwned_ == 2) count += tr(L"  \u00B7  Not in library");
-        if (craftContract_ == 1) count += tr(L"  \u00B7  Contract reward");
-        if (craftSystem_ >= 1 && craftSystem_ <= 3) {
-            count += std::wstring(tr(L"  \u00B7  in ")) + CRAFT_SYSTEM_NAMES[craftSystem_];
-        }
-        for (size_t i = 0; i < craftFactions_.size(); i++) {
-            count += (i == 0 ? std::wstring(tr(L"  \u00B7  from ")) : std::wstring(L", "));
-            count += toW(craftFactions_[i]);
-        }
-        if (craftMaterial_ >= 0) count += tr(L"  \u00B7  Lowest first");
-        Gdiplus::RectF r(rx, listTop, rw, scaleF(14));
-        g.DrawString(count.c_str(), -1, &subFont, r, &rightAlign, &faintBrush);
-    }
+// ---- the filters --------------------------------------------------------
 
-    // ---- the filters: a grid of three rows ----
+// A translated piece of a heading without the separator it was joined with
+std::wstring MinerGUI::craftWords(const std::wstring& text) {
+    const wchar_t* separators = L" \u00B7";
+    const size_t from = text.find_first_not_of(separators);
+    if (from == std::wstring::npos) return L"";
+    return text.substr(from, text.find_last_not_of(separators) - from + 1);
+}
+
+// The head (what the list is built with, how many, sorted how) and the grid
+// of filters under it. Gives back the panel's bottom.
+float MinerGUI::drawCraftFilters(Gdiplus::Graphics& g, float x, float top, float w, int count) {
+    const float px = scaleF(1.0f);
+    const float inner = x + w - scaleF(16);
+
     // Offered from what the current selection actually contains, so a group
     // never shows a grade or a size that would empty the list, and a group
     // with nothing to choose between is not there - and a new pick on the
@@ -470,915 +441,730 @@ void MinerGUI::paintCraftingList(Gdiplus::Graphics& g, int cw, int ch) {
     //   CLASS, across both columns     FROM
     // The two columns are as wide as their widest group over every
     // blueprint, so they stay put while the list is cut down.
-    float ry = listTop + scaleF(20);
-    {
-        // The pick's offer (craftOffer), and every blueprint's for the
-        // widths of the columns
-        static const CraftOffer every = craftOffer(-1, -1, -1);
-        const CraftOffer offer = craftOffer(craftMaterial_, craftType_, craftGroup_);
-        const std::vector<char>& grades = offer.grades;
-        const std::vector<int>& sizes = offer.sizes;
-        const std::vector<int>& classes = offer.classes;
-        const std::vector<char>& everyGrade = every.grades;
-        const std::vector<int>& everySize = every.sizes;
-        const std::vector<int>& everyClass = every.classes;
-        const unsigned systemMask = offer.systems;
-        using Outfit = CraftOffer::Outfit;
-        std::vector<Outfit> factions = offer.factions;
-        // A faction that is picked but no longer in the selection still gets
-        // a chip, or there would be no way back out of it
-        for (const auto& picked : craftFactions_) {
-            if (std::find_if(factions.begin(), factions.end(),
-                             [&](const Outfit& f) { return f.name == picked; }) ==
-                factions.end()) {
-                factions.push_back({picked, 0});
-            }
-        }
-
-        {
-            const float sc = scaleF(1.0f);
-            const float ctrlH = scaleF(26);
-            const float rowGap = scaleF(8);
-            const float labelGap = scaleF(9);
-            Gdiplus::Font chipFont(&markFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-            Gdiplus::Font figureFont(&numeralFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular,
-                                     Gdiplus::UnitPixel);
-            Gdiplus::StringFormat centred;
-            centred.SetAlignment(Gdiplus::StringAlignmentCenter);
-            centred.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-            centred.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-            Gdiplus::StringFormat leftMid;
-            leftMid.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-            leftMid.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-            Gdiplus::StringFormat labelRight;
-            labelRight.SetAlignment(Gdiplus::StringAlignmentFar);
-            labelRight.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-            labelRight.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-            auto textWidth = [&](const std::wstring& text, const Gdiplus::Font& font) {
-                Gdiplus::RectF w;
-                g.MeasureString(text.c_str(), -1, &font, Gdiplus::PointF(0, 0), &w);
-                return w.Width;
-            };
-
-            // A group: its segments, and what a click on each sets
-            struct Group {
-                std::vector<Segment> segs;
-                std::vector<int> values;
-                void add(const std::wstring& text, bool figure, bool on, int value) {
-                    Segment seg;
-                    seg.text = text;
-                    seg.figure = figure;
-                    seg.on = on;
-                    segs.push_back(seg);
-                    values.push_back(value);
-                }
-            };
-            const std::wstring have = std::to_wstring(ownedCount()) + tr(L" owned");
-            Group library;
-            library.add(tr(L"All"), false, craftOwned_ == 0, 0);
-            library.add(have, false, craftOwned_ == 1, 1);
-            library.add(tr(L"Missing"), false, craftOwned_ == 2, 2);
-            auto gradeGroup = [&](const std::vector<char>& list) {
-                Group one;
-                one.add(tr(L"Any"), false, craftGrade_ == 0, 0);
-                for (char gr : list) one.add(std::wstring(1, (wchar_t)gr), true, craftGrade_ == gr, (int)gr);
-                return one;
-            };
-            auto sizeGroup = [&](const std::vector<int>& list) {
-                Group one;
-                one.add(tr(L"Any"), false, craftSize_ < 0, -1);
-                for (int sz : list) one.add(std::to_wstring(sz), true, craftSize_ == sz, sz);
-                return one;
-            };
-            auto classGroup = [&](const std::vector<int>& list) {
-                Group one;
-                one.add(tr(L"Any"), false, craftClass_ < 0, -1);
-                for (int cl : list) one.add(toW(CRAFT_CLASSES[cl]), false, craftClass_ == cl, cl);
-                return one;
-            };
-            auto systemGroup = [&](unsigned mask) {
-                Group one;
-                one.add(tr(L"Any"), false, craftSystem_ == 0, 0);
-                for (int i = 0; i < 3; i++) {
-                    if (!(mask & (1u << i)) && craftSystem_ != i + 1) continue;
-                    one.add(CRAFT_SYSTEM_NAMES[i + 1], false, craftSystem_ == i + 1, i + 1);
-                }
-                return one;
-            };
-            // Two segments, and the twenty-odd factions themselves only when
-            // they are asked for. How many are picked is on the second
-            // segment, so a closed list never hides that the view is
-            // narrowed - and it stays amber while it narrows, open or shut.
-            auto fromGroup = [&](const std::wstring& pick) {
-                Group one;
-                one.add(tr(L"Any"), false, craftFactions_.empty(), -1);
-                one.add(pick, false, !craftFactions_.empty(), craftFactionPick_ ? 0 : 1);
-                one.segs.back().open = craftFactionPick_;
-                one.segs.back().chevron = true;
-                return one;
-            };
-            std::wstring pick = tr(L"Select faction");
-            if (!craftFactions_.empty()) pick += L"  \u00B7  " + std::to_wstring((int)craftFactions_.size());
-            // ...the widest it gets, every outfit there is picked, for the room
-            static const int everyOutfit = [] {
-                std::set<std::string> all;
-                for (int i = 0; i < CRAFT_SOURCE_COUNT; i++) {
-                    if (*CRAFT_SOURCES[i].faction) all.insert(CRAFT_SOURCES[i].faction);
-                }
-                return (int)all.size();
-            }();
-            const std::wstring widestPick = tr(L"Select faction  \u00B7  ") + std::to_wstring(everyOutfit);
-
-            // The shopping list: how many are on it as a badge at its end,
-            // amber, the one number on the bar that is yours rather than
-            // the game's
-            const int inCart = cartTotal();
-            Gdiplus::Font buttonFont(&markFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-            Gdiplus::Font badgeFont(&markFamily(), scaleF(Type::MICRO), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-            const wchar_t* listText = tr(L"Shopping list");
-            const std::wstring badgeText = inCart > 0 ? std::to_wstring(inCart) : std::wstring();
-            const float badgeH = scaleF(14);
-            const float badgeW = inCart > 0 ? (std::max)(badgeH, textWidth(badgeText, badgeFont) + scaleF(4)) : 0.0f;
-            // room for the trolley in front of the words: the button and
-            // the plus on every row then carry the same mark, and one
-            // explains the other
-            const float icon = scaleF(15);
-            const float listWordsW = textWidth(listText, buttonFont);
-            const float listW = scaleF(9) + icon + scaleF(4) + listWordsW + (inCart > 0 ? scaleF(2) + badgeW : 0.0f) +
-                                scaleF(7);
-            const wchar_t* contractText = tr(L"Has contract");
-            const float contractW = toggleWidth(g, contractText, chipFont, sc);
-
-            // The slots the labels stand in, right-aligned
-            const float slot1 = (std::max)({textWidth(tr(L"LIBRARY"), smallFont), textWidth(tr(L"SIZE"), smallFont),
-                                            textWidth(tr(L"CLASS"), smallFont)});
-            const float slot2 = (std::max)(textWidth(tr(L"GRADE"), smallFont), textWidth(tr(L"SYSTEM"), smallFont));
-            const float fromLabel = textWidth(tr(L"FROM"), smallFont);
-
-            // Room either side of a segment's words, and the gap between the
-            // columns: the most the tightest row allows. Measured with every
-            // blueprint's groups, so it holds whatever the list is cut to;
-            // the outfits' segment as it reads with none picked, and with
-            // every one of them picked it still clears CLASS.
-            const Group everyGrades = gradeGroup(everyGrade), everySizes = sizeGroup(everySize),
-                        everyClasses = classGroup(everyClass), everySystems = systemGroup(7u),
-                        plainFrom = fromGroup(tr(L"Select faction")), widestFrom = fromGroup(widestPick);
-            static const float FITS[][2] = {{8, 26}, {7, 26}, {6, 26}, {5, 26}, {5, 20},
-                                            {4, 20}, {4, 14}, {3, 14}, {3, 10}, {2, 8}};
-            float pad = 0, gap = 0, col1 = 0;
-            for (const auto& fit : FITS) {
-                pad = scaleF(fit[0]);
-                gap = scaleF(fit[1]);
-                const float edgeGap = (std::min)(gap, scaleF(12));   // to the right-hand column
-                auto width = [&](const Group& one) {
-                    return segmentedWidth(g, one.segs, chipFont, figureFont, pad, sc);
-                };
-                col1 = (std::max)(width(library), width(everySizes));
-                const float x2 = slot1 + labelGap + col1 + gap + slot2 + labelGap;
-                const float classEnd = slot1 + labelGap + width(everyClasses);
-                const bool first = x2 + width(everyGrades) + edgeGap <= rw - listW;
-                const bool second = x2 + width(everySystems) + edgeGap <= rw - contractW;
-                const bool third = classEnd + edgeGap <= rw - fromLabel - labelGap - width(plainFrom) &&
-                                   classEnd + scaleF(4) <= rw - fromLabel - labelGap - width(widestFrom);
-                if (first && second && third) break;
-            }
-            const float x1 = rx + slot1 + labelGap;        // column 1's controls
-            const float slot2X = x1 + col1 + gap;          // column 2's label slot
-            const float x2 = slot2X + slot2 + labelGap;    // column 2's controls
-
-            auto label = [&](const wchar_t* text, float slotX, float slotW, float y) {
-                g.DrawString(text, -1, &smallFont, Gdiplus::RectF(slotX - scaleF(8), y, slotW + scaleF(8), ctrlH),
-                             &labelRight, &faintBrush);
-            };
-            auto drawGroup = [&](const Group& one, float x, float y, int kind) {
-                const std::vector<Gdiplus::RectF> places =
-                    drawSegmented(g, x, y, ctrlH, one.segs, chipFont, figureFont, pad, sc, hoverCraft_);
-                for (size_t i = 0; i < places.size(); i++) craftHits_.push_back({places[i], kind, one.values[i]});
-            };
-
-            const bool manySystems = systemMask && (systemMask & (systemMask - 1));
-            const bool showSystem = manySystems || craftSystem_ > 0;
-            const bool showFrom = factions.size() > 1 || !craftFactions_.empty();
-            // Whether a contract hands it out: one switch and no heading,
-            // because "any" is simply it being off. 926 of the 1,606 recipes
-            // are dropped by nothing at all, so a recipe you do not own is
-            // worth a second look only when there is a way to earn it.
-            const bool showContract = offer.drawsContract();
-
-            // The library first: what you have, what you still need
-            float rowY = ry;
-            label(tr(L"LIBRARY"), rx, slot1, rowY);
-            drawGroup(library, x1, rowY, 16);
-            if (!grades.empty()) {
-                label(tr(L"GRADE"), slot2X, slot2, rowY);
-                drawGroup(gradeGroup(grades), x2, rowY, 8);
-            }
-            // The shopping list keeps the right-hand end of the first row, so
-            // the number in it does not shove the filters about as things go
-            // on and off the list
-            {
-                const Gdiplus::RectF box(rx + rw - listW, rowY, listW, ctrlH);
-                const bool hot = isHot(hoverCraft_, box);
-                drawButton(g, box, L"", buttonFont, cartOpen_ ? ButtonKind::Selected : ButtonKind::Secondary, hot,
-                           scaleF(R_CONTROL));
-                // ...in the ink drawButton gives the words of that kind
-                const Gdiplus::Color ink = cartOpen_ ? COL_ACCENT : (hot ? COL_TEXT : tint(COL_TEXT, 215));
-                drawTrolley(g, Gdiplus::RectF(box.X + scaleF(9), box.Y + (ctrlH - icon) / 2.0f, icon, icon), ink);
-                Gdiplus::SolidBrush inkBrush(ink);
-                g.DrawString(listText, -1, &buttonFont,
-                             Gdiplus::RectF(box.X + scaleF(9) + icon + scaleF(4), box.Y, listWordsW + scaleF(2), ctrlH),
-                             &leftMid, &inkBrush);
-                if (inCart > 0) {
-                    Gdiplus::RectF badge(box.GetRight() - scaleF(7) - badgeW, box.Y + (ctrlH - badgeH) / 2.0f,
-                                         badgeW, badgeH);
-                    fillRoundRect(g, badge, badgeH / 2.0f, COL_ACCENT);
-                    Gdiplus::SolidBrush dark(COL_ACCENT_INK);
-                    g.DrawString(badgeText.c_str(), -1, &badgeFont, badge, &centred, &dark);
-                }
-                craftHits_.push_back({box, 22, 0});
-            }
-            float bottom = rowY + ctrlH;
-
-            if (offer.drawsSizes() || showSystem || showContract) {
-                rowY = bottom + rowGap;
-                if (offer.drawsSizes()) {
-                    label(tr(L"SIZE"), rx, slot1, rowY);
-                    drawGroup(sizeGroup(sizes), x1, rowY, 9);
-                }
-                if (showSystem) {
-                    label(tr(L"SYSTEM"), slot2X, slot2, rowY);
-                    drawGroup(systemGroup(systemMask), x2, rowY, 26);
-                }
-                if (showContract) {
-                    const Gdiplus::RectF box(rx + rw - contractW, rowY, contractW, ctrlH);
-                    drawToggle(g, box, contractText, chipFont, craftContract_ == 1, isHot(hoverCraft_, box), sc);
-                    craftHits_.push_back({box, 18, craftContract_ == 1 ? 0 : 1});
-                }
-                bottom = rowY + ctrlH;
-            }
-
-            if (!classes.empty() || showFrom) {
-                rowY = bottom + rowGap;
-                if (!classes.empty()) {
-                    label(tr(L"CLASS"), rx, slot1, rowY);
-                    drawGroup(classGroup(classes), x1, rowY, 10);
-                }
-                if (showFrom) {
-                    const Group from = fromGroup(pick);
-                    const float fromX = rx + rw - segmentedWidth(g, from.segs, chipFont, figureFont, pad, sc);
-                    label(tr(L"FROM"), fromX - labelGap - fromLabel, fromLabel, rowY);
-                    const std::vector<Gdiplus::RectF> places =
-                        drawSegmented(g, fromX, rowY, ctrlH, from.segs, chipFont, figureFont, pad, sc, hoverCraft_);
-                    craftHits_.push_back({places[0], 27, from.values[0]});
-                    craftHits_.push_back({places[1], 28, from.values[1]});
-                }
-                bottom = rowY + ctrlH;
-            }
-
-            // The outfits, once asked for: under the grid, as many lines as
-            // they take, each its own switch
-            if (showFrom) {
-                factionHits_.clear();
-                if (craftFactionPick_) {
-                    const float pickH = ctrlH - 2.0f * SEGMENT_INSET * sc;
-                    const float radius = (R_CONTROL - SEGMENT_INSET) * sc;
-                    float px = rx, py = bottom + rowGap;
-                    for (const auto& outfit : factions) {
-                        const bool on = std::find(craftFactions_.begin(), craftFactions_.end(), outfit.name) !=
-                                        craftFactions_.end();
-                        const std::wstring text = toW(outfit.name);
-                        const float pw = textWidth(text, chipFont) + 2.0f * pad;
-                        if (px > rx && px + pw > rx + rw) {
-                            px = rx;
-                            py += pickH + scaleF(6);
-                        }
-                        const Gdiplus::RectF box(px, py, pw, pickH);
-                        fillRoundRect(g, box, radius, COL_CARD_HI);
-                        Gdiplus::SolidBrush ink(choiceFace(g, box, radius, on, isHot(hoverCraft_, box), false));
-                        g.DrawString(text.c_str(), -1, &chipFont, box, &centred, &ink);
-                        craftHits_.push_back({box, 27, (int)factionHits_.size()});
-                        factionHits_.push_back(outfit.name);
-                        px += pw + scaleF(4);
-                    }
-                    bottom = py + pickH;
-                }
-            }
-            ry = bottom + scaleF(10);
+    static const CraftOffer every = craftOffer(-1, -1, -1);
+    const CraftOffer offer = craftOffer(craftMaterial_, craftType_, craftGroup_);
+    using Outfit = CraftOffer::Outfit;
+    std::vector<Outfit> factions = offer.factions;
+    // A faction that is picked but no longer in the selection still gets
+    // a button, or there would be no way back out of it
+    for (const auto& picked : craftFactions_) {
+        if (std::find_if(factions.begin(), factions.end(),
+                         [&](const Outfit& f) { return f.name == picked; }) == factions.end()) {
+            factions.push_back({picked, 0});
         }
     }
 
-    // A strip at the right of every row belongs to the shopping list. It is
-    // kept clear whether or not anything is drawn in it, so the time and the
-    // contract count do not jump sideways as the pointer moves.
-    const float cartW = scaleF(76);
-    const float browH = scaleF(34);
-    // ...and the rows stop above the "showing 1-22" line, not under it
-    const int fit = (std::max)(1, (int)(((float)ch - scaleF(62) - ry) / browH));
+    // A group: its segments' words, what a click on each sets, the chosen one
+    struct Group {
+        std::vector<std::wstring> words;
+        std::vector<int> values;
+        int on = 0;
+        void add(const std::wstring& word, bool chosen, int value) {
+            if (chosen) on = (int)words.size();
+            words.push_back(word);
+            values.push_back(value);
+        }
+    };
+    Group library;
+    library.add(tr(L"All"), craftOwned_ == 0, 0);
+    library.add(std::to_wstring(ownedCount()) + tr(L" owned"), craftOwned_ == 1, 1);
+    library.add(tr(L"Missing"), craftOwned_ == 2, 2);
+    auto gradeGroup = [&](const std::vector<char>& list) {
+        Group one;
+        one.add(tr(L"Any"), craftGrade_ == 0, 0);
+        for (char gr : list) one.add(std::wstring(1, (wchar_t)gr), craftGrade_ == gr, (int)gr);
+        return one;
+    };
+    auto sizeGroup = [&](const std::vector<int>& list) {
+        Group one;
+        one.add(tr(L"Any"), craftSize_ < 0, -1);
+        for (int sz : list) one.add(std::to_wstring(sz), craftSize_ == sz, sz);
+        return one;
+    };
+    auto classGroup = [&](const std::vector<int>& list) {
+        Group one;
+        one.add(tr(L"Any"), craftClass_ < 0, -1);
+        for (int cl : list) one.add(toW(CRAFT_CLASSES[cl]), craftClass_ == cl, cl);
+        return one;
+    };
+    auto systemGroup = [&](unsigned mask) {
+        Group one;
+        one.add(tr(L"Any"), craftSystem_ == 0, 0);
+        for (int i = 0; i < 3; i++) {
+            if (!(mask & (1u << i)) && craftSystem_ != i + 1) continue;
+            one.add(CRAFT_SYSTEM_NAMES[i + 1], craftSystem_ == i + 1, i + 1);
+        }
+        return one;
+    };
+    const bool manySystems = offer.systems && (offer.systems & (offer.systems - 1));
+    const bool showSystem = manySystems || craftSystem_ > 0;
+    const bool showFrom = factions.size() > 1 || !craftFactions_.empty();
+    // Whether a contract hands it out: one switch and no heading, because
+    // "any" is simply it being off
+    const bool showContract = offer.drawsContract();
+
+    // ---- where the columns stand
+    auto labelWidth = [&](const wchar_t* word) { return K::textWidth(g, px, K::caps(word), K::Style::Label); };
+    auto groupWidth = [&](const Group& one) { return K::segmentedWidth(g, px, one.words); };
+    const float labelGap = scaleF(8), columnGap = scaleF(8);
+    const float slot1 = (std::max)({labelWidth(tr(L"LIBRARY")), labelWidth(tr(L"SIZE")), labelWidth(tr(L"CLASS"))});
+    const float slot2 = (std::max)(labelWidth(tr(L"GRADE")), labelWidth(tr(L"SYSTEM")));
+    const float x1 = x + scaleF(16) + slot1 + labelGap;
+    const float col1 = (std::max)(groupWidth(library), groupWidth(sizeGroup(every.sizes)));
+    const float slot2X = x1 + col1 + columnGap;
+    const float x2 = slot2X + slot2 + labelGap;
+    const int inCart = cartTotal();
+    const std::wstring listWord = tr(L"Shopping list"), contractWord = tr(L"Has contract");
+    const float listW = K::buttonWidth(g, px, listWord, {.icon = K::Icon::Cart, .count = 1});
+    const float contractW = K::buttonWidth(g, px, contractWord, {.check = false});
+    // In a wordy language the two buttons would run into the columns: they
+    // then get a row of their own under the grid
+    const bool ownRow = x2 + groupWidth(gradeGroup(every.grades)) + columnGap > inner - listW ||
+                        x2 + groupWidth(systemGroup(7u)) + columnGap > inner - contractW;
+
+    // ---- the rows, then the panel under them, then what is on it
+    const bool secondRow = offer.drawsSizes() || showSystem || (showContract && !ownRow);
+    const bool thirdRow = !offer.classes.empty() || showFrom;
+    const float rowStep = scaleF(28);
+    const float mid1 = top + scaleF(48);
+    const float mid2 = mid1 + (secondRow ? rowStep : 0.0f);
+    const float mid3 = mid2 + (thirdRow ? rowStep : 0.0f);
+    const float midOwn = ownRow ? mid3 + rowStep : mid3;
+
+    // The outfits, once asked for: under the grid, as many lines as they take
+    std::vector<Gdiplus::RectF> picks;
+    float bottom = midOwn + scaleF(20);
+    if (showFrom && craftFactionPick_) {
+        float at = x + scaleF(16), mid = midOwn + rowStep;
+        for (const auto& outfit : factions) {
+            const float wide = K::buttonWidth(g, px, toW(outfit.name));
+            if (at > x + scaleF(16) && at + wide > inner) {
+                at = x + scaleF(16);
+                mid += rowStep;
+            }
+            picks.push_back(Gdiplus::RectF(at, mid, wide, 0));
+            at += wide + scaleF(4);
+            bottom = mid + scaleF(20);
+        }
+    }
+    K::panel(g, px, x, top, w, bottom - top);
+
+    // ---- the head: what the list is built with, or the type it shows
+    std::wstring title = tr(L"EVERY BLUEPRINT"), sub;
+    if (craftMaterial_ >= 0 && craftType_ >= 0) {
+        title = toW(CRAFT_TYPES[craftType_]);
+        sub = craftWords(tr(L"  \u00B7  WITH ")) + L" " + toW(CRAFT_MATERIALS[craftMaterial_].name);
+    } else if (craftMaterial_ >= 0) {
+        title = craftWords(tr(L"BUILT WITH  \u00B7  "));
+        sub = toW(CRAFT_MATERIALS[craftMaterial_].name);
+    } else if (craftType_ >= 0) {
+        title = toW(CRAFT_TYPES[craftType_]);
+    }
+    // the filters that are lit say themselves; FROM shows only a number, so
+    // the outfits are named here
+    std::wstring number = std::to_wstring(count) + tr(L" of ") + std::to_wstring(CRAFT_BLUEPRINT_COUNT);
+    for (size_t i = 0; i < craftFactions_.size(); i++) {
+        number += (i == 0 ? std::wstring(tr(L"  \u00B7  from ")) : std::wstring(L", "));
+        number += toW(craftFactions_[i]);
+    }
+    number = K::cut(g, px, number, K::Style::Value, w * 0.45f);
+    const K::Head head = K::panelHead(g, px, x, top, w, K::Icon::Filter, title, {.sub = sub, .right = number});
+    if (craftMaterial_ >= 0) {
+        const std::wstring lowest = craftWords(tr(L"  \u00B7  Lowest first"));
+        const float at = head.room.GetRight() - K::iconValueWidth(g, px, lowest) - scaleF(4);
+        if (at >= head.room.X) K::iconValue(g, px, at, top + scaleF(21), K::Icon::Sort, lowest);
+    }
+
+    // ---- the grid
+    auto label = [&](const wchar_t* word, float xr, float mid) {
+        K::text(g, px, xr, std::round(mid + 3.5f * px), K::caps(word), K::Style::Label, COL_TEXT_FAINT,
+                K::Align::Right);
+    };
+    auto drawGroup = [&](const Group& one, float at, float mid, int kind) {
+        const K::SegmentPlaces places =
+            K::segmented(g, px, at, mid, one.words, {.on = {one.on}, .hover = hoverCraft_});
+        for (size_t i = 0; i < places.segments.size(); i++) {
+            craftHits_.push_back({places.segments[i], kind, one.values[i]});
+        }
+    };
+    // The library first: what you have, what you still need
+    label(tr(L"LIBRARY"), x1 - labelGap, mid1);
+    drawGroup(library, x1, mid1, 16);
+    if (!offer.grades.empty()) {
+        label(tr(L"GRADE"), x2 - labelGap, mid1);
+        drawGroup(gradeGroup(offer.grades), x2, mid1, 8);
+    }
+    // The shopping list keeps the right-hand end of its row, so the number in
+    // it does not shove the filters about as things go on and off the list
+    const float listMid = ownRow ? midOwn : mid1;
+    craftHits_.push_back({drawCartButton(g, inner, listMid, listW, inCart), 22, 0});
+    if (offer.drawsSizes()) {
+        label(tr(L"SIZE"), x1 - labelGap, mid2);
+        drawGroup(sizeGroup(offer.sizes), x1, mid2, 9);
+    }
+    if (showSystem) {
+        label(tr(L"SYSTEM"), x2 - labelGap, mid2);
+        drawGroup(systemGroup(offer.systems), x2, mid2, 26);
+    }
+    if (showContract) {
+        const float xr = ownRow ? inner - listW - scaleF(8) : inner;
+        const Gdiplus::RectF box = K::button(g, px, xr, ownRow ? midOwn : mid2, contractWord,
+                                             {.check = craftContract_ == 1, .hover = hoverCraft_});
+        craftHits_.push_back({box, 18, craftContract_ == 1 ? 0 : 1});
+    }
+    if (!offer.classes.empty()) {
+        label(tr(L"CLASS"), x1 - labelGap, mid3);
+        drawGroup(classGroup(offer.classes), x1, mid3, 10);
+    }
+    factionHits_.clear();
+    if (showFrom) {
+        // Two segments, and the twenty-odd factions themselves only when they
+        // are asked for. How many are picked is on the second segment, so a
+        // closed list never hides that the view is narrowed
+        std::wstring pick = tr(L"Select faction");
+        if (!craftFactions_.empty()) pick += L"  \u00B7  " + std::to_wstring((int)craftFactions_.size());
+        const K::SegmentPlaces from = K::segmented(
+            g, px, inner, mid3, {tr(L"Any"), pick},
+            {.on = {craftFactions_.empty() ? 0 : 1}, .chevronAt = 1, .open = craftFactionPick_,
+             .align = K::Align::Right, .hover = hoverCraft_});
+        // with many outfits picked the segment grows: its label gives way
+        const float classEnd = offer.classes.empty() ? x1 : x1 + groupWidth(classGroup(offer.classes));
+        if (from.box.X - labelGap - labelWidth(tr(L"FROM")) >= classEnd + columnGap) {
+            label(tr(L"FROM"), from.box.X - labelGap, mid3);
+        }
+        craftHits_.push_back({from.segments[0], 27, -1});
+        craftHits_.push_back({from.segments[1], 28, craftFactionPick_ ? 0 : 1});
+    }
+    for (size_t i = 0; i < picks.size(); i++) {
+        const auto& outfit = factions[i];
+        const bool on = std::find(craftFactions_.begin(), craftFactions_.end(), outfit.name) != craftFactions_.end();
+        const Gdiplus::RectF box = K::button(g, px, picks[i].GetRight(), picks[i].Y, toW(outfit.name),
+                                             {.on = on, .hover = hoverCraft_});
+        craftHits_.push_back({box, 27, (int)factionHits_.size()});
+        factionHits_.push_back(outfit.name);
+    }
+    return bottom;
+}
+
+// The trolley button. Open, it is on with its count; closed with things on
+// the list it keeps the count as an amber badge
+Gdiplus::RectF MinerGUI::drawCartButton(Gdiplus::Graphics& g, float xr, float mid, float wide, int inCart) {
+    const float px = scaleF(1.0f);
+    const std::wstring word = tr(L"Shopping list");
+    if (cartOpen_) {
+        return K::button(g, px, xr, mid, word,
+                         {.icon = K::Icon::Cart, .on = true, .count = inCart > 0 ? inCart : -1, .hover = hoverCraft_});
+    }
+    if (inCart <= 0) return K::button(g, px, xr, mid, word, {.icon = K::Icon::Cart, .hover = hoverCraft_});
+    const Gdiplus::RectF r =
+        K::button(g, px, xr, mid, word, {.w = wide, .icon = K::Icon::Cart, .hover = hoverCraft_});
+    const float cx = r.GetRight() - scaleF(15), radius = scaleF(8);
+    Gdiplus::SolidBrush badge(COL_ACCENT);
+    g.FillEllipse(&badge, cx - radius, mid - radius, 2 * radius, 2 * radius);
+    K::text(g, px, cx, std::round(mid + 4.0f * px), std::to_wstring(inCart), K::Style::Count, inkOn(COL_ACCENT),
+            K::Align::Centre);
+    return r;
+}
+
+// ---- the recipes --------------------------------------------------------
+
+// A recipe row's right side, from the panel's right edge: the stepper's room
+// is kept in every row, the two figure columns end left of it
+MinerGUI::CraftColumns MinerGUI::craftColumns(float right, float s) {
+    CraftColumns c;
+    c.actions = right - 12.0f * s;
+    c.stepper = c.actions - 88.0f * s;
+    c.contracts = c.stepper - 12.0f * s;
+    c.time = c.contracts - 76.0f * s;
+    return c;
+}
+
+void MinerGUI::drawCraftRecipes(Gdiplus::Graphics& g, float x, float top, float w, int ch,
+                                const std::vector<int>& rows) {
+    const float px = scaleF(1.0f);
+    const float browH = scaleF(33);
+    // head and column labels above the rows, the "Showing" line under them
+    const float rowsTop = top + std::round(K::HEAD_H * px) + 1.0f + std::round(K::LABEL_ROW * px);
+    const int fit = (std::max)(1, (int)(((float)ch - scaleF(53) - rowsTop) / browH));
     if (craftScroll_ > (int)rows.size() - fit) craftScroll_ = (int)rows.size() - fit;
     if (craftScroll_ < 0) craftScroll_ = 0;
+    const int shown = (std::min)(fit, (int)rows.size() - craftScroll_);
 
-    // An empty card where the rows would be, the way the empty shopping list
-    // has one - and only while the rows are showing: with the shopping list
-    // open it was written over that list's heading
-    if (rows.empty() && !cartOpen_) {
-        const Gdiplus::RectF card(rx, ry, rw, scaleF(56));
-        fillRoundRect(g, card, scaleF(R_CARD), COL_CARD);
-        cardLight(g, card, scaleF(R_CARD), scaleF(44));
-        cardEdge(g, card, scaleF(R_CARD));
+    K::panel(g, px, x, top, w, rowsTop - top + (std::max)(shown, 2) * browH);
+    const K::Head head = K::panelHead(g, px, x, top, w, K::Icon::Document, tr(L"Recipes"));
+    const CraftColumns col = craftColumns(x + w, px);
+    float ry = K::columnLabels(g, px, head.content,
+                               {{col.time, tr(L"Craft time"), K::Align::Right},
+                                {col.contracts, tr(L"Contracts"), K::Align::Right}});
+    if (rows.empty()) {
         // Esc takes the search first and the filters after it, so the
         // sentence names whichever of the two it is going to clear
         const wchar_t* why = craftSearch_.empty() ? tr(L"No results for these filters. Esc to clear.")
                                                   : tr(L"No results. Esc to clear the search.");
-        g.DrawString(why, -1, &rowFont, card, &centre, &dimBrush);
+        K::text(g, px, x + w / 2.0f, ry + browH, why, K::Style::Body, COL_TEXT_DIM, K::Align::Centre);
+        return;
     }
-
-    for (int i = craftScroll_; i < (int)rows.size() && i < craftScroll_ + fit && !cartOpen_; i++) {
-        const int index = rows[i];
-        const CraftBlueprint& bp = CRAFT_BLUEPRINTS[index];
-        Gdiplus::RectF row(rx, ry, rw, browH - scaleF(2));
-        if (isHot(hoverCraft_, row)) fillRoundRect(g, row, scaleF(R_CONTROL), COL_HOVER);
-        // Everything in the row stands a little in from its edges, so the
-        // wash under the pointer has a margin round what it lights
-        const float inset = scaleF(8);
-
-        // A tick box first: filled when the library has it, empty when not,
-        // so the list reads as the checklist it is. A click on it ticks or
-        // unticks the blueprint, a click anywhere else in the row opens it -
-        // the box answers for the row's height up to the name.
-        {
-            Gdiplus::RectF box(rx + inset, ry + scaleF(4), scaleF(11), scaleF(11));
-            const Gdiplus::RectF tickHit(rx, ry, inset + scaleF(16), browH - scaleF(2));
-            craftHits_.push_back({tickHit, 17, index});
-            if (isOwned(index)) {
-                fillRoundRect(g, box, scaleF(3), COL_ACCENT);
-                Gdiplus::Pen tick(COL_ACCENT_INK, scaleF(1.6f));
-                tick.SetStartCap(Gdiplus::LineCapRound);
-                tick.SetEndCap(Gdiplus::LineCapRound);
-                tick.SetLineJoin(Gdiplus::LineJoinRound);
-                const Gdiplus::PointF mark[3] = {
-                    Gdiplus::PointF(box.X + scaleF(2.8f), box.Y + scaleF(5.6f)),
-                    Gdiplus::PointF(box.X + scaleF(4.7f), box.Y + scaleF(7.8f)),
-                    Gdiplus::PointF(box.X + scaleF(8.3f), box.Y + scaleF(3.3f))};
-                g.DrawLines(&tick, mark, 3);
-            } else {
-                strokeRoundRect(g, box, scaleF(3), isHot(hoverCraft_, tickHit) ? COL_TEXT_DIM : tint(COL_TEXT, 50));
-            }
-        }
-        const std::wstring name = toW(bp.name);
-        g.DrawString(name.c_str(), -1, &nameFont, Gdiplus::PointF(rx + inset + scaleF(16), ry), &textBrush);
-        Gdiplus::RectF measured;
-        g.MeasureString(name.c_str(), -1, &nameFont, Gdiplus::PointF(0, 0), &measured);
-        // What the bench calls the thing: its class, its size, its grade.
-        // (The blueprint's own "grade" field is a recipe tier, not this.)
-        std::wstring type = L"  \u00B7  " + toW(CRAFT_TYPES[bp.type]);
-        if (bp.size >= 0) type += tr(L"  S") + std::to_wstring(bp.size);
-        if (bp.grade) { type += L"  "; type += (wchar_t)bp.grade; }
-        if (bp.itemClass >= 0) type += L"  \u00B7  " + toW(CRAFT_CLASSES[bp.itemClass]);
-        g.DrawString(type.c_str(), -1, &subFont,
-                     Gdiplus::PointF(rx + inset + scaleF(16) + measured.Width, ry + scaleF(4)), &faintBrush);
-
-        // The figures end a clear gap short of the stepper, which ends the
-        // same margin short of the row's right edge as the tick box starts
-        // from its left
-        const float stepX = rx + rw - inset - cartW;
-        const float figW = stepX - scaleF(12) - rx;
-        std::wstring time;
-        if (bp.seconds >= 3600) time = std::to_wstring(bp.seconds / 3600) + tr(L" h ") +
-                                       std::to_wstring((bp.seconds % 3600) / 60) + tr(L" min");
-        else if (bp.seconds >= 60) time = std::to_wstring(bp.seconds / 60) + tr(L" min");
-        else time = std::to_wstring(bp.seconds) + tr(L" s");
-        Gdiplus::RectF timeRect(rx, ry + scaleF(1), figW, scaleF(16));
-        g.DrawString(time.c_str(), -1, &numFont, timeRect, &rightAlign, &dimBrush);
-
-        float sx = rx + inset + scaleF(16);
-        for (int s = 0; s < bp.count; s++) {
-            const CraftSlot& in = CRAFT_SLOTS[bp.first + s];
-            const bool mine = (craftMaterial_ >= 0 && in.material == craftMaterial_);
-            std::wstring t = toW(CRAFT_MATERIALS[in.material].name) + L" ";
-            if (in.scu > 0) {
-                std::wstringstream v;
-                v << std::fixed << std::setprecision(in.scu < 1.0f ? 2 : 1) << in.scu << tr(L" SCU");
-                t += v.str();
-            } else {
-                t += L"\u00D7" + std::to_wstring(in.units);
-            }
-            Gdiplus::Color c = getMineralColor(CRAFT_MATERIALS[in.material].name);
-            if (!mine) c = Gdiplus::Color(190, c.GetR(), c.GetG(), c.GetB());
-            Gdiplus::SolidBrush brush(mine ? COL_TEXT : c);
-            if (mine) {
-                Gdiplus::SolidBrush chip(getMineralColor(CRAFT_MATERIALS[in.material].name));
-                g.FillRectangle(&chip, sx - scaleF(3), ry + scaleF(19), scaleF(2), scaleF(11));
-            }
-            g.DrawString(t.c_str(), -1, &subFont, Gdiplus::PointF(sx, ry + scaleF(18)), &brush);
-            Gdiplus::RectF w;
-            g.MeasureString(t.c_str(), -1, &subFont, Gdiplus::PointF(0, 0), &w);
-            sx += w.Width + scaleF(10);
-        }
-
-        if (bp.knownFromStart) {
-            Gdiplus::RectF note(rx, ry + scaleF(18), figW, scaleF(14));
-            Gdiplus::SolidBrush green(COL_GREEN);
-            g.DrawString(tr(L"Known from start"), -1, &subFont, note, &rightAlign, &green);
-        } else if (bp.missions) {
-            Gdiplus::RectF note(rx, ry + scaleF(18), figW, scaleF(14));
-            const std::wstring m =
-                bp.missions == 1 ? std::wstring(tr(L"1 contract")) : fill(tr(L"{0} contracts"), {std::to_wstring(bp.missions)});
-            g.DrawString(m.c_str(), -1, &subFont, note, &rightAlign, &faintBrush);
-        }
-
-        // How many of this you mean to build. A plus on all 1,606 rows at
-        // once would be a wall of buttons, so it is offered where the pointer
-        // is and stays put once there is a number to show.
-        cartStepper(g, index, stepX, ry + scaleF(6), isHot(hoverCraft_, row), subFont, numFont, centre);
-
-        // Last, so the buttons above are asked about first: the row itself
-        // covers them, and whichever hit is found first is the one that acts
-        craftHits_.push_back({row, 1, index});
+    for (int i = 0; i < shown; i++) {
+        if (i > 0) K::rowRule(g, px, x, ry, w);
+        drawCraftRecipeRow(g, rows[(size_t)(craftScroll_ + i)], x, ry, w);
         ry += browH;
     }
-
-    // ---- the shopping list, where the recipes would be ----
-    // Two cards: what is on the list, and what it all comes to. Each is a
-    // surface of its own with what is on it set in from the edge, and the
-    // tone of the card tells the list and the bill apart.
-    if (cartOpen_) {
-        const float radius = scaleF(R_CARD);
-        const float pad = scaleF(12);
-        const float ix = rx + pad, iw = rw - 2 * pad;
-        Gdiplus::Font buttonFont(&markFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-        Gdiplus::Font fieldFont(&textFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-        g.DrawString(tr(L"SHOPPING LIST"), -1, &smallFont, Gdiplus::PointF(rx, ry + scaleF(4)), &faintBrush);
-        {
-            const int n = cartTotal();
-            std::wstring sub = std::to_wstring(n) + (n == 1 ? tr(L" item from ") : tr(L" items from ")) +
-                               std::to_wstring((int)cart_.size()) +
-                               (cart_.size() == 1 ? tr(L" recipe") : tr(L" recipes"));
-            float right = rx + rw;
-            if (!cart_.empty()) {
-                // Quiet: it throws the whole list away in one click, and
-                // nothing about it should draw the eye or the pointer
-                const wchar_t* text = tr(L"Clear all");
-                Gdiplus::RectF w;
-                g.MeasureString(text, -1, &buttonFont, Gdiplus::PointF(0, 0), &w);
-                Gdiplus::RectF clear(rx + rw - w.Width - scaleF(16), ry, w.Width + scaleF(16), scaleF(20));
-                drawButton(g, clear, text, buttonFont, ButtonKind::Ghost, isHot(hoverCraft_, clear),
-                           scaleF(R_CONTROL));
-                craftHits_.push_back({clear, 25, 0});
-                right = clear.X - scaleF(10);
-            }
-            Gdiplus::RectF r(rx, ry + scaleF(4), right - rx, scaleF(14));
-            g.DrawString(sub.c_str(), -1, &subFont, r, &rightAlign, &faintBrush);
-        }
-        ry += scaleF(28);
-        if (cart_.empty()) {
-            // An empty card rather than a sentence on the bare window: the
-            // place the list will be, saying how it gets filled
-            const Gdiplus::RectF card(rx, ry, rw, scaleF(56));
-            fillRoundRect(g, card, radius, COL_CARD);
-            cardEdge(g, card, radius);
-            g.DrawString(tr(L"List is empty. Add recipes with the + on the right of "
-                         L"a recipe, or with Add to list inside an open recipe."),
-                         -1, &rowFont, Gdiplus::RectF(ix, ry, iw, card.Height), &centre, &dimBrush);
-            ry = card.GetBottom();
-        }
-
-        int seconds = 0;
-        const float half = (float)ch - scaleF(48) - ry;
-        const int room = (std::max)(1, (int)(half * 0.45f / scaleF(30)));
-        if (!cart_.empty()) {
-            const float lineH = scaleF(30);
-            const int listed = (std::min)((int)cart_.size(), room);
-            const bool more = (int)cart_.size() > room;
-            const Gdiplus::RectF card(rx, ry, rw,
-                                      scaleF(8) + listed * lineH + (more ? scaleF(20) : 0.0f));
-            fillRoundRect(g, card, radius, COL_CARD);
-            cardEdge(g, card, radius);
-            float ly = ry + scaleF(4);
-            for (int i = 0; i < (int)cart_.size() && i < room; i++) {
-                const CartLine& line = cart_[i];
-                if (line.blueprint < 0 || line.blueprint >= CRAFT_BLUEPRINT_COUNT) continue;
-                const CraftBlueprint& bp = CRAFT_BLUEPRINTS[line.blueprint];
-                seconds += (int)bp.seconds * line.count;
-                Gdiplus::RectF row(rx + scaleF(4), ly + scaleF(1), rw - scaleF(8), lineH - scaleF(2));
-                if (isHot(hoverCraft_, row)) fillRoundRect(g, row, scaleF(R_CONTROL), COL_HOVER);
-                const std::wstring name = toW(bp.name);
-                g.DrawString(name.c_str(), -1, &nameFont, Gdiplus::PointF(ix, ly + scaleF(6)), &textBrush);
-                Gdiplus::RectF w;
-                g.MeasureString(name.c_str(), -1, &nameFont, Gdiplus::PointF(0, 0), &w);
-                std::wstring type = L"  \u00B7  " + toW(CRAFT_TYPES[bp.type]);
-                if (bp.size >= 0) type += tr(L"  S") + std::to_wstring(bp.size);
-                g.DrawString(type.c_str(), -1, &subFont, Gdiplus::PointF(ix + w.Width, ly + scaleF(10)),
-                             &faintBrush);
-                // No trolley in here, so the stepper's three circles end on
-                // the card's inner edge, where the figures under it end too
-                cartStepper(g, line.blueprint, ix + iw - scaleF(60), ly + scaleF(5), true, subFont, numFont,
-                            centre);
-                craftHits_.push_back({row, 1, line.blueprint});
-                ly += lineH;
-            }
-            if (more) {
-                g.DrawString((L"+" + std::to_wstring((int)cart_.size() - room) + tr(L" more on the list"))
-                                 .c_str(),
-                             -1, &subFont, Gdiplus::PointF(ix, ly + scaleF(2)), &faintBrush);
-            }
-            ry = card.GetBottom();
-        }
-
-        // ---- and what that comes to in material ----
-        if (!cart_.empty()) {
-            ry += scaleF(12);
-
-            // The station and whether it publishes cost and time factors of
-            // its own. Both are wanted twice: up here for the two pickers,
-            // and again down in the table, where a figure that leans on an
-            // assumed 1.0 has to say so.
-            const int stIndex = std::clamp(cartStation_, 0, REFINERY_COUNT - 1);
-            const bool stationPriced = STATION_FULL[stIndex];
-
-            std::vector<double> scu(CRAFT_MATERIAL_COUNT, 0.0);
-            std::vector<int> units(CRAFT_MATERIAL_COUNT, 0), minQ(CRAFT_MATERIAL_COUNT, 0);
-            for (const auto& line : cart_) {
-                if (line.blueprint < 0 || line.blueprint >= CRAFT_BLUEPRINT_COUNT) continue;
-                const CraftBlueprint& bp = CRAFT_BLUEPRINTS[line.blueprint];
-                for (int s = 0; s < bp.count; s++) {
-                    const CraftSlot& in = CRAFT_SLOTS[bp.first + s];
-                    if (in.scu > 0) scu[in.material] += (double)in.scu * line.count;
-                    else units[in.material] += (int)in.units * line.count;
-                    minQ[in.material] = (std::max)(minQ[in.material], (int)in.minQuality);
-                }
-            }
-            std::vector<int> order;
-            for (int m = 0; m < CRAFT_MATERIAL_COUNT; m++) {
-                if (scu[m] > 0.0 || units[m] > 0) order.push_back(m);
-            }
-            std::sort(order.begin(), order.end(), [&](int a, int b) {
-                if (scu[a] != scu[b]) return scu[a] > scu[b];
-                return units[a] > units[b];
-            });
-            // What has to come out of the rock for one material, in SCU; nothing
-            // where no refinery profile knows the ore
-            auto rawOf = [&](int m) {
-                const int ore = refineryIndexOfCraftMaterial(m);
-                if (ore < 0 || scu[m] <= 0.0) return 0.0;
-                return (double)(oreNeeded((float)(scu[m] * CSCU_PER_SCU), stIndex, ore, refineryMethod_) /
-                                CSCU_PER_SCU);
-            };
-
-            // Wrapped inside the column, not one line running off the window's
-            // edge; what the numbers rest on is in the README.
-            std::wstring legend = tr(L"—  No data for this ore at this station");
-            if (!stationPriced) {
-                legend += tr(L"      ~  Approximate: this station publishes no cost "
-                          L"or time factors, the ore's defaults are used");
-            }
-            Gdiplus::RectF legendSize;
-            g.MeasureString(legend.c_str(), -1, &subFont, Gdiplus::RectF(0, 0, iw, scaleF(200)), &legendSize);
-
-            // The card goes down before what is on it, so how tall it will be
-            // is worked out first, by the rules the drawing below keeps: the
-            // rows that fit above the footer - the last of them given up for
-            // a line saying so when not all do - and the bill under them only
-            // where there is room for all of it.
-            const float mrow = scaleF(22);
-            const float cardTop = ry;
-            const float limit = (float)ch - scaleF(48) - pad;
-            const float rowsTop = cardTop + pad + scaleF(22) + scaleF(30) + scaleF(20);
-            int shown = (int)order.size();
-            const bool cut = rowsTop + shown * mrow > limit;
-            if (cut) shown = (std::max)(0, (int)((limit - rowsTop - scaleF(16)) / mrow));
-            double rawSeen = 0.0;
-            for (int i = 0; i < shown; i++) rawSeen += rawOf(order[i]);
-            const float rowsEnd = rowsTop + shown * mrow + (cut ? scaleF(16) : 0.0f);
-            const float billH = scaleF(8 + 10 + 20 + 18 + 2) + legendSize.Height;
-            const bool bill = rawSeen > 0.0 && !cut && rowsEnd + billH <= limit;
-            const Gdiplus::RectF card(rx, cardTop, rw, (bill ? rowsEnd + billH : rowsEnd) + pad - cardTop);
-            fillRoundRect(g, card, radius, COL_CARD);
-            cardEdge(g, card, radius);
-            ry = cardTop + pad;
-
-            g.DrawString(tr(L"MATERIALS TO MINE"), -1, &smallFont, Gdiplus::PointF(ix, ry), &faintBrush);
-            {
-                std::wstring t;
-                if (seconds >= 3600) t = std::to_wstring(seconds / 3600) + tr(L" h ") +
-                                         std::to_wstring((seconds % 3600) / 60) + tr(L" min crafting");
-                else t = std::to_wstring((seconds + 59) / 60) + tr(L" min crafting");
-                Gdiplus::RectF r(ix, ry + scaleF(1), iw, scaleF(14));
-                g.DrawString(t.c_str(), -1, &subFont, r, &rightAlign, &faintBrush);
-            }
-            ry += scaleF(22);
-
-            // Where and how it gets refined. The recipes ask for REFINED
-            // material; what has to come out of a rock is more, by however
-            // much the refinery keeps. Both cycle on a click - two settings
-            // are not worth a dialog.
-            {
-                const Refinery& st = REFINERIES[stIndex];
-                const RefiningMethod& me = REFINING_METHODS[refineryMethod_];
-                // Two dropped lists, drawn like every field that drops one:
-                // a surface and a hairline, brighter under the pointer, amber
-                // while its list is down, and a chevron saying which way it
-                // goes. Accent-coloured words that cycle on a click read as a
-                // caption, not as something to pick.
-                Gdiplus::StringFormat oneLine;
-                oneLine.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-                oneLine.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-                oneLine.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
-                const Gdiplus::RectF lineBox(ix, ry - scaleF(2), iw, scaleF(22));
-                g.DrawString(tr(L"Refined at"), -1, &subFont, lineBox, &oneLine, &faintBrush);
-                Gdiplus::RectF w1;
-                g.MeasureString(tr(L"refined at"), -1, &subFont, Gdiplus::PointF(0, 0), &w1);
-                float px = ix + w1.Width + scaleF(6);
-                auto pick = [&](const std::wstring& text, int kind) {
-                    Gdiplus::RectF w;
-                    g.MeasureString(text.c_str(), -1, &fieldFont, Gdiplus::PointF(0, 0), &w);
-                    Gdiplus::RectF box(px, ry - scaleF(2), w.Width + scaleF(34), scaleF(22));
-                    const bool open = cartPickOpen_ == kind;
-                    const bool hot = isHot(hoverCraft_, box);
-                    fillRoundRect(g, box, scaleF(R_CONTROL), (open || hot) ? COL_HOVER : COL_CARD_HI);
-                    strokeRoundRect(g, box, scaleF(R_CONTROL),
-                                    open ? tint(COL_ACCENT, 200) : (hot ? tint(COL_TEXT, 40) : COL_BORDER));
-                    Gdiplus::RectF nameRect(box.X + scaleF(9), box.Y, box.Width - scaleF(28), box.Height);
-                    g.DrawString(text.c_str(), -1, &fieldFont, nameRect, &oneLine, &textBrush);
-                    chevron(g, box.X + box.Width - scaleF(13), box.Y + box.Height / 2, scaleF(3.5f), scaleF(1.4f),
-                            open ? COL_ACCENT : (hot ? COL_TEXT : COL_TEXT_DIM), open);
-                    craftHits_.push_back({box, kind, 0});
-                    if (open) cartPickAnchor_ = box;
-                    px += box.Width + scaleF(8);
-                };
-                pick(toW(st.name), 30);
-                g.DrawString(tr(L"by"), -1, &subFont, Gdiplus::RectF(px, lineBox.Y, scaleF(20), lineBox.Height), &oneLine,
-                             &faintBrush);
-                px += scaleF(18);
-                pick(toW(me.name), 31);
-
-                // Which station would leave the least to mine. Suggested,
-                // never applied: the player may be flying somewhere for
-                // reasons this window knows nothing about. Clicking it takes
-                // the suggestion, which is a choice and not an override.
-                //
-                // Weighted by how much of each material the list wants, not a
-                // flat average over them: a station that is kind to the one
-                // ore you need a hundred of beats one that is kind to three
-                // you need a pinch of.
-                int best = -1;
-                double bestRaw = 0.0;
-                for (int s = 0; s < REFINERY_COUNT; s++) {
-                    double raw = 0.0;
-                    bool any = false;
-                    for (const auto& l : cart_) {
-                        if (l.blueprint < 0 || l.blueprint >= CRAFT_BLUEPRINT_COUNT) continue;
-                        const CraftBlueprint& b = CRAFT_BLUEPRINTS[l.blueprint];
-                        for (int k = 0; k < b.count; k++) {
-                            const CraftSlot& in = CRAFT_SLOTS[b.first + k];
-                            if (in.scu <= 0) continue;
-                            const int o = refineryIndexOfCraftMaterial(in.material);
-                            if (o < 0) continue;
-                            const float need = (float)in.scu * l.count * CSCU_PER_SCU;
-                            raw += oreNeeded(need, s, o, refineryMethod_);
-                            any = true;
-                        }
-                    }
-                    if (!any) continue;
-                    if (best < 0 || raw < bestRaw) { best = s; bestRaw = raw; }
-                }
-                if (best >= 0) {
-                    // A quiet button at the right end of the line: words, and
-                    // a surface under the pointer. Where the two fields are
-                    // long enough to reach it, it says less rather than
-                    // running into them, and at the last it gives up letters.
-                    const bool already = (best == stIndex);
-                    const std::wstring where = toW(REFINERIES[best].name);
-                    std::wstring text = tr(L"Best refinery: ") + where;
-                    if (already) text += L"  ✓";
-                    Gdiplus::RectF w;
-                    g.MeasureString(text.c_str(), -1, &fieldFont, Gdiplus::PointF(0, 0), &w);
-                    if (ix + iw - w.Width - scaleF(12) < px) {
-                        text = tr(L"Best: ") + where;
-                        if (already) text += L"  ✓";
-                        g.MeasureString(text.c_str(), -1, &fieldFont, Gdiplus::PointF(0, 0), &w);
-                    }
-                    const bool squeezed = ix + iw - w.Width - scaleF(12) < px;
-                    const float boxX = squeezed ? px : ix + iw - w.Width - scaleF(12);
-                    Gdiplus::RectF box(boxX, ry - scaleF(2), ix + iw - boxX, scaleF(22));
-                    const bool hot = !already && isHot(hoverCraft_, box);
-                    if (!already && !squeezed) {
-                        drawButton(g, box, text.c_str(), fieldFont, ButtonKind::Ghost, hot, scaleF(R_CONTROL));
-                    } else {
-                        // Taken already, or cut short: the same words, set
-                        // against the right end and trimmed where they must be
-                        if (hot) fillRoundRect(g, box, scaleF(R_CONTROL), COL_HOVER);
-                        Gdiplus::RectF at(box.X, box.Y, box.Width - scaleF(6), box.Height);
-                        Gdiplus::StringFormat rightLine;
-                        rightLine.SetAlignment(Gdiplus::StringAlignmentFar);
-                        rightLine.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-                        rightLine.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-                        rightLine.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
-                        g.DrawString(text.c_str(), -1, &fieldFont, at, &rightLine,
-                                     already ? &faintBrush : (hot ? &textBrush : &dimBrush));
-                    }
-                    if (!already) craftHits_.push_back({box, 32, best});
-                }
-            }
-            ry += scaleF(30);
-
-            double rawTotal = 0.0, refinedTotal = 0.0, costTotal = 0.0, refineSeconds = 0.0;
-
-            // Four columns of fixed width rather than a run of text ending
-            // wherever it ends. Every figure is a number to compare with the
-            // one above it, and comparing is what columns are for.
-            const float colGap = scaleF(10);
-            const float wTime = scaleF(64), wCost = scaleF(80);
-            const float wRefined = scaleF(86), wMined = scaleF(92);
-            const float xTime = ix + iw - wTime;
-            const float xCost = xTime - colGap - wCost;
-            const float xRefined = xCost - colGap - wRefined;
-            const float xMined = xRefined - colGap - wMined;
-            auto column = [&](float x, float w, float top, const std::wstring& text,
-                              Gdiplus::Font& face, Gdiplus::Brush* ink) {
-                if (text.empty()) return;
-                Gdiplus::RectF box(x, top, w, scaleF(16));
-                g.DrawString(text.c_str(), -1, &face, box, &rightAlign, ink);
-            };
-            auto money = [](double v) {
-                std::wstringstream s;
-                s << std::fixed << std::setprecision(0) << v;
-                std::wstring d = s.str();
-                for (int i = (int)d.size() - 3; i > 0; i -= 3) d.insert(i, L",");
-                return d;
-            };
-            auto clock = [](double sec) {
-                std::wstringstream s;
-                const int mins = (int)std::lround(sec / 60.0);
-                if (mins < 90) { s << mins << tr(L" min"); return s.str(); }
-                const int hours = mins / 60;
-                if (hours < 48) { s << hours << tr(L" h ") << (mins % 60) << tr(L" min"); return s.str(); }
-                s << (hours / 24) << tr(L" d ") << (hours % 24) << tr(L" h");
-                return s.str();
-            };
-            // the heading says what each column is AND what it is counted
-            // in, so the total needs no units line under it
-            column(xMined, wMined, ry, tr(L"TO MINE · SCU"), subFont, &faintBrush);
-            column(xRefined, wRefined, ry, tr(L"REFINED · SCU"), subFont, &faintBrush);
-            column(xCost, wCost, ry, tr(L"COST · aUEC"), subFont, &faintBrush);
-            column(xTime, wTime, ry, tr(L"TIME"), subFont, &faintBrush);
-            ry += scaleF(16);
-            hairline(g, ix, ry - scaleF(3), ix + iw);
-            ry += scaleF(4);
-
-            for (int i = 0; i < shown; i++) {
-                const int m = order[i];
-                // the ore finder knows where it comes out of the ground, and
-                // the name lights up as the link it is
-                const Gdiplus::RectF link(ix - scaleF(6), ry, iw * 0.4f, mrow);
-                const bool hot = isHot(hoverCraft_, link);
-                Gdiplus::SolidBrush chipBrush(getMineralColor(CRAFT_MATERIALS[m].name));
-                g.FillEllipse(&chipBrush, ix, ry + scaleF(6), scaleF(8), scaleF(8));
-                g.DrawString(toW(CRAFT_MATERIALS[m].name).c_str(), -1, &rowFont,
-                             Gdiplus::PointF(ix + scaleF(14), ry), hot ? &accentBrush : &textBrush);
-                if (minQ[m] > 1) {
-                    // Beside the name, where there is room; the right is where
-                    // the figures are.
-                    Gdiplus::RectF nw;
-                    g.MeasureString(toW(CRAFT_MATERIALS[m].name).c_str(), -1, &rowFont,
-                                    Gdiplus::PointF(0, 0), &nw);
-                    g.DrawString((tr(L"Quality ") + std::to_wstring(minQ[m]) + L"+").c_str(), -1,
-                                 &subFont,
-                                 Gdiplus::PointF(ix + scaleF(20) + nw.Width, ry + scaleF(3)),
-                                 &faintBrush);
-                }
-                // What the recipes want is REFINED. What has to come out of
-                // the rock is that divided by what the refinery keeps - which
-                // is the number to go mining with, so it leads.
-                const int ore = refineryIndexOfCraftMaterial(m);
-                const double raw = rawOf(m);
-                // Both figures on one line: the row is wide and stacking them
-                // would waste it. Mined leads because that is what you go and do;
-                // refined trails in the quieter ink because that is what the
-                // recipe actually asked for.
-                // Everything this ONE material costs, on this one line. A
-                // total in SCU across different ores only says whether it
-                // fits in the hold; what a trip is planned from is per ore.
-                RefiningResult job{0.0f, 0.0f, 0.0f, false};
-                if (raw > 0.0) {
-                    job = refine((float)(raw * CSCU_PER_SCU), stIndex, ore, refineryMethod_);
-                }
-                auto two = [](double v) {
-                    std::wstringstream s;
-                    s << std::fixed << std::setprecision(2) << v;
-                    return s.str();
-                };
-                if (raw > 0.0) {
-                    // The amount always holds - the yield base is measured and
-                    // the station modifier is game data. The bill and the wait
-                    // only hold where the ore has published factors, so where
-                    // it has not they are dashes rather than a plausible 1.0.
-                    const bool priced = ORE_REFINING[ore].known;
-                    // Nine of the twenty stations have no cost or time factors
-                    // of their own either - Levski among them - and there a 1.0
-                    // stands in for them. The ore factors still carry the figure,
-                    // so a dash would throw away something useful; the sibling
-                    // stations that DO publish theirs sit between 0.79 and 1.18,
-                    // so it is a figure with about a tenth of slack in it. That
-                    // is what the tilde says, and the footer spells it out.
-                    const std::wstring about = stationPriced ? L"" : L"~";
-                    column(xMined, wMined, ry + scaleF(1), two(raw), numFont, &textBrush);
-                    column(xRefined, wRefined, ry + scaleF(2), two(scu[m]), subFont, &faintBrush);
-                    column(xCost, wCost, ry + scaleF(2),
-                           priced ? about + money(job.cost) : std::wstring(L"—"), subFont, &faintBrush);
-                    column(xTime, wTime, ry + scaleF(2),
-                           priced ? about + clock(job.seconds) : std::wstring(L"—"), subFont,
-                           &faintBrush);
-                } else if (scu[m] > 0.0) {
-                    // This ore is in no refinery profile at all - Ouratite,
-                    // Aslarite, Riccite and Stileron are the four - so whether
-                    // a refinery even takes it is not known here, never mind
-                    // at what rate. A dash in every column says that; a blank
-                    // would leave the reader to spot the gap and guess why.
-                    column(xMined, wMined, ry + scaleF(1), L"—", numFont, &faintBrush);
-                    column(xRefined, wRefined, ry + scaleF(1), two(scu[m]), numFont, &textBrush);
-                    column(xCost, wCost, ry + scaleF(2), L"—", subFont, &faintBrush);
-                    column(xTime, wTime, ry + scaleF(2), L"—", subFont, &faintBrush);
-                }
-                if (units[m] > 0) {
-                    // counted in pieces, not volume - it has no refining step
-                    column(xMined, wMined, ry + scaleF(1),
-                           std::to_wstring(units[m]) + tr(L" pcs"), numFont, &textBrush);
-                }
-                rawTotal += raw;
-                refinedTotal += (raw > 0.0) ? scu[m] : 0.0;
-                // Only priced ores go into the bill; adding a zero for one
-                // whose cost is unknown would read as "free"
-                if (raw > 0.0 && ORE_REFINING[ore].known) {
-                    costTotal += job.cost;
-                    refineSeconds += job.seconds;
-                }
-                craftHits_.push_back({link, 3, m});
-                ry += mrow;
-            }
-            if (cut && !order.empty()) {
-                g.DrawString(tr(L"(Window too short - Enlarge it to see the rest)"), -1,
-                             &subFont, Gdiplus::PointF(ix + scaleF(14), ry), &faintBrush);
-                ry += scaleF(16);
-            }
-
-            // ---- and what the whole run comes to, added up like a bill ----
-            if (bill) {
-                ry += scaleF(8);
-                hairline(g, ix, ry, ix + iw);
-                ry += scaleF(10);
-                // The totals sit in the same columns the rows above use, so
-                // the footer reads as the last line of the table rather than
-                // a paragraph stuck underneath it. Only what genuinely adds
-                // up across different ores is here: volume, money, time. The
-                // figures are the amber; the word in front of them is not.
-                {
-                    std::wstringstream v;
-                    v << std::fixed << std::setprecision(2) << rawTotal;
-                    g.DrawString(tr(L"TOTAL"), -1, &smallFont, Gdiplus::PointF(ix, ry), &dimBrush);
-                    column(xMined, wMined, ry - scaleF(1), v.str(), numFont, &accentBrush);
-                    const std::wstring about = stationPriced ? L"" : L"~";
-                    column(xCost, wCost, ry, about + money(costTotal), numFont, &accentBrush);
-                    column(xTime, wTime, ry, about + clock(refineSeconds), numFont,
-                           &accentBrush);
-                    ry += scaleF(20);
-                }
-                {
-                    g.DrawString(tr(L"Then crafting"), -1, &subFont,
-                                 Gdiplus::PointF(ix, ry - scaleF(3)), &faintBrush);
-                    column(xTime, wTime, ry - scaleF(4), clock((double)seconds), subFont, &textBrush);
-                    ry += scaleF(18);
-                }
-                // The yield is measured: nine work orders at Levski pin it
-                // exactly. The bill and the clock are measured for aluminium;
-                // other ores keep their proportions scaled to it.
-                {
-                    Gdiplus::RectF box(ix, ry + scaleF(2), iw, legendSize.Height + scaleF(4));
-                    g.DrawString(legend.c_str(), -1, &subFont, box, nullptr, &faintBrush);
-                }
-            }
-            ry = card.GetBottom();
-        }
-    }
-
-    if ((int)rows.size() > fit && !cartOpen_) {
+    if ((int)rows.size() > fit) {
         std::wstring more = tr(L"Showing ") + std::to_wstring(craftScroll_ + 1) + L"\u2013" +
-                            std::to_wstring((std::min)((int)rows.size(), craftScroll_ + fit)) +
-                            tr(L"  \u00B7  Scroll with mouse wheel");
-        Gdiplus::RectF r(rx, (float)ch - scaleF(58), rw, scaleF(14));
-        g.DrawString(more.c_str(), -1, &subFont, r, &rightAlign, &faintBrush);
+                            std::to_wstring(craftScroll_ + shown) + tr(L"  \u00B7  Scroll with mouse wheel");
+        K::text(g, px, x + w, (float)ch - scaleF(43), more, K::Style::Small, COL_TEXT_FAINT, K::Align::Right);
+    }
+}
+
+void MinerGUI::drawCraftRecipeRow(Gdiplus::Graphics& g, int index, float x, float y, float w) {
+    const float px = scaleF(1.0f);
+    const CraftBlueprint& bp = CRAFT_BLUEPRINTS[index];
+    const Gdiplus::RectF row(x, y, w, scaleF(33));
+    const bool hot = isHot(hoverCraft_, row);
+    if (hot) K::rowGround(g, px, x, y, w, row.Height, K::RowKind::Hovered);
+    const CraftColumns col = craftColumns(x + w, px);
+
+    // A tick box first: filled when the library has it, empty when not, so
+    // the list reads as the checklist it is. A click on it ticks or unticks
+    // the blueprint, a click anywhere else in the row opens it
+    const Gdiplus::RectF tickHit(x, y, scaleF(30), row.Height);
+    craftHits_.push_back({tickHit, 17, index});
+    K::checkbox(g, px, x + scaleF(14), y + scaleF(5), isOwned(index), COL_ACCENT,
+                {.hover = isHot(hoverCraft_, tickHit)});
+
+    // the name, then what the bench calls the thing: type, size, grade, class
+    const float left = x + scaleF(32), base = y + scaleF(15);
+    const float lineEnd = col.time - scaleF(72);
+    float at = K::text(g, px, left, base, K::cut(g, px, toW(bp.name), K::Style::Strong, lineEnd - left),
+                       K::Style::Strong);
+    auto fact = [&](const std::wstring& word, K::Style style, const Gdiplus::Color& ink, float gap) {
+        const float room = lineEnd - at - gap * px;
+        if (K::textWidth(g, px, word, style) <= room) {
+            at = K::text(g, px, at + gap * px, base, word, style, ink);
+        }
+    };
+    fact(toW(CRAFT_TYPES[bp.type]), K::Style::Small, COL_TEXT_FAINT, 10);
+    if (bp.size >= 0) fact(craftWords(tr(L"  S")) + std::to_wstring(bp.size), K::Style::Count, COL_TEXT_DIM, 8);
+    if (bp.grade) fact(std::wstring(1, (wchar_t)bp.grade), K::Style::Count, COL_TEXT_DIM, 6);
+    if (bp.itemClass >= 0) fact(toW(CRAFT_CLASSES[bp.itemClass]), K::Style::Small, COL_TEXT_FAINT, 8);
+    if (bp.knownFromStart) fact(tr(L"Known from start"), K::Style::Small, COL_GREEN, 10);
+
+    std::wstring time;
+    if (bp.seconds >= 3600) time = std::to_wstring(bp.seconds / 3600) + tr(L" h ") +
+                                   std::to_wstring((bp.seconds % 3600) / 60) + tr(L" min");
+    else if (bp.seconds >= 60) time = std::to_wstring(bp.seconds / 60) + tr(L" min");
+    else time = std::to_wstring(bp.seconds) + tr(L" s");
+    const float figure = y + scaleF(22);
+    K::text(g, px, col.time, figure, time, K::Style::Value, COL_TEXT, K::Align::Right);
+    if (bp.missions) {
+        K::text(g, px, col.contracts, figure, std::to_wstring(bp.missions), K::Style::Value, COL_TEXT_DIM,
+                K::Align::Right);
     }
 
-    const float fy = (float)ch - scaleF(24);
-    hairline(g, M, fy - scaleF(10), (float)cw - M);
-    // Esc alone: every letter is the search's (bf0a95c), B among them
-    g.DrawString(cartOpen_ ? tr(L"Click a recipe to open it  \u00B7  Click a material "
-                           L"for mining locations  \u00B7  Esc: Close")
-                           : tr(L"Click a blueprint for its slots  \u00B7  + adds "
-                             L"it to the shopping list  \u00B7  Esc: Close"),
-                 -1, &subFont, Gdiplus::PointF(M, fy), &faintBrush);
-    Gdiplus::RectF fr(M, fy, (float)cw - 2 * M, scaleF(16));
-    std::wstring src = tr(L"Game data  \u00B7  ") + toW(CRAFT_DATA_VERSION);
-    g.DrawString(src.c_str(), -1, &subFont, fr, &rightAlign, &faintBrush);
+    // what goes in, the picked material in full ink behind a bar of its colour
+    std::vector<std::wstring> words;
+    std::vector<bool> mine;
+    float total = 0.0f;
+    for (int s = 0; s < bp.count; s++) {
+        const CraftSlot& in = CRAFT_SLOTS[bp.first + s];
+        std::wstring t = toW(CRAFT_MATERIALS[in.material].name) + L" ";
+        if (in.scu > 0) {
+            std::wstringstream v;
+            v << std::fixed << std::setprecision(in.scu < 1.0f ? 2 : 1) << in.scu << tr(L" SCU");
+            t += v.str();
+        } else {
+            t += L"\u00D7" + std::to_wstring(in.units);
+        }
+        words.push_back(t);
+        mine.push_back(craftMaterial_ >= 0 && in.material == craftMaterial_);
+        total += K::textWidth(g, px, t, K::Style::Small) + (mine.back() ? scaleF(6) : 0.0f);
+    }
+    // up to the time column; a long recipe stands closer before it is cut
+    const float end = col.time - scaleF(52);
+    const float gap = left + total + scaleF(14) * (float)(words.size() - 1) <= end ? scaleF(14) : scaleF(8);
+    float mx = left;
+    for (size_t s = 0; s < words.size(); s++) {
+        const CraftSlot& in = CRAFT_SLOTS[bp.first + (int)s];
+        const Gdiplus::Color own = getMineralColor(CRAFT_MATERIALS[in.material].name);
+        if (mine[s]) {
+            Gdiplus::SolidBrush bar(own);
+            g.FillRectangle(&bar, mx, y + scaleF(19), scaleF(2), scaleF(11));
+            mx += scaleF(6);
+        }
+        const std::wstring shown = K::cut(g, px, words[s], K::Style::Small, end - mx);
+        if (shown.empty()) break;
+        mx = K::text(g, px, mx, y + scaleF(29), shown, K::Style::Small,
+                     mine[s] ? COL_TEXT : Gdiplus::Color(190, own.GetR(), own.GetG(), own.GetB())) +
+             gap;
+    }
+
+    // How many of this you mean to build: the plus on every row, the stepper
+    // once there is a number
+    const float mid = y + scaleF(16.5f);
+    const int have = cartCountOf(index);
+    if (have > 0) {
+        const K::StepperPlaces step =
+            K::stepper(g, px, col.actions, mid, L"\u00D7" + std::to_wstring(have), L"", hoverCraft_);
+        craftHits_.push_back({step.less, 20, index});
+        craftHits_.push_back({step.more, 21, index});
+    } else {
+        craftHits_.push_back({K::iconButton(g, px, col.actions, mid, K::Icon::Plus, {.hover = hoverCraft_}), 21,
+                              index});
+    }
+
+    // Last, so the buttons above are asked about first: the row itself covers
+    // them, and whichever hit is found first is the one that acts
+    craftHits_.push_back({row, 1, index});
+}
+
+// ---- the shopping list, where the recipes would be ----------------------
+
+float MinerGUI::drawCartList(Gdiplus::Graphics& g, float x, float top, float w, int ch) {
+    const float px = scaleF(1.0f);
+    const float headH = std::round(K::HEAD_H * px) + 1.0f, lineH = scaleF(32);
+    const float half = (float)ch - scaleF(48) - top - scaleF(28);
+    const int room = (std::max)(1, (int)(half * 0.45f / scaleF(30)));
+    const int listed = (std::min)((int)cart_.size(), room);
+    const bool more = (int)cart_.size() > room;
+    const float body = cart_.empty() ? scaleF(56)
+                                     : (float)listed * lineH + (more ? scaleF(22) : 0.0f) + scaleF(3);
+    K::panel(g, px, x, top, w, headH + body);
+    const K::Head head = K::panelHead(g, px, x, top, w, K::Icon::Cart, tr(L"SHOPPING LIST"));
+    const int n = cartTotal();
+    const std::wstring sub = std::to_wstring(n) + (n == 1 ? tr(L" item from ") : tr(L" items from ")) +
+                             std::to_wstring((int)cart_.size()) +
+                             (cart_.size() == 1 ? tr(L" recipe") : tr(L" recipes"));
+    const float actions = x + w - scaleF(12);
+    float right = x + w - scaleF(16);
+    if (!cart_.empty()) {
+        // it throws the whole list away in one click
+        const Gdiplus::RectF clear =
+            K::button(g, px, actions, top + scaleF(16.5f), tr(L"Clear all"), {.hover = hoverCraft_});
+        craftHits_.push_back({clear, 25, 0});
+        right = clear.X - scaleF(14);
+    }
+    K::text(g, px, right, top + scaleF(21), sub, K::Style::Small, COL_TEXT_DIM, K::Align::Right);
+
+    float y = head.content;
+    if (cart_.empty()) {
+        Gdiplus::Font rowFont = K::font(K::Style::Body, px);
+        Gdiplus::StringFormat centre;
+        centre.SetAlignment(Gdiplus::StringAlignmentCenter);
+        centre.SetLineAlignment(Gdiplus::StringAlignmentCenter);
+        Gdiplus::SolidBrush dim(COL_TEXT_DIM);
+        g.DrawString(tr(L"List is empty. Add recipes with the + on the right of "
+                        L"a recipe, or with Add to list inside an open recipe."),
+                     -1, &rowFont, Gdiplus::RectF(x + scaleF(16), y, w - scaleF(32), body), &centre, &dim);
+        return top + headH + body;
+    }
+    for (int i = 0; i < (int)cart_.size() && i < room; i++) {
+        const CartLine& line = cart_[i];
+        if (line.blueprint < 0 || line.blueprint >= CRAFT_BLUEPRINT_COUNT) continue;
+        const CraftBlueprint& bp = CRAFT_BLUEPRINTS[line.blueprint];
+        const Gdiplus::RectF row(x, y, w, lineH);
+        if (i > 0) K::rowRule(g, px, x, y, w);
+        if (isHot(hoverCraft_, row)) K::rowGround(g, px, x, y + 1.0f, w, lineH - 1.0f, K::RowKind::Hovered);
+        const float base = y + scaleF(20.5f);
+        const float end = actions - scaleF(100);
+        float at = x + scaleF(16);
+        at = K::text(g, px, at, base, K::cut(g, px, toW(bp.name), K::Style::Strong, end - at), K::Style::Strong);
+        at = K::text(g, px, at + scaleF(10), base,
+                     K::cut(g, px, toW(CRAFT_TYPES[bp.type]), K::Style::Small, end - at - scaleF(10)),
+                     K::Style::Small, COL_TEXT_FAINT);
+        if (bp.size >= 0 && at + scaleF(24) <= end) {
+            K::text(g, px, at + scaleF(8), base, craftWords(tr(L"  S")) + std::to_wstring(bp.size),
+                    K::Style::Count, COL_TEXT_DIM);
+        }
+        const K::StepperPlaces step = K::stepper(g, px, actions, y + scaleF(16),
+                                                 L"\u00D7" + std::to_wstring(line.count), L"", hoverCraft_);
+        craftHits_.push_back({step.less, 20, line.blueprint});
+        craftHits_.push_back({step.more, 21, line.blueprint});
+        craftHits_.push_back({row, 1, line.blueprint});
+        y += lineH;
+    }
+    if (more) {
+        K::text(g, px, x + scaleF(16), y + scaleF(15),
+                L"+" + std::to_wstring((int)cart_.size() - room) + tr(L" more on the list"), K::Style::Small,
+                COL_TEXT_FAINT);
+    }
+    return top + headH + body;
+}
+
+// A total with its unit apart: "2 h 14 min" is the figure "2 h 14" and MIN
+std::pair<std::wstring, std::wstring> MinerGUI::craftFigure(const std::wstring& words) {
+    const size_t space = words.find_last_of(L' ');
+    if (space == std::wstring::npos) return {words, L""};
+    return {words.substr(0, space), words.substr(space + 1)};
+}
+
+// What the list comes to in material, refined where and how it is picked
+void MinerGUI::drawCartMaterials(Gdiplus::Graphics& g, float x, float top, float w, int ch) {
+    cartInfo_ = Gdiplus::RectF();
+    cartInfoLines_.clear();
+    if (cart_.empty()) return;
+    const float px = scaleF(1.0f);
+    const float inset = x + scaleF(16), inner = x + w - scaleF(16);
+
+    // The station and whether it publishes cost and time factors of its own.
+    // Both are wanted twice: for the two pickers, and in the table, where a
+    // figure that leans on an assumed 1.0 has to say so.
+    const int stIndex = std::clamp(cartStation_, 0, REFINERY_COUNT - 1);
+    const bool stationPriced = STATION_FULL[stIndex];
+
+    int seconds = 0;
+    std::vector<double> scu(CRAFT_MATERIAL_COUNT, 0.0);
+    std::vector<int> units(CRAFT_MATERIAL_COUNT, 0), minQ(CRAFT_MATERIAL_COUNT, 0);
+    for (const auto& line : cart_) {
+        if (line.blueprint < 0 || line.blueprint >= CRAFT_BLUEPRINT_COUNT) continue;
+        const CraftBlueprint& bp = CRAFT_BLUEPRINTS[line.blueprint];
+        seconds += (int)bp.seconds * line.count;
+        for (int s = 0; s < bp.count; s++) {
+            const CraftSlot& in = CRAFT_SLOTS[bp.first + s];
+            if (in.scu > 0) scu[in.material] += (double)in.scu * line.count;
+            else units[in.material] += (int)in.units * line.count;
+            minQ[in.material] = (std::max)(minQ[in.material], (int)in.minQuality);
+        }
+    }
+    std::vector<int> order;
+    for (int m = 0; m < CRAFT_MATERIAL_COUNT; m++) {
+        if (scu[m] > 0.0 || units[m] > 0) order.push_back(m);
+    }
+    std::sort(order.begin(), order.end(), [&](int a, int b) {
+        if (scu[a] != scu[b]) return scu[a] > scu[b];
+        return units[a] > units[b];
+    });
+    // What has to come out of the rock for one material, in SCU; nothing
+    // where no refinery profile knows the ore
+    auto rawOf = [&](int m) {
+        const int ore = refineryIndexOfCraftMaterial(m);
+        if (ore < 0 || scu[m] <= 0.0) return 0.0;
+        return (double)(oreNeeded((float)(scu[m] * CSCU_PER_SCU), stIndex, ore, refineryMethod_) / CSCU_PER_SCU);
+    };
+
+    // The panel goes down before what is on it, so how tall it will be is
+    // worked out first: the rows that fit above the footer - the last of
+    // them given up for a line saying so when not all do - and the totals
+    // under them only where there is room for all of them.
+    const float headH = std::round(K::HEAD_H * px) + 1.0f;
+    const float mrow = scaleF(22), billH = scaleF(68);
+    const float rowsTop = top + headH + scaleF(39) + std::round(K::LABEL_ROW * px);
+    const float limit = (float)ch - scaleF(46);
+    int shown = (int)order.size();
+    const bool cut = rowsTop + shown * mrow > limit;
+    if (cut) shown = (std::max)(0, (int)((limit - rowsTop - scaleF(18)) / mrow));
+    double rawSeen = 0.0;
+    for (int i = 0; i < shown; i++) rawSeen += rawOf(order[i]);
+    const float rowsEnd = rowsTop + shown * mrow + (cut ? scaleF(18) : 0.0f);
+    const bool bill = rawSeen > 0.0 && !cut && rowsEnd + billH <= limit;
+    K::panel(g, px, x, top, w, (bill ? rowsEnd + billH : rowsEnd + scaleF(4)) - top);
+
+    // What the dashes and tildes mean stands behind the head's info mark
+    const K::Head head = K::panelHead(g, px, x, top, w, K::Icon::Cube, tr(L"MATERIALS TO MINE"),
+                                      {.info = bill, .hover = hoverCraft_});
+    if (bill) {
+        cartInfo_ = head.info;
+        cartInfoLines_.push_back(tr(L"\u2014  No data for this ore at this station"));
+        if (!stationPriced) {
+            cartInfoLines_.push_back(craftWords(tr(L"      ~  Approximate: this station publishes no cost "
+                                                   L"or time factors, the ore's defaults are used")));
+        }
+    }
+    {
+        std::wstring t;
+        if (seconds >= 3600) t = std::to_wstring(seconds / 3600) + tr(L" h ") +
+                                 std::to_wstring((seconds % 3600) / 60) + tr(L" min crafting");
+        else t = std::to_wstring((seconds + 59) / 60) + tr(L" min crafting");
+        K::iconValue(g, px, inner - K::iconValueWidth(g, px, t) + scaleF(2), top + scaleF(21), K::Icon::Hourglass, t);
+    }
+    drawCartRefinery(g, x, std::round(head.content + scaleF(20)), w, stIndex);
+
+    double rawTotal = 0.0, costTotal = 0.0, refineSeconds = 0.0;
+    // Four columns of fixed places: every figure is a number to compare with
+    // the one above it
+    const float colMined = inner - scaleF(258), colRefined = inner - scaleF(162), colCost = inner - scaleF(72);
+    float ry = K::columnLabels(g, px, head.content + scaleF(39),
+                               {{colMined, tr(L"TO MINE \u00B7 SCU"), K::Align::Right},
+                                {colRefined, tr(L"REFINED \u00B7 SCU"), K::Align::Right},
+                                {colCost, tr(L"COST \u00B7 aUEC"), K::Align::Right},
+                                {inner, tr(L"TIME"), K::Align::Right}});
+    auto money = [](double v) {
+        std::wstringstream s;
+        s << std::fixed << std::setprecision(0) << v;
+        std::wstring d = s.str();
+        for (int i = (int)d.size() - 3; i > 0; i -= 3) d.insert(i, L",");
+        return d;
+    };
+    auto clock = [](double sec) {
+        std::wstringstream s;
+        const int mins = (int)std::lround(sec / 60.0);
+        if (mins < 90) { s << mins << tr(L" min"); return s.str(); }
+        const int hours = mins / 60;
+        if (hours < 48) { s << hours << tr(L" h ") << (mins % 60) << tr(L" min"); return s.str(); }
+        s << (hours / 24) << tr(L" d ") << (hours % 24) << tr(L" h");
+        return s.str();
+    };
+    auto two = [](double v) {
+        std::wstringstream s;
+        s << std::fixed << std::setprecision(2) << v;
+        return s.str();
+    };
+    for (int i = 0; i < shown; i++) {
+        const int m = order[i];
+        K::rowRule(g, px, x, ry, w);
+        const float base = ry + scaleF(15.5f);
+        // the ore finder knows where it comes out of the ground, and the
+        // name lights up as the link it is
+        const Gdiplus::RectF link(x, ry, w * 0.4f, mrow);
+        const bool hot = isHot(hoverCraft_, link);
+        Gdiplus::SolidBrush dot(getMineralColor(CRAFT_MATERIALS[m].name));
+        g.FillEllipse(&dot, inset, base - scaleF(8), scaleF(8), scaleF(8));
+        const float after = K::text(g, px, inset + scaleF(16), base, toW(CRAFT_MATERIALS[m].name), K::Style::Body,
+                                    hot ? COL_ACCENT : COL_TEXT);
+        if (minQ[m] > 1) {
+            K::text(g, px, after + scaleF(8), base, tr(L"Quality ") + std::to_wstring(minQ[m]) + L"+",
+                    K::Style::Small, COL_TEXT_FAINT);
+        }
+        auto figure = [&](float xr, const std::wstring& word, const Gdiplus::Color& ink) {
+            K::text(g, px, xr, base, word, K::Style::Value, ink, K::Align::Right);
+        };
+        // What the recipes want is REFINED. What has to come out of the rock
+        // is that divided by what the refinery keeps - which is the number to
+        // go mining with, so it leads.
+        const int ore = refineryIndexOfCraftMaterial(m);
+        const double raw = rawOf(m);
+        RefiningResult job{0.0f, 0.0f, 0.0f, false};
+        if (raw > 0.0) job = refine((float)(raw * CSCU_PER_SCU), stIndex, ore, refineryMethod_);
+        if (raw > 0.0) {
+            // The amount always holds. The bill and the wait only hold where
+            // the ore has published factors, so where it has not they are
+            // dashes rather than a plausible 1.0. Where the station has none
+            // of its own, a 1.0 stands in and the tilde says so
+            const bool priced = ORE_REFINING[ore].known;
+            const std::wstring about = stationPriced ? L"" : L"~";
+            figure(colMined, two(raw), COL_TEXT);
+            figure(colRefined, two(scu[m]), COL_TEXT_DIM);
+            figure(colCost, priced ? about + money(job.cost) : std::wstring(L"\u2014"), COL_TEXT_DIM);
+            figure(inner, priced ? about + clock(job.seconds) : std::wstring(L"\u2014"), COL_TEXT_DIM);
+        } else if (scu[m] > 0.0) {
+            // This ore is in no refinery profile at all, so whether a
+            // refinery even takes it is not known here
+            figure(colMined, L"\u2014", COL_TEXT_FAINT);
+            figure(colRefined, two(scu[m]), COL_TEXT);
+            figure(colCost, L"\u2014", COL_TEXT_FAINT);
+            figure(inner, L"\u2014", COL_TEXT_FAINT);
+        }
+        if (units[m] > 0) {
+            // counted in pieces, not volume - it has no refining step
+            figure(colMined, std::to_wstring(units[m]) + tr(L" pcs"), COL_TEXT);
+        }
+        rawTotal += raw;
+        // Only priced ores go into the bill; adding a zero for one whose
+        // cost is unknown would read as "free"
+        if (raw > 0.0 && ORE_REFINING[ore].known) {
+            costTotal += job.cost;
+            refineSeconds += job.seconds;
+        }
+        craftHits_.push_back({link, 3, m});
+        ry += mrow;
+    }
+    if (cut && !order.empty()) {
+        K::text(g, px, inset, ry + scaleF(13), tr(L"(Window too short - Enlarge it to see the rest)"),
+                K::Style::Small, COL_TEXT_FAINT);
+    }
+
+    // ---- and what the whole run comes to, added up like a bill
+    if (!bill) return;
+    Gdiplus::SolidBrush rule(K::boxInk());
+    g.FillRectangle(&rule, x + 1.0f, ry, w - 2.0f, scaleF(2));
+    const float base = ry + scaleF(32);
+    K::groupLabel(g, px, inset, base, tr(L"TOTAL"));
+    const std::wstring about = stationPriced ? L"" : L"~";
+    K::keyValue(g, px, colMined, base, two(rawTotal), L"", COL_ACCENT, K::Align::Right);
+    K::keyValue(g, px, colCost, base, about + money(costTotal), L"", COL_ACCENT, K::Align::Right);
+    const std::pair<std::wstring, std::wstring> wait = craftFigure(clock(refineSeconds));
+    K::keyValue(g, px, inner, base, about + wait.first, wait.second, COL_ACCENT, K::Align::Right);
+    K::text(g, px, inset, base + scaleF(24), tr(L"Then crafting"), K::Style::Small, COL_TEXT_DIM);
+    K::text(g, px, inner, base + scaleF(24), clock((double)seconds), K::Style::Value, COL_TEXT, K::Align::Right);
+}
+
+// Where it is refined and by which method - two dropped lists - and which
+// station would leave the least to mine
+void MinerGUI::drawCartRefinery(Gdiplus::Graphics& g, float x, float mid, float w, int stIndex) {
+    const float px = scaleF(1.0f);
+    const float inset = x + scaleF(16), inner = x + w - scaleF(16);
+    const float base = std::round(mid + 4.5f * px);
+    float at = K::text(g, px, inset, base, tr(L"Refined at"), K::Style::Small, COL_TEXT_DIM) + scaleF(8);
+    auto pick = [&](const std::wstring& word, int kind) {
+        const bool open = cartPickOpen_ == kind;
+        const Gdiplus::RectF box = K::dropdown(g, px, at, mid, word, {.open = open, .hover = hoverCraft_});
+        craftHits_.push_back({box, kind, 0});
+        if (open) cartPickAnchor_ = box;
+        at = box.GetRight() + scaleF(8);
+    };
+    pick(toW(REFINERIES[stIndex].name), 30);
+    at = K::text(g, px, at, base, tr(L"by"), K::Style::Small, COL_TEXT_DIM) + scaleF(8);
+    pick(toW(REFINING_METHODS[refineryMethod_].name), 31);
+
+    // Suggested, never applied: the player may be flying somewhere for
+    // reasons this window knows nothing about. Weighted by how much of each
+    // material the list wants, not a flat average over them.
+    int best = -1;
+    double bestRaw = 0.0;
+    for (int s = 0; s < REFINERY_COUNT; s++) {
+        double raw = 0.0;
+        bool any = false;
+        for (const auto& l : cart_) {
+            if (l.blueprint < 0 || l.blueprint >= CRAFT_BLUEPRINT_COUNT) continue;
+            const CraftBlueprint& b = CRAFT_BLUEPRINTS[l.blueprint];
+            for (int k = 0; k < b.count; k++) {
+                const CraftSlot& in = CRAFT_SLOTS[b.first + k];
+                if (in.scu <= 0) continue;
+                const int o = refineryIndexOfCraftMaterial(in.material);
+                if (o < 0) continue;
+                raw += oreNeeded((float)in.scu * l.count * CSCU_PER_SCU, s, o, refineryMethod_);
+                any = true;
+            }
+        }
+        if (!any) continue;
+        if (best < 0 || raw < bestRaw) { best = s; bestRaw = raw; }
+    }
+    if (best < 0) return;
+    // Taken already: the words behind a tick. Else a button that takes it;
+    // where the two fields leave it too little room it says less
+    const bool already = (best == stIndex);
+    const std::wstring where = toW(REFINERIES[best].name);
+    const float room = inner - at;
+    auto wide = [&](const std::wstring& word) {
+        return already ? K::iconValueWidth(g, px, word) : K::buttonWidth(g, px, word);
+    };
+    std::wstring word = tr(L"Best refinery: ") + where;
+    if (wide(word) > room) word = tr(L"Best: ") + where;
+    if (already) {
+        word = K::cut(g, px, word, K::Style::Small, room - scaleF(19));
+        K::iconValue(g, px, inner - K::iconValueWidth(g, px, word) + scaleF(2), base, K::Icon::Check, word);
+    } else {
+        const Gdiplus::RectF box = K::button(g, px, inner, mid, word,
+                                             {.w = (std::min)(wide(word), room), .hover = hoverCraft_});
+        craftHits_.push_back({box, 32, best});
+    }
+}
+
+// The footnotes of the table, while the pointer is on its info mark
+void MinerGUI::drawCartInfoCard(Gdiplus::Graphics& g, int cw) {
+    if (cartInfo_.Width <= 0 || !isHot(hoverCraft_, cartInfo_)) return;
+    const float px = scaleF(1.0f), pad = scaleF(10);
+    Gdiplus::Font face = K::font(K::Style::Small, px);
+    const float wide = scaleF(320);
+    std::wstring text;
+    for (const std::wstring& line : cartInfoLines_) text += (text.empty() ? L"" : L"\n") + line;
+    Gdiplus::RectF need;
+    g.MeasureString(text.c_str(), -1, &face, Gdiplus::RectF(0, 0, wide - 2 * pad, scaleF(200)), &need);
+    const float left = (std::min)(cartInfo_.X - pad, (float)cw - scaleF(16) - wide);
+    const float top = cartInfo_.GetBottom() + scaleF(6);
+    K::panel(g, px, left, top, wide, need.Height + 2 * pad, COL_CARD_HI, K::boxInk());
+    Gdiplus::SolidBrush ink(COL_TEXT_DIM);
+    g.DrawString(text.c_str(), -1, &face, Gdiplus::RectF(left + pad, top + pad, wide - 2 * pad, need.Height + pad),
+                 nullptr, &ink);
 }
 
 }  // namespace SCMiner

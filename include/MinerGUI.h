@@ -1115,6 +1115,12 @@ public:
     // another program holds the key, a press brought Bedrock in front or Windows refused it; a press on the strip
     void setCursorLogNote(std::function<void(const char*)> note) { cursorLogNote_ = std::move(note); }
 
+    // The list in the Cockpit look (BlueprintsList.cpp): the pure parts
+    struct CraftColumns { float time, contracts, stepper, actions; };
+    static CraftColumns craftColumns(float right, float s);
+    static std::wstring craftWords(const std::wstring& text);
+    static std::pair<std::wstring, std::wstring> craftFigure(const std::wstring& words);
+
     // The player's blueprint library: one stamp per blueprint ("" = not
     // owned) and a note on where that knowledge comes from
     void setOwnedBlueprints(std::vector<std::string> stamps, const std::string& note);
@@ -3452,14 +3458,10 @@ private:
         return n;
     }
     void cartAdd(int blueprint, int delta);
-    // The minus / number / plus, drawn the same in the recipe list and on
-    // the shopping list itself
     // A small trolley, drawn rather than typed: the glyph for one is not
     // in the UI font and an emoji font would come out a different size
     // and colour than everything around it.
     void drawTrolley(Gdiplus::Graphics& g, Gdiplus::RectF box, const Gdiplus::Color& ink);
-    void cartStepper(Gdiplus::Graphics& g, int blueprint, float x, float y, bool offer,
-                     Gdiplus::Font& face, Gdiplus::Font& digits, Gdiplus::StringFormat& middle);
     void loadCart();
     void saveCart();
 
@@ -3469,8 +3471,21 @@ private:
     // link and the Shops page's pill
     void showBlueprint(int index);
     void showOreFinderFor(const std::string& material);
-    void paintCraftingList(Gdiplus::Graphics& g, int cw, int ch);
     // kind 6 = the material/component switch, 7 = a component filter
+    void paintCraftingList(Gdiplus::Graphics& g, int cw, int ch);
+    // The list in the Cockpit look (BlueprintsList.cpp): its panels
+    void drawCraftMaterialList(Gdiplus::Graphics& g, float top, float bottom);
+    void drawCraftCutCorner(Gdiplus::Graphics& g, float x, float y);
+    float drawCraftFilters(Gdiplus::Graphics& g, float x, float top, float w, int count);
+    Gdiplus::RectF drawCartButton(Gdiplus::Graphics& g, float xr, float mid, float wide, int inCart);
+    void drawCraftRecipes(Gdiplus::Graphics& g, float x, float top, float w, int ch, const std::vector<int>& rows);
+    void drawCraftRecipeRow(Gdiplus::Graphics& g, int index, float x, float y, float w);
+    float drawCartList(Gdiplus::Graphics& g, float x, float top, float w, int ch);
+    void drawCartMaterials(Gdiplus::Graphics& g, float x, float top, float w, int ch);
+    void drawCartRefinery(Gdiplus::Graphics& g, float x, float mid, float w, int stIndex);
+    void drawCartInfoCard(Gdiplus::Graphics& g, int cw);
+    Gdiplus::RectF cartInfo_;                  // the materials' info mark, and
+    std::vector<std::wstring> cartInfoLines_;  // what it says
     void paintCraftingDetail(Gdiplus::Graphics& g, int cw, int ch);
     static LRESULT CALLBACK CraftingProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
     LRESULT handleCraftingMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);

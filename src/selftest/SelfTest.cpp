@@ -126,6 +126,7 @@ int runSelfTest() {
     checkQualitySlider(allPassed);
     checkMissionBook(allPassed);
     checkComponentGroups(allPassed);
+    checkBlueprintList(allPassed);
     checkSignaturesInSpace(allPassed);
     checkNyxSignatures(allPassed);
     checkCaptureMasking(allPassed);
