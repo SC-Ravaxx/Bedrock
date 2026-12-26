@@ -157,6 +157,7 @@ int runSelfTest() {
     checkLauncherStart(allPassed);
     checkLanguageChoice(allPassed);
     checkWindowSize(allPassed);
+    checkSettingsPanels(allPassed);
     checkPageScroll(allPassed);
     checkMarkerLabelTick(allPassed);
     checkTranslateLink(allPassed);

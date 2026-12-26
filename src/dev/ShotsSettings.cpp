@@ -69,6 +69,7 @@ void ShotRun::shootSettings() {
         pump();
         shoot(gui.settingsHandle(), "settings.png", true);
         shoot(gui.windowHandle(), "main_settings_open.png");
+        shootSettingsHint("settings_info.png", 0);
         // ...WINDOW SIZE's slider held at 150 %, as while it is dragged (the
         // windows take the size when it is let go)
         gui.windowSizeDragForShot(150);
@@ -87,6 +88,7 @@ void ShotRun::shootSettings() {
         gui.settingsPageForShot(MinerGUI::PAGE_GAME);
         pump();
         shoot(gui.settingsHandle(), "settings_game.png", true);
+        shootSettingsHint("settings_game_info.png", 0);
         // ...on, and the running game's server not started: its port blocked
         gui.setGameTelemetryRefused("PTU", 2942);
         pump();
@@ -237,6 +239,9 @@ void ShotRun::shootSettings() {
                 while (std::chrono::steady_clock::now() < until) pump();
             }
             gui.phoneOffForShot();
+            gui.settingsPageForShot(MinerGUI::PAGE_PHONE);
+            pump();
+            shoot(gui.settingsHandle(), "settings_phone_off.png", true);
         } else {
             std::cout << "settings_phone.png: the phone did not start" << std::endl;
         }
@@ -254,6 +259,18 @@ void ShotRun::shootSettings() {
         gui.hideSettingsForShot();
         pump();
     }
+}
+
+// The page as it is with the pointer on its nth info mark, and the pointer off again
+void ShotRun::shootSettingsHint(const std::string& name, int nth) {
+    if (!gui.pointSettingsInfoForShot(nth)) {
+        std::cout << name << ": no info mark to point at" << std::endl;
+        return;
+    }
+    pump();
+    shoot(gui.settingsHandle(), name, true);
+    gui.pointSettingsInfoForShot(-1);
+    pump();
 }
 
 // Settings > General with languages a server offers that there is no file of here: offered, one

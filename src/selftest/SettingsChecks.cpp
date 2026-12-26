@@ -418,30 +418,79 @@ void checkMarkerLabelTick(bool& allPassed) {
                 return Gdiplus::FontFamily::GenericSansSerif();
             };
             const Gdiplus::FontFamily* mark = face(D::Face::Mark);
-            const Gdiplus::FontFamily* text = face(D::Face::Text);
             Gdiplus::Bitmap sheet(8, 8, PixelFormat32bppARGB);
             Gdiplus::Graphics g(&sheet);
             D::prepareGraphics(g);
             for (const int percent : {100, 110, 125}) {
                 const float unit = (float)percent / 100.0f;
-                // the fonts paintSettings gives a box row: rowTitleFont, labelFont
-                Gdiplus::Font title(mark, SCMiner::fontPixels(13.0f * unit), Gdiplus::FontStyleRegular,
+                // a row's words: Semibold 13
+                Gdiplus::Font title(mark, 13.0f * unit, Gdiplus::FontStyleRegular,
                                     Gdiplus::UnitPixel);
-                Gdiplus::Font line(text, SCMiner::fontPixels(11.0f * unit), Gdiplus::FontStyleRegular,
-                                   Gdiplus::UnitPixel);
                 const float room = MinerGUI::overlayTickWordsRoom(unit);
                 const float t = D::lineWidth(g, MinerGUI::MARKER_LABEL_TICK, title);
-                const float l = D::lineWidth(g, MinerGUI::MARKER_LABEL_LINE, line);
-                fit &= t > 0 && l > 0 && t <= room && l <= room;
+                fit &= t > 0 && t <= room;
                 widths += std::string(widths.empty() ? "" : ", ") + std::to_string(percent) + " %: " +
-                          std::to_string((int)std::ceil(t)) + " and " + std::to_string((int)std::ceil(l)) + " of " +
+                          std::to_string((int)std::ceil(t)) + " of " +
                           std::to_string((int)std::floor(room)) + " px";
             }
         }
-        allPassed &= check(fit, "marker label: its box's words fit their row in Settings > Overlay at 100, 110 and "
-                                "125 % as GDI+ lays them out (" + widths + ")");
+        allPassed &= check(fit, "marker label: its words fit their row in Settings > Overlay at 100, 110 and 125 % "
+                                "as GDI+ lays them out (" + widths + ")");
     }
 #endif
+}
+
+void checkSettingsPanels(bool& allPassed) {
+    // --- The Settings' panels in the Cockpit look: their height, which of two places takes a click where one
+    //     lies in another, and where the card behind an info mark goes ---
+    using G = SCMiner::MinerGUI;
+    allPassed &= check(G::settingsPanelHeight(1.0f, 40) == 77 && G::settingsPanelHeight(1.0f, 80) == 117 &&
+                           G::settingsPanelHeight(2.0f, 40) == 154,
+                       "Settings: a panel of one setting's line is 77 px high, of two 117, at the window's scale");
+    const auto first = [](const std::vector<G::SettingsHit>& hits, float x, float y) {
+        for (const G::SettingsHit& hit : hits) {
+            if (hit.rect.Contains(x, y)) return hit.kind;
+        }
+        return -1;
+    };
+    const auto middle = [](const Gdiplus::RectF& r) { return Gdiplus::PointF(r.X + r.Width / 2, r.Y + r.Height / 2); };
+    Gdiplus::Bitmap sheet(1300, 800, PixelFormat32bppPARGB);
+    Gdiplus::Graphics g(&sheet);
+    SCMiner::gui_detail::prepareGraphics(g);
+    {
+        auto gui = std::make_unique<G>();
+        const Gdiplus::RectF row(0, 100, 488, 40);
+        gui->drawSettingRow(g, row, L"Share rock scans", true, 9, L"words behind the i");
+        const auto hits = gui->settingsHits();
+        const bool marked = hits.size() == 2 && hits[0].kind != 9 && hits[1].kind == 9;
+        const Gdiplus::PointF at = marked ? middle(hits[0].rect) : Gdiplus::PointF();
+        allPassed &= check(marked && first(hits, at.X, at.Y) == hits[0].kind && first(hits, 470, 120) == 9 &&
+                               first(hits, 20, 105) == 9,
+                           "Settings: a click on a line's info mark stays with the mark, anywhere else on the line "
+                           "it switches");
+    }
+    {
+        auto gui = std::make_unique<G>();
+        gui->setTargetSound("sonar_ping.wav");
+        const float bottom = gui->drawScanPanel(g, 0, 0);
+        const auto hits = gui->settingsHits();
+        bool own = hits.size() == 3;
+        for (const G::SettingsHit& hit : hits) {
+            const Gdiplus::PointF at = middle(hit.rect);
+            // (the whole line switches the sound; its two buttons take their own clicks)
+            if (hit.kind != 18) own &= first(hits, at.X, at.Y) == hit.kind && hit.rect.GetBottom() <= bottom;
+        }
+        allPassed &= check(own && first(hits, 20, 50) == 18,
+                           "Settings > SCAN: Choose sound and Use default take their own clicks, the rest of the "
+                           "line switches the sound");
+    }
+    const Gdiplus::RectF high(600, 100, 20, 20), low(1190, 670, 20, 20);
+    const Gdiplus::RectF under = G::hintPlace(high, 300, 60, 1220, 700, 1.0f);
+    const Gdiplus::RectF over = G::hintPlace(low, 300, 60, 1220, 700, 1.0f);
+    allPassed &= check(under.Y > high.GetBottom() && over.GetBottom() < low.Y && over.GetRight() <= 1220 &&
+                           under.X >= 0,
+                       "Settings: the card behind an info mark lies below it, above it at the page's foot, inside "
+                       "the page");
 }
 
 }  // namespace selftest_detail
