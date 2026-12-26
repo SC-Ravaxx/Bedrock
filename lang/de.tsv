@@ -3101,7 +3101,6 @@ Add a picture to this note	Bild zu dieser Notiz hinzufügen
 MEDIA	MEDIEN
 
 # src/gui/NotesMedia.cpp  MinerGUI::drawMediaRail
-MEDIA  · \s	MEDIEN  · \s
 
 # src/gui/NotesMedia.cpp  MinerGUI::drawMediaRail
 Paste	Einfügen
@@ -3113,7 +3112,8 @@ Add file	Datei wählen
 Ctrl+V pastes from the Snipping Tool	Ctrl+V fügt aus dem Snipping Tool ein
 
 # src/gui/NotesMedia.cpp  MinerGUI::drawMediaRail
-No media yet. Media stays with the note when it is renamed, moved or deleted.	Noch keine Medien. Medien bleiben bei der Notiz, wenn sie umbenannt, verschoben oder gelöscht wird.
+No media yet.	Noch keine Medien.
+Media stays with the note when it is renamed, moved or deleted.	Medien bleiben bei der Notiz, wenn sie umbenannt, verschoben oder gelöscht wird.
 
 # src/gui/NotesMedia.cpp  MinerGUI::drawMediaRail
 \smore in the note's folder	\sweitere im Ordner der Notiz

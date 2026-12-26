@@ -3907,6 +3907,7 @@ public:
     static float noteRevealed(float scroll, float top, float height, float view);
 
 private:
+    void drawNoteMediaInfo(Gdiplus::Graphics& g, const Gdiplus::RectF& mark, float left, float width);
     void drawNoteTree(Gdiplus::Graphics& g, float top, float bottom);
     void drawNoteFolder(Gdiplus::Graphics& g, int folder, float y, float h);
     void drawNoteTrash(Gdiplus::Graphics& g, float y, float h, const Gdiplus::RectF& view);
@@ -3919,6 +3920,7 @@ private:
     bool noteReveal_ = false;      // the picked folder or note is to be brought into view
     Gdiplus::RectF noteColumn_;    // what of the left column scrolls
     POINT hoverNotes_ = {-1, -1};
+    Gdiplus::RectF noteInfo_;      // the info mark of an empty media rail, where it was last drawn
     static LRESULT CALLBACK NotesProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
     LRESULT handleNotesMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
     static std::string fromW(const std::wstring& s);
