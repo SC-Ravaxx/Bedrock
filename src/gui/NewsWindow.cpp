@@ -1090,7 +1090,8 @@ void MinerGUI::drawTour(Gdiplus::Graphics& g, int cw, int ch) {
     // What the page is about, on the right: a panel the same on every page,
     // from the title's line down to the buttons' foot, with its caption
     // along the foot
-    const Gdiplus::RectF pane(roomLeft, scaleF(32), (float)cw - scaleF(COLUMN_X) - roomLeft, (float)ch - scaleF(30 + 32));
+    const Gdiplus::RectF pane(roomLeft, scaleF(32), (float)cw - scaleF(COLUMN_X) - roomLeft,
+                              (float)ch - scaleF(30 + 32));
     const float pad = scaleF(PICTURE_PAD);
     // a picture of Bedrock's own, as large as the panel allows above its
     // caption - the whole panel where it has none - in its middle
@@ -1162,8 +1163,8 @@ void MinerGUI::drawTour(Gdiplus::Graphics& g, int cw, int ch) {
                     fillRoundRect(g, row, scaleF(R_CONTROL), isHot(hover, row) ? COL_HOVER : COL_CARD_HI);
                     const Gdiplus::RectF box = K::checkbox(g, px, row.X + scaleF(12), row.Y + scaleF(11), on);
                     const float tx = box.GetRight() + scaleF(10);
-                    g.DrawString(label, -1, &rowFont, Gdiplus::RectF(tx, row.Y, row.GetRight() - scaleF(10) - tx, row.Height),
-                                 &leftMid, &textBrush);
+                    const Gdiplus::RectF room(tx, row.Y, row.GetRight() - scaleF(10) - tx, row.Height);
+                    g.DrawString(label, -1, &rowFont, room, &leftMid, &textBrush);
                     tourHits_.push_back({row, kind, page});
                 }
                 end = row.GetBottom();
@@ -1211,8 +1212,8 @@ void MinerGUI::drawTour(Gdiplus::Graphics& g, int cw, int ch) {
                     offer(tr(L"Turn on Game Telemetry"), false, 5);
                 if (telemetryOffered) offer(tr(L"Click here to turn it on"), true, 5);
                 if (!telemetryKnown_ || telemetryChannels_.empty()) {
-                    state(L"", !telemetryKnown_ ? tr(L"Looking at the game\u2026") : tr(L"No Star Citizen found"), COL_TEXT_DIM,
-                          L"", COL_TEXT);
+                    state(L"", !telemetryKnown_ ? tr(L"Looking at the game\u2026") : tr(L"No Star Citizen found"),
+                          COL_TEXT_DIM, L"", COL_TEXT);
                 }
                 stateColumn = scaleF(48);
                 for (const GameTelemetry::Channel& c : telemetryChannels_) {
@@ -1233,11 +1234,12 @@ void MinerGUI::drawTour(Gdiplus::Graphics& g, int cw, int ch) {
                               COL_YELLOW, L"", COL_TEXT);
                     } else if (c.on && telemetryRefusedPort_ > 0 && c.name == telemetryRefusedChannel_) {
                         state(name, tr(L"On"), COL_GREEN,
-                              tr(L"  \u00B7  Port ") + std::to_wstring(telemetryRefusedPort_) + tr(L" blocked, nothing comes in"),
+                              tr(L"  \u00B7  Port ") + std::to_wstring(telemetryRefusedPort_) +
+                                  tr(L" blocked, nothing comes in"),
                               COL_RED);
                     } else if (c.on) {
-                        state(name, tr(L"On"), COL_GREEN, c.external ? tr(L"  \u00B7  Other PCs too") : tr(L"  \u00B7  Local only"),
-                              COL_TEXT);
+                        state(name, tr(L"On"), COL_GREEN,
+                              c.external ? tr(L"  \u00B7  Other PCs too") : tr(L"  \u00B7  Local only"), COL_TEXT);
                     } else {
                         state(name, tr(L"Off"), COL_TEXT_DIM, L"", COL_TEXT);
                     }
@@ -1337,7 +1339,8 @@ void MinerGUI::drawTour(Gdiplus::Graphics& g, int cw, int ch) {
                 break;
             case 5:
                 title(tr(L"Missions"));
-                openPanel(K::Icon::Layers, tr(L"Every contract in the game \u2013 now the ones without blueprints too."), column);
+                openPanel(K::Icon::Layers, tr(L"Every contract in the game \u2013 now the ones without blueprints too."),
+                          column);
                 para(tr(L"Look up any contract you see on the board: who offers it, the rank it needs, the standing it "
                      L"brings, where it runs and its briefing."),
                      bodyFont, dimBrush, 14, textW);
