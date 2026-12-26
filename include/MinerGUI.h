@@ -1526,7 +1526,7 @@ public:
     void openQualityForShot(const std::string& blueprint,
                             const std::vector<std::pair<std::string, int>>& byMaterial);
     void showQualityInfoForShot(bool on);
-    void hoverCraftForShot(int kind);   // the pointer on the first part of that kind (0: nowhere)
+    void hoverCraftForShot(int kind);   // the pointer on the last part of that kind (0: nowhere)
 
     // Headless: every window stays outside all monitors, nothing is
     // activated - for --screenshot, which photographs the windows from their

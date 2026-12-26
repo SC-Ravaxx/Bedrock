@@ -650,7 +650,6 @@ void MinerGUI::hoverCraftForShot(int kind) {
     for (const auto& hit : craftHits_) {
         if (kind == 0 || hit.kind != kind) continue;
         hoverCraft_ = {(LONG)(hit.rect.X + hit.rect.Width / 2), (LONG)(hit.rect.Y + hit.rect.Height / 2)};
-        break;
     }
     if (crafting_) InvalidateRect(crafting_, nullptr, TRUE);
 }

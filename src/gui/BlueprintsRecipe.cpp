@@ -18,6 +18,8 @@ constexpr float SLOT_H = 122.0f;        // a slot that moves one value
 constexpr float VALUE_STEP = 28.0f;     // each further value
 constexpr float SLIDER_MID = 82.0f;     // the slider's middle in a slot of one value
 constexpr float SLOT_GAP = 12.0f;
+constexpr float DROP_ABOVE = 3.0f;      // DROPPED BY: over its first row ...
+constexpr float DROP_BELOW = 10.0f;     // ...and under its last
 
 // What the chosen qualities make of one value: the factors of the slots that
 // move it multiplied or, for one that goes by whole points (a power plant's
@@ -913,9 +915,9 @@ void MinerGUI::drawCraftPlaces(Gdiplus::Graphics& g, const CraftMaterial& mat, f
 void MinerGUI::drawCraftDropped(Gdiplus::Graphics& g, float x, float top, float w, int ch) {
     const CraftBlueprint& bp = CRAFT_BLUEPRINTS[craftOpen_];
     const float px = scaleF(1.0f), rowH = scaleF(24), moreH = scaleF(18);
-    const float headH = std::round(K::HEAD_H * px) + 1.0f;
+    const float headH = std::round(K::HEAD_H * px) + 1.0f, around = scaleF(DROP_ABOVE + DROP_BELOW);
     const float limit = (float)ch - scaleF(40);
-    int room = (int)((limit - top - headH - scaleF(6)) / rowH);
+    int room = (int)((limit - top - headH - around) / rowH);
     if (room < 1) return;
     std::vector<int> waiting;   // the rows the system filter leaves, from the scroll on
     int filtered = 0;
@@ -930,9 +932,9 @@ void MinerGUI::drawCraftDropped(Gdiplus::Graphics& g, float x, float top, float 
         if (i >= craftSourceScroll_) waiting.push_back(i);
     }
     const bool more = craftSourceScroll_ > 0 || filtered > room;
-    if (more) room = (std::max)(1, (int)((limit - top - headH - scaleF(6) - moreH) / rowH));
+    if (more) room = (std::max)(1, (int)((limit - top - headH - around - moreH) / rowH));
     const int shown = (std::min)(room, (int)waiting.size());
-    const float high = headH + (float)shown * rowH + (more ? moreH : 0.0f) + scaleF(6);
+    const float high = headH + (float)shown * rowH + (more ? moreH : 0.0f) + around;
     K::panel(g, px, x, top, w, high);
 
     const std::wstring count = std::to_wstring(bp.srcCount);
@@ -983,7 +985,7 @@ void MinerGUI::drawCraftDropped(Gdiplus::Graphics& g, float x, float top, float 
     };
     if (!inRow) drawLink(head.room.GetRight(), top + scaleF(21));
 
-    float ry = head.content;
+    float ry = head.content + scaleF(DROP_ABOVE);
     int last = craftSourceScroll_;
     for (int n = 0; n < shown; n++) {
         const int i = waiting[(size_t)n];
@@ -1140,7 +1142,7 @@ void MinerGUI::paintQualityInfo(Gdiplus::Graphics& g, int cw, const Gdiplus::Rec
     }
 
     const float M = (float)scale(MARGIN);
-    const float pad = scaleF(16), colGap = scaleF(20);
+    const float pad = scaleF(16), colGap = scaleF(12);
     const float boxW = (float)cw - 2 * M, innerW = boxW - 2 * pad;
     const std::wstring title = tr(L"HOW THE QUALITY IS CALCULATED");
     // Why a value weighs what it does, in the game's terms, then the numbers
