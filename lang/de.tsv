@@ -1825,7 +1825,10 @@ MESSAGE	NACHRICHT
 What went wrong, or what is missing?	Was ist schiefgelaufen, oder was fehlt?
 
 # src/gui/FeedbackPage.cpp  MinerGUI::drawFeedbackPage
-NAME  ·  OPTIONAL	NAME  ·  OPTIONAL
+NAME	NAME
+
+# src/gui/FeedbackPage.cpp  MinerGUI::drawFeedbackPage
+Sent with it	Mitgeschickt
 
 # src/gui/FeedbackPage.cpp  MinerGUI::drawFeedbackPage
 Discord or Spectrum name	Discord- oder Spectrum-Name

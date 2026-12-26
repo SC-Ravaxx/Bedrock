@@ -1551,6 +1551,7 @@ public:
     // Cockpit: cards - a hint of the keys card around the {0} where its key stands (self-test)
     static std::pair<std::wstring, std::wstring> keyLinePieces(const std::wstring& sentence);
     static std::vector<std::wstring> laserFacts(const std::wstring& stock);   // ...a head's figures, one each
+    static std::vector<std::wstring> sentWithChips(const std::wstring& line);   // ...what a message takes along
     // Cockpit: cards - what the backup card says came of a press: the state's word, how many files and Blackbox
     // backups, the file, and a line for each thing more (none of it: a refusal, backupNotice_ alone)
     struct BackupOutcome {
