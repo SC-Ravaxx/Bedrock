@@ -190,9 +190,6 @@ void MinerGUI::drawPlannerPage(HDC hdc) {
         // one window would each say the card is about them.
         const bool byPlace = !plannerPlace_.empty();
 
-        // a list whose family is not in the system on the tabs goes with it
-        if (gemMenuAnchor_.Width <= 0) gemMenu_.clear();
-
         haloMenuAnchor_ = Gdiplus::RectF();   // (the Aaron Halo's fields set it while one's list is open)
         // The UEX tab puts the marketplace where the places are
         if (plannerUex_) {
@@ -212,6 +209,8 @@ void MinerGUI::drawPlannerPage(HDC hdc) {
         const PageView paged = pageView(planner_);
         const int ch = paged.pageH, inView = paged.top + paged.viewH;   // the page's end, and the window's
         const bool placesScroll = paintLeftPanel(g, ch, byPlace);   // (the footer says how to see the rest)
+        // a list whose family is not in the system on the tabs goes with it
+        if (gemMenuAnchor_.Width <= 0) gemMenu_.clear();
 
         // Footer, without a rule over it, as the Refinery has it: the list
         // and the card end the page on their own

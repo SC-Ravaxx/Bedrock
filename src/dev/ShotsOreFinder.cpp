@@ -490,6 +490,11 @@ void ShotRun::shootOreFinder() {
         gui.openOreForShot("Gold");
         pump();
         if (gui.plannerHandle()) shoot(gui.plannerHandle(), "planner_deals.png", true);
+        // ...and the page's end, where the deals stand on a page longer than the window
+        gui.toolHeightForShot(gui.plannerHandle(), 0, true);
+        pump();
+        if (gui.plannerHandle()) shoot(gui.plannerHandle(), "planner_deals_end.png", true);
+        gui.toolHeightForShot(gui.plannerHandle(), 0, false);
         gui.setTrades({});
     }
     gui.togglePlanner();
