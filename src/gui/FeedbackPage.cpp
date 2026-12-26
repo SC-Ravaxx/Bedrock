@@ -605,9 +605,7 @@ void MinerGUI::drawFeedbackPage(Gdiplus::Graphics& g, int cw, int ch) {
         smallFont, wide - scaleF(4)));
     const float alongH = rule - along + scaleF(61 + 15 * (float)(hint.size() - 1));
     K::panel(g, px, panelX, along, panelW, alongH);
-    // (the colon of "Sent with it:" stays behind with the line it led)
-    std::wstring heading = tr(L"Sent with it");
-    K::panelHead(g, px, panelX, along, panelW, K::Icon::Document, heading);
+    K::panelHead(g, px, panelX, along, panelW, K::Icon::Document, tr(L"Sent with it"));
     for (size_t i = 0; i < chips.size(); i++) {
         if (i + 1 == chips.size() && !fbAttach_) continue;   // the debug folder's, its place kept
         K::chip(g, px, at[i].X, at[i].Y, chips[i]);

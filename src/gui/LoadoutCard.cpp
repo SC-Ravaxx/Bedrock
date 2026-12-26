@@ -315,8 +315,8 @@ float MinerGUI::drawHeadPanel(Gdiplus::Graphics& g, float x, float y, float w, G
         K::text(g, px, left + wide, base, shown, K::Style::Body, craftedEntry_.empty() ? COL_TEXT_FAINT : COL_TEXT,
                 K::Align::Right);
     } else {
-        craftInfo_ = K::infoMark(g, px, labelEnd + scaleF(12), base - scaleF(4), COL_TEXT_FAINT);
-        if (isHot(hoverMain_, craftInfo_)) K::infoMark(g, px, labelEnd + scaleF(12), base - scaleF(4), COL_ACCENT);
+        const bool onMark = isHot(hoverMain_, craftInfo_);   // (the mark's place as last painted)
+        craftInfo_ = K::infoMark(g, px, labelEnd + scaleF(12), base - scaleF(4), onMark ? COL_ACCENT : COL_TEXT_FAINT);
         const std::wstring typed = toW(craftedEntry_);
         const bool written = craftedEditing_ || !typed.empty();
         K::field(g, px, field.X, field.Y, field.Width, written ? typed + L" %" : std::wstring(),
@@ -504,7 +504,7 @@ void MinerGUI::drawLoadoutCard(Gdiplus::Graphics& g, int cw, int ch) {
     oneLine.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
 
     loadoutHits_.clear();
-    craftInfo_ = modulesInfo_ = Gdiplus::RectF();
+    modulesInfo_ = Gdiplus::RectF();
     const float M = (float)scale(MARGIN);
     // A page under the window's header, not a sheet of glass: its ground and the panels on it
     Gdiplus::SolidBrush ground(COL_BG);
@@ -541,7 +541,7 @@ void MinerGUI::drawLoadoutCard(Gdiplus::Graphics& g, int cw, int ch) {
     // it is picked in the rock view where the rock is. See drawRockAdvice.
 
     // What an info mark under the pointer keeps: no list open, or the list is in the way
-    if (!laserListOpen && modulePicker_ < 0) {
+    if (!phonePainting_ && !laserListOpen && modulePicker_ < 0) {
         if (isHot(hoverMain_, craftInfo_)) {
             drawInfoCard(g, px, craftInfo_,
                          {tr(L"Second value shown on the item:"), tr(L"\"Laser Power: +0.00 % → +28.84 %\""),
@@ -846,11 +846,9 @@ void MinerGUI::drawPlacePicker(Gdiplus::Graphics& g, int cw, int ch) {
     const float wordEnd = K::text(g, px, left, top + scaleF(21),
                                   K::cut(g, px, tr(L"Follow game log"), K::Style::Strong, right - left - scaleF(48)),
                                   K::Style::Strong, live ? COL_ACCENT : COL_TEXT);
+    const bool onMark = isHot(hoverMain_, placeInfo_);   // (the mark's place as last painted)
     placeInfo_ = K::infoMark(g, px, wordEnd + scaleF(14), top + scaleF(FOLLOW_H / 2),
-                             isHot(hoverMain_, Gdiplus::RectF(wordEnd + scaleF(6), top + scaleF(8), scaleF(16),
-                                                              scaleF(16)))
-                                 ? COL_ACCENT
-                                 : COL_TEXT_FAINT);
+                             onMark ? COL_ACCENT : COL_TEXT_FAINT);
     if (live) K::icon(g, px, K::Icon::Check, right - scaleF(14), top + scaleF(9), COL_ACCENT);
     placeHits_.push_back({follow, std::string()});
     K::rowRule(g, px, card.X, follow.GetBottom(), card.Width);
