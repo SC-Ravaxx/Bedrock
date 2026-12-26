@@ -2290,6 +2290,47 @@ void checkWalletEsc(bool& allPassed) {
                        "row on another tab, stays");
 }
 
+// The Wallet page's panels (WalletPage.cpp): a change's label as facts, the room they get on their row, and when the
+// day's change takes a line of its own under the balance. Labels and widths made up.
+void checkWalletCockpit(bool& allPassed) {
+    using SCMiner::MinerGUI;
+    using Kind = MinerGUI::WalletFactKind;
+    const auto is = [](const char* what, const std::vector<std::pair<Kind, std::wstring>>& want) {
+        const std::vector<MinerGUI::WalletFact> got = MinerGUI::walletFacts(what);
+        bool same = got.size() == want.size();
+        for (size_t i = 0; same && i < want.size(); i++) same = got[i].kind == want[i].first && got[i].words == want[i].second;
+        return same;
+    };
+    const bool places = is("Sold 35 SCU Quantainium \xC2\xB7 ARC-L1 Wide Forest Station",
+                           {{Kind::Cube, L"Sold 35 SCU Quantainium"}, {Kind::Pin, L"ARC-L1 Wide Forest Station"}}) &&
+                        is("Refinery order \xC2\xB7 ARC-L1 Wide Forest Station",
+                           {{Kind::Flask, L"Refinery order"}, {Kind::Pin, L"ARC-L1 Wide Forest Station"}}) &&
+                        is("Insurance claim \xC2\xB7 Anvil F7C-M Super Hornet Mk II",
+                           {{Kind::Shield, L"Insurance claim"}, {Kind::Ship, L"Anvil F7C-M Super Hornet Mk II"}});
+    const bool others = is("Bought 30 \xC3\x97 P8-ARM Rifle Magazine (30 cap) \xC2\xB7 141 each",
+                           {{Kind::Cart, L"Bought 30 \u00D7 P8-ARM Rifle Magazine (30 cap)"}, {Kind::Coin, L"141 each"}}) &&
+                        is("Contract: Haul \xC2\xB7 Two Stops", {{Kind::Document, L"Contract: Haul \u00B7 Two Stops"}}) &&
+                        is("Fuel and repair", {{Kind::Document, L"Fuel and repair"}}) &&
+                        is("Sold P4-AR Rifle", {{Kind::Cube, L"Sold P4-AR Rifle"}});
+    allPassed &= check(places && others,
+                       "Wallet page: what made a change as facts - a sale and a refinery order with their place, a claim "
+                       "with its ship, a buy with the price of each, a contract's title whole with its dots");
+
+    const auto rooms = [](float room) { return MinerGUI::walletFactRooms({100.0f, 100.0f}, 16.0f, room, 60.0f); };
+    const bool fit = rooms(216.0f) == std::vector<float>{100.0f, 100.0f};
+    const bool firstGives = rooms(196.0f) == std::vector<float>{80.0f, 100.0f};
+    const bool thenSecond = rooms(150.0f) == std::vector<float>{60.0f, 74.0f};
+    allPassed &= check(fit && firstGives && thenSecond,
+                       "Wallet page: facts too wide for their row - the first gives way first, down to its least, then "
+                       "the next");
+
+    const bool beside = !MinerGUI::walletChangeWraps(200.0f, 212.0f, 428.0f, 16.0f);
+    const bool under = MinerGUI::walletChangeWraps(200.0f, 213.0f, 428.0f, 16.0f);
+    allPassed &= check(beside && under,
+                       "Wallet page: the day's change takes a line of its own where it would come closer to the balance "
+                       "than the gap between them");
+}
+
 // A sale in LIVE's wallet that waits for its check has UEX's prices fetched, under the Ore Finder's rules
 // (walletWantsUexPrices), and gets its check once young ones come - its session's alone. Prices and balances made up.
 void checkWalletSaleFetch(bool& allPassed) {
