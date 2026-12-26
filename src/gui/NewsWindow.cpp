@@ -1,12 +1,32 @@
 // The update news window and 3.0's tour in it: the pages, the live rock
 // view demo, the pictures and the window's messages - and Bedrock explained,
 // a tour of its own in the same frame.
-#include "GuiInternal.h"
+#include "Cockpit.h"
+#include "TypedLine.h"
 #include "Lang.h"
 
 #include <array>
 
 namespace SCMiner {
+namespace K = cockpit;
+
+// The window's panels, px at 100 % (sheets whatsnew_news_cockpit, tour_explained_cockpit)
+namespace {
+
+constexpr float PICTURE_PAD = 14.0f;     // a picture panel's edge to what stands in it, as the pane before it
+constexpr float CAPTION_BAND = 32.0f;    // ...its caption under a rule at its foot
+
+// A picture's panel, its caption under a rule at its foot where it has one; gives back where the picture's room ends
+float drawPicturePanel(Gdiplus::Graphics& g, float s, const Gdiplus::RectF& panel, const std::wstring& caption) {
+    K::panel(g, s, panel.X, panel.Y, panel.Width, panel.Height);
+    if (caption.empty()) return panel.GetBottom() - PICTURE_PAD * s;
+    const float rule = panel.GetBottom() - CAPTION_BAND * s;
+    K::rowRule(g, s, panel.X, rule, panel.Width);
+    K::text(g, s, panel.X + K::PANEL_PAD * s, rule + 20 * s, caption, K::Style::Small, COL_TEXT_FAINT);
+    return rule - 12 * s;
+}
+
+}  // namespace
 
 // ---------------------------------------------------------------------------
 // The update news: a window of its own, once, after the update. The rock
@@ -316,29 +336,49 @@ void MinerGUI::paintNews(HDC hdc) {
         // both - worked out first, because what stands on the right runs
         // down to them. A tab for each release, the newest first, the one on
         // show selected; the arrow keys turn the page as well.
-        const float bw = scaleF(110), bh = scaleF(34);
-        newsButton_ = Gdiplus::RectF(M, (float)ch - scaleF(30) - bh, bw, bh);
+        const float px = scaleF(1.0f);
+        const float bh = scaleF(34);   // the thank-you's button, and its caption's line
         if (newsThanks_) {
             // 2.6.7's thank-you is one page, and the way on is to what's new
-            newsButton_.Width = scaleF(150);
+            newsButton_ = Gdiplus::RectF(M, (float)ch - scaleF(30) - bh, scaleF(150), bh);
             drawButton(g, newsButton_, tr(L"See what\u2019s new"), buttonFont, ButtonKind::Primary, false,
                        scaleF(R_CONTROL));
             newsTabs_[0] = newsTabs_[1] = Gdiplus::RectF();
         } else {
             // (No hover is followed in this window, so the buttons never light.)
-            drawButton(g, newsButton_, tr(L"OK"), buttonFont, ButtonKind::Primary, false, scaleF(R_CONTROL));
-            const wchar_t* tabNames[2] = {L"2.5", L"2.0"};
-            float tx = newsButton_.GetRight() + scaleF(12);
-            for (int i = 0; i < 2; i++) {
-                newsTabs_[i] = Gdiplus::RectF(tx, newsButton_.Y, scaleF(56), bh);
-                drawButton(g, newsTabs_[i], tabNames[i], buttonFont,
-                           newsPage_ == i ? ButtonKind::Selected : ButtonKind::Secondary, false, scaleF(R_CONTROL));
-                tx = newsTabs_[i].GetRight() + scaleF(6);
-            }
-            g.DrawString(tr(L"Esc to close"), -1, &smallFont,
-                         Gdiplus::RectF(tx + scaleF(8), newsButton_.Y, M + textW - tx - scaleF(8), bh), &leftMid,
-                         &faintBrush);
+            const float mid = (float)ch - scaleF(42);
+            newsButton_ = K::primaryButton(g, px, scaleF(134), mid, tr(L"OK"), {.w = scaleF(110)});
+            const K::SegmentPlaces tabs =
+                K::segmented(g, px, scaleF(146), mid, {L"2.5", L"2.0"}, {.on = {newsPage_}});
+            for (int i = 0; i < 2; i++) newsTabs_[i] = tabs.segments[(size_t)i];
+            K::text(g, px, tabs.box.GetRight() + scaleF(14), mid + scaleF(4), tr(L"Esc to close"), K::Style::Small,
+                    COL_TEXT_FAINT);
         }
+
+        // Paragraphs of a panel: their text at x 36, measured first, because the panel lies under them
+        struct Para {
+            const wchar_t* text;
+            const Gdiplus::Font* font;
+            Gdiplus::Brush* brush;
+            float after;
+        };
+        const auto heightOf = [&](const Para& one) {
+            Gdiplus::RectF measured;
+            g.MeasureString(one.text, -1, one.font, Gdiplus::RectF(0, 0, textW, 3000.0f), &measured);
+            return measured.Height;
+        };
+        const auto paras = [&](const std::vector<Para>& list, float top) {
+            for (const Para& one : list) {
+                const Gdiplus::RectF box(scaleF(36) - lineLead(*one.font), top, textW, 3000.0f);
+                g.DrawString(one.text, -1, one.font, box, nullptr, one.brush);
+                top += heightOf(one) + scaleF(one.after);
+            }
+        };
+        const auto heightOfAll = [&](const std::vector<Para>& list) {
+            float all = 0;
+            for (const Para& one : list) all += heightOf(one) + (&one == &list.back() ? 0.0f : scaleF(one.after));
+            return all;
+        };
 
         if (newsThanks_) {
             // 2.6.7: thank you, to everyone using Bedrock - a letter rather
@@ -434,44 +474,49 @@ void MinerGUI::paintNews(HDC hdc) {
                 g.MeasureString(L"Bedrock", -1, &titleFont, at, &name);
                 g.DrawString(L"2.5", -1, &titleFont, Gdiplus::PointF(at.X + name.Width, y), &accentBrush);
             }
-            y += scaleF(44);
-            para(tr(L"Your blueprints in the game\u2019s contracts."), leadFont, textBrush, 16);
-            para(tr(L"Tick \u201CShow them in the game\u2019s contracts\u201D at the top of the Blueprints "
-                 L"window. From the next game start, contracts that pay out blueprints "
-                 L"show [BP] in their title, and the description lists every blueprint "
-                 L"they can award. Blueprints you do not own yet are shown in blue."),
-                 bodyFont, dimBrush, 16);
-            para(tr(L"How it works: Star Citizen reads its texts from a language file at startup. Bedrock "
-                 L"writes that file - the game\u2019s own English text from your game files, with "
-                 L"only these lists added - and updates it whenever you receive a new blueprint."),
-                 bodyFont, dimBrush, 16);
-            para(tr(L"Other language packs stay in use, translations too. In an English pack, contracts with "
-                 L"Bedrock\u2019s marks show Bedrock\u2019s text; a translation keeps its own, with the marks added. "
-                 L"The original is saved beside it as global.ini.before-bedrock and comes back when you untick the "
-                 L"box."),
-                 bodyFont, dimBrush, 16);
-            para(tr(L"Bedrock also has a new look: every window has been redesigned with cards and frosted glass."),
-                 bodyFont, dimBrush, 16);
+            const std::vector<Para> text = {
+                {tr(L"Tick \u201CShow them in the game\u2019s contracts\u201D at the top of the Blueprints "
+                    L"window. From the next game start, contracts that pay out blueprints "
+                    L"show [BP] in their title, and the description lists every blueprint "
+                    L"they can award. Blueprints you do not own yet are shown in blue."),
+                 &bodyFont, &dimBrush, 16},
+                {tr(L"How it works: Star Citizen reads its texts from a language file at startup. Bedrock "
+                    L"writes that file - the game\u2019s own English text from your game files, with "
+                    L"only these lists added - and updates it whenever you receive a new blueprint."),
+                 &bodyFont, &dimBrush, 16},
+                {tr(L"Other language packs stay in use, translations too. In an English pack, contracts with "
+                    L"Bedrock\u2019s marks show Bedrock\u2019s text; a translation keeps its own, with the marks added. "
+                    L"The original is saved beside it as global.ini.before-bedrock and comes back when you untick the "
+                    L"box."),
+                 &bodyFont, &dimBrush, 16},
+                {tr(L"Bedrock also has a new look: every window has been redesigned with cards and frosted glass."),
+                 &bodyFont, &dimBrush, 16},
+            };
+            const float wordsTop = scaleF(78);
+            K::panel(g, px, scaleF(24), wordsTop, scaleF(432),
+                     scaleF(K::HEAD_H + 13) + heightOfAll(text) + scaleF(14));
+            const K::Head head = K::panelHead(g, px, scaleF(24), wordsTop, scaleF(432), K::Icon::Document,
+                                              tr(L"Your blueprints in the game\u2019s contracts."), {.keepCase = true});
+            paras(text, head.content + scaleF(12));
 
             // What it looks like where it is read: a picture of a contract in the
-            // mobiGlas, on a pane of glass the way 2.0's rock view stands, and as
-            // large as the room beside the words allows. It says what it shows
-            // along the bottom, level with the buttons.
+            // mobiGlas, in a panel that says what it shows in its head, as large
+            // as the room beside the words allows.
             if (Gdiplus::Bitmap* shot = newsPicture()) {
-                const float pad = scaleF(14);
-                const float top = scaleF(32);
-                const float roomLeft = M + textW + scaleF(36);
-                const float maxW = (float)cw - scaleF(30) - roomLeft - 2 * pad;
-                const float maxH = newsButton_.Y - scaleF(10) - (top + pad);
+                const Gdiplus::RectF panel(scaleF(466), scaleF(32), (float)cw - scaleF(30 + 466),
+                                           (float)ch - scaleF(30 + 32));
+                K::panel(g, px, panel.X, panel.Y, panel.Width, panel.Height);
+                const float top = K::panelHead(g, px, panel.X, panel.Y, panel.Width, K::Icon::Image,
+                                               tr(L"In game: blueprints in blue are not owned yet."),
+                                               {.keepCase = true})
+                                      .content +
+                                  scaleF(12);
+                const float maxW = panel.Width - scaleF(2 * PICTURE_PAD);
+                const float maxH = panel.GetBottom() - scaleF(13) - top;
                 const float k = (std::min)(maxW / (float)shot->GetWidth(), maxH / (float)shot->GetHeight());
                 const float w = (float)shot->GetWidth() * k, h = (float)shot->GetHeight() * k;
-                const float x = (float)cw - scaleF(30) - pad - w;
-                const Gdiplus::RectF pane(x - pad, top, w + 2 * pad, newsButton_.GetBottom() - top);
-                refplanGlassPane(g, pane, scaleF(R_CARD), scaleF(14), COL_BG);
                 g.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
-                g.DrawImage(shot, Gdiplus::RectF(x, top + pad, w, h));
-                g.DrawString(tr(L"In game: blueprints in blue are not owned yet."), -1, &smallFont,
-                             Gdiplus::RectF(x, newsButton_.Y, w, bh), &leftMid, &faintBrush);
+                g.DrawImage(shot, Gdiplus::RectF(panel.X + (panel.Width - w) / 2.0f, top, w, h));
             }
         } else {
             // 2.0. The name in the ink of every title, the number that is the news
@@ -484,55 +529,46 @@ void MinerGUI::paintNews(HDC hdc) {
                 g.MeasureString(L"Bedrock", -1, &titleFont, at, &name);
                 g.DrawString(L"2.0", -1, &titleFont, Gdiplus::PointF(at.X + name.Width, y), &accentBrush);
             }
-            y += scaleF(44);
-            para(tr(L"A major update, so a larger window for the release notes."), subFont, dimBrush, 18);
+            const std::vector<Para> text = {
+                {tr(L"A major update, so a larger window for the release notes."),
+                 &subFont, &dimBrush, 18},
+                {tr(L"Scanning is faster and more stable. The search for signature markers does "
+                    L"the same work in a fifth of the time, so a scan takes about half as long "
+                    L"as before. Readings are now verified: a signature must be read identically "
+                    L"several times before it counts, and a rock's figures are read by two independent "
+                    L"readers and only shown once they are stable over several scans."),
+                 &bodyFont, &dimBrush, 16},
+                {tr(L"The main addition: scan a rock, and Bedrock tells you whether it can be broken."),
+                 &leadFont, &textBrush, 6},
+                {tr(L"Solo or with a crew, with which laser head, at what laser power, whether a gadget "
+                    L"is required or recommended, and what would break it if nothing on board can. The "
+                    L"window switches to the rock automatically while the scan panel is open, and back "
+                    L"to the signatures when it closes. The compact overlay shows the same result."),
+                 &bodyFont, &dimBrush, 16},
+                {tr(L"Set up your ship under EDIT SHIP first: its laser heads, their modules and the crafted "
+                    L"bonus shown on the item. The result is only as accurate as the loadout data."),
+                 &bodyFont, &dimBrush, 16},
+                {tr(L"The calculation is calibrated against real rocks and comes close to the game. It "
+                    L"is not perfect yet: treat the laser power as a starting point, not a guarantee."),
+                 &bodyFont, &dimBrush, 16},
+                {tr(L"Known issue: rock detection can take a moment, sometimes longer. "
+                    L"A fix without cost to scanning speed is in progress."),
+                 &bodyFont, &dimBrush, 16},
+            };
+            const float wordsTop = scaleF(74);
+            K::panel(g, px, scaleF(24), wordsTop, scaleF(444), heightOfAll(text) + scaleF(24));
+            paras(text, wordsTop + scaleF(12));
 
-            para(tr(L"Scanning is faster and more stable. The search for signature markers does "
-                 L"the same work in a fifth of the time, so a scan takes about half as long "
-                 L"as before. Readings are now verified: a signature must be read identically "
-                 L"several times before it counts, and a rock's figures are read by two independent "
-                 L"readers and only shown once they are stable over several scans."),
-                 bodyFont, dimBrush, 16);
-
-            para(tr(L"The main addition: scan a rock, and Bedrock tells you whether it can be broken."), leadFont,
-                 textBrush, 6);
-            para(tr(L"Solo or with a crew, with which laser head, at what laser power, whether a gadget "
-                 L"is required or recommended, and what would break it if nothing on board can. The "
-                 L"window switches to the rock automatically while the scan panel is open, and back "
-                 L"to the signatures when it closes. The compact overlay shows the same result."),
-                 bodyFont, dimBrush, 16);
-
-            para(tr(L"Set up your ship under EDIT SHIP first: its laser heads, their modules and the crafted "
-                 L"bonus shown on the item. The result is only as accurate as the loadout data."),
-                 bodyFont, dimBrush, 16);
-
-            para(tr(L"The calculation is calibrated against real rocks and comes close to the game. It "
-                 L"is not perfect yet: treat the laser power as a starting point, not a guarantee."),
-                 bodyFont, dimBrush, 16);
-
-            para(tr(L"Known issue: rock detection can take a moment, sometimes longer. "
-                 L"A fix without cost to scanning speed is in progress."),
-                 bodyFont, dimBrush, 16);
-
-            // the rock view, on the right, with an example in it - on a pane of
-            // glass of its own, lifted off the page by its shadow: a look into
-            // the main window rather than more of this one. It runs from the
-            // title's line down to the button's, and says what it shows along
-            // the bottom, level with the words beside the button. It stands as
-            // far off the view at the sides as at the top, so its rim and the
-            // view's own cards read as one frame round the other rather than as
-            // a doubled line.
+            // the rock view, on the right, with an example in it - in a panel
+            // of its own: a look into the main window rather than more of
+            // this one, saying what it shows along its foot
             const int demoW = scale(WINDOW_WIDTH);
             const float demoX = (float)cw - (float)demoW - scaleF(30);
-            const float demoY = scaleF(46);
-            const Gdiplus::RectF pane(demoX - scaleF(4), demoY - scaleF(14), (float)demoW + scaleF(8),
-                                      newsButton_.Y + bh - (demoY - scaleF(14)));
-            refplanGlassPane(g, pane, scaleF(R_CARD), scaleF(14), COL_BG);
-            drawRockDemo(g, demoX, demoY, demoW);
-            g.DrawString(tr(L"Example: MOLE, 12 m from a 22,593 kg tin deposit"), -1, &smallFont,
-                         Gdiplus::RectF(demoX + (float)scale(MARGIN), newsButton_.Y,
-                                        (float)demoW - 2.0f * (float)scale(MARGIN), bh),
-                         &leftMid, &faintBrush);
+            drawPicturePanel(g, px,
+                             Gdiplus::RectF(demoX - scaleF(4), scaleF(32), (float)demoW + scaleF(8),
+                                            (float)ch - scaleF(30 + 32)),
+                             tr(L"Example: MOLE, 12 m from a 22,593 kg tin deposit"));
+            drawRockDemo(g, demoX, scaleF(46), demoW);
         }
     }
     showPage(hdc, memDC, paged);
