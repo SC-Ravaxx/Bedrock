@@ -49,7 +49,7 @@ std::wstring MinerGUI::brokenLink(const std::wstring& text) {
 }
 
 void MinerGUI::exportNotes(int folder, int note) {
-    noteNotice_.clear();
+    clearNoteNotice();
     noteNoticeBad_ = false;
     if (headless_) return;
     saveNote();   // what is being written this minute belongs in the file too
@@ -111,7 +111,7 @@ void MinerGUI::exportNotes(int folder, int note) {
 }
 
 void MinerGUI::importNotes() {
-    noteNotice_.clear();
+    clearNoteNotice();
     noteNoticeBad_ = false;
     if (headless_) return;
     saveNote();
@@ -123,7 +123,7 @@ void MinerGUI::importNotes() {
 }
 
 bool MinerGUI::importNotesFrom(const std::filesystem::path& file) {
-    noteNotice_.clear();
+    clearNoteNotice();
     noteNoticeBad_ = true;   // most ways out of here are a refusal
     const std::wstring shown = file.filename().wstring();
     std::ifstream in(file, std::ios::binary);
@@ -137,7 +137,8 @@ bool MinerGUI::importNotesFrom(const std::filesystem::path& file) {
     std::vector<NoteBook::BundleNote> notes;
     std::string error;
     if (!NoteBook::readBundle(text, notes, error)) {
-        noteNotice_ = shownW(error) + tr(L" - Nothing was imported");
+        noteNoticeHead_ = noteBare(tr(L" - Nothing was imported"));
+        noteNotice_ = shownW(error);
         return false;
     }
     // Every [[link]] has to name something this build knows. One that does
@@ -147,7 +148,9 @@ bool MinerGUI::importNotesFrom(const std::filesystem::path& file) {
     for (const auto& n : notes) {
         const std::wstring problem = brokenLink(toW(n.body));
         if (problem.empty()) continue;
-        noteNotice_ = L"\"" + toW(n.name) + L"\": " + problem + tr(L" - Nothing was imported");
+        noteNoticeHead_ = noteBare(tr(L" - Nothing was imported"));
+        noteNoticeName_ = toW(n.name);
+        noteNotice_ = problem;
         return false;
     }
     const int landed = book_.importNotes(notes);
@@ -156,7 +159,8 @@ bool MinerGUI::importNotesFrom(const std::filesystem::path& file) {
     noteIndex_ = -1;
     openNote(-1, -1);
     if (landed == 0) {
-        noteNotice_ = tr(L"Nothing could be written - ") + shownW(book_.lastError());
+        noteNoticeHead_ = noteBare(tr(L"Nothing could be written - "));
+        noteNotice_ = shownW(book_.lastError());
         return false;
     }
     noteNoticeBad_ = false;

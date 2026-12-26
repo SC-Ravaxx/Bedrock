@@ -325,6 +325,21 @@ void checkNotesLook(bool& allPassed) {
                            MinerGUI::noteBare(L"Nothing could be written - ") == L"Nothing could be written" &&
                            MinerGUI::noteBare(L"  \u00B7  ").empty(),
                        "Notes: a line's words stand without the separators that joined them");
+    const auto hints = MinerGUI::noteParts(L"Type  \u00B7  Drag  \u00B7  Link it");
+    allPassed &= check(hints == std::vector<std::wstring>{L"Type", L"Drag", L"Link it"} &&
+                           MinerGUI::noteParts(L"No dot here") == std::vector<std::wstring>{L"No dot here"},
+                       "Notes: the foot's hints are the parts between their dots");
+    // a refused import: what happened, which note and why stand apart for the foot's strip
+    const std::filesystem::path bad = std::filesystem::temp_directory_path() / "bedrock_selftest_notes_refused.txt";
+    std::ofstream(bad, std::ios::binary) << "BEDROCK NOTES 1\nNOTE\tRoutes\tShared by a friend\t2\n"
+                                            "Try the far side first.\nThe [[Quantanium]] there.\n";
+    const auto gui = std::make_unique<MinerGUI>();
+    gui->importForShot(bad.wstring());
+    std::error_code ec;
+    std::filesystem::remove(bad, ec);
+    allPassed &= check(gui->noteSaidForCheck() == L"Nothing was imported|Shared by a friend|Line 2: [[Quantanium]] "
+                                                  L"is not a known ore, location or recipe",
+                       "Notes: a refused import says the result, the note and the reason apart");
 }
 
 void checkNotes(bool& allPassed) {

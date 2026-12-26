@@ -3899,6 +3899,9 @@ private:
 public:
     // A translated line's words without the separators at its ends ("  ·  unsaved" -> "unsaved")
     static std::wstring noteBare(const std::wstring& words);
+    static std::vector<std::wstring> noteParts(const std::wstring& line);   // ...what stands between its dots
+    // How the last import left the foot: result, note and reason, apart (self-test)
+    std::wstring noteSaidForCheck() const { return noteNoticeHead_ + L"|" + noteNoticeName_ + L"|" + noteNotice_; }
     struct NotePanel { float top = 0, height = 0; };
     // The left column's panels, one a folder, by the rows each shows (0: shut or empty)
     static std::vector<NotePanel> noteTreeLayout(const std::vector<int>& rows, float s);
@@ -3907,6 +3910,15 @@ public:
     static float noteRevealed(float scroll, float top, float height, float view);
 
 private:
+    void drawNoteFoot(Gdiplus::Graphics& g, int cw, int ch);
+    void drawNoteResult(Gdiplus::Graphics& g, int cw, int ch);
+    void clearNoteNotice() {
+        noteNotice_.clear();
+        noteNoticeHead_.clear();
+        noteNoticeName_.clear();
+    }
+    std::wstring noteNoticeHead_;   // the result in a fixed word ("Nothing was imported"), "" none
+    std::wstring noteNoticeName_;   // ...the note it was about; noteNotice_ then says why
     void drawNoteMediaInfo(Gdiplus::Graphics& g, const Gdiplus::RectF& mark, float left, float width);
     void drawNoteTree(Gdiplus::Graphics& g, float top, float bottom);
     void drawNoteFolder(Gdiplus::Graphics& g, int folder, float y, float h);

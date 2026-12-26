@@ -829,22 +829,76 @@ void MinerGUI::drawNotes(Gdiplus::Graphics& g, int cw, int ch) {
         }
     }
 
-    // ---- the foot ----
-    // ...which is where an export or an import says how it went. The line
-    // stands until the next click, so a refusal can actually be read.
-    const float fy = (float)ch - scaleF(22);
-    hairline(g, M, fy - scaleF(8), (float)cw - M);
-    if (!noteNotice_.empty()) {
-        Gdiplus::SolidBrush redBrush(COL_RED);
-        g.DrawString(noteNotice_.c_str(), -1, &subFont, Gdiplus::PointF(M, fy),
-                     noteNoticeBad_ ? &redBrush : &accentBrush);
-    } else {
-        g.DrawString(tr(L"Type to start a note  ·  Drag a note onto a folder to move it  "
-                     L"·  Type an ore, location or recipe and press Enter to link it"),
-                     -1, &subFont, Gdiplus::PointF(M, fy), &faintBrush);
-        Gdiplus::RectF fr(M, fy, (float)cw - 2 * M, scaleF(16));
-        g.DrawString(tr(L"One .txt file per note"), -1, &subFont, fr, &rightAlign, &faintBrush);
+    drawNoteFoot(g, cw, ch);
+}
+
+std::vector<std::wstring> MinerGUI::noteParts(const std::wstring& line) {
+    std::vector<std::wstring> out;
+    size_t from = 0;
+    while (from <= line.size()) {
+        const size_t dot = (std::min)(line.find(L'\u00B7', from), line.size());
+        const std::wstring part = noteBare(line.substr(from, dot - from));
+        if (!part.empty()) out.push_back(part);
+        from = dot + 1;
     }
+    return out;
+}
+
+// The foot: the three hints, or how the last export or import went - until the next click, so a refusal can be read
+void MinerGUI::drawNoteFoot(Gdiplus::Graphics& g, int cw, int ch) {
+    namespace K = cockpit;
+    const float px = scaleF(1.0f), M = (float)scale(MARGIN), base = (float)ch - scaleF(8);
+    const bool said = !noteNotice_.empty() || !noteNoticeHead_.empty();
+    K::rowRule(g, px, M, (float)ch - scaleF(said ? 27.0f : 25.0f), (float)cw - 2 * M);
+    if (said) {
+        drawNoteResult(g, cw, ch);
+        return;
+    }
+    const std::wstring files = tr(L"One .txt file per note");
+    const float right = (float)cw - M - scaleF(2) - K::iconValueWidth(g, px, files);
+    const K::Icon signs[] = {K::Icon::Pencil, K::Icon::Move, K::Icon::Link};
+    const std::vector<std::wstring> hints = noteParts(tr(L"Type to start a note  ·  Drag a note onto a folder to move it  "
+                                                         L"·  Type an ore, location or recipe and press Enter to link it"));
+    float x = M + scaleF(2);
+    for (size_t i = 0; i < hints.size(); i++) {
+        // what is left beside the line at the right, less the icon's own 19 px
+        const float room = right - x - scaleF(31);
+        if (room < scaleF(40)) break;
+        x = K::iconValue(g, px, x, base, signs[(std::min)(i, std::size(signs) - 1)],
+                         K::cut(g, px, hints[i], K::Style::Small, room), COL_TEXT_FAINT) +
+            scaleF(18);
+    }
+    K::iconValue(g, px, right, base, K::Icon::Document, files, COL_TEXT_FAINT);
+}
+
+// What happened first - as the kit's light where it is a fixed word, never a name in capitals - then the note it
+// was about, then why
+void MinerGUI::drawNoteResult(Gdiplus::Graphics& g, int cw, int ch) {
+    namespace K = cockpit;
+    const float px = scaleF(1.0f), M = (float)scale(MARGIN), base = (float)ch - scaleF(8);
+    const Gdiplus::Color mark = noteNoticeBad_ ? COL_RED : COL_GREEN;
+    drawNoteMarked(g, px, Gdiplus::RectF(M - 1.0f, (float)ch - scaleF(23), (float)cw - 2 * M + 2.0f, scaleF(22)), 0.0f,
+                   0.0f, mark);
+    const float end = (float)cw - M - scaleF(8), next = scaleF(16);
+    float x = K::stateLight(g, px, M + scaleF(14), base, noteNoticeHead_, mark, K::Align::Left);
+    auto words = [&](const std::wstring& text, const Gdiplus::Color& colour) {
+        if (end - x < scaleF(24)) return;
+        x = K::text(g, px, x, base, K::cut(g, px, text, K::Style::Small, end - x), K::Style::Small, colour) + next;
+    };
+    if (noteNoticeHead_.empty()) {
+        const std::vector<std::wstring> parts = noteParts(noteNotice_);
+        for (size_t i = 0; i < parts.size(); i++) words(parts[i], i ? COL_TEXT_DIM : COL_TEXT);
+        return;
+    }
+    x += next;
+    if (!noteNoticeName_.empty()) {
+        const Gdiplus::Color sign = COL_TEXT_DIM;
+        x = K::iconValue(g, px, x, base, K::Icon::Document,
+                         K::cut(g, px, noteNoticeName_, K::Style::Small, scaleF(240)), COL_TEXT, K::Style::Small,
+                         &sign) +
+            next;
+    }
+    words(noteNotice_, COL_TEXT_DIM);
 }
 
 LRESULT MinerGUI::handleNotesMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
@@ -969,7 +1023,7 @@ LRESULT MinerGUI::handleNotesMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
             }
             // Whatever was said about the last export or import has been
             // read by now
-            noteNotice_.clear();
+            clearNoteNotice();
             for (const auto& hit : noteHits_) {
                 if (!hit.rect.Contains(px, py)) continue;
                 if (hit.kind == 0) {
