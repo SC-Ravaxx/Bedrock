@@ -1,7 +1,7 @@
 // The Ore Finder window: making, placing and toggling it, its messages,
 // the presets from a note, the gem menu, the Aaron Halo card and menu and
 // the market column. The page itself is painted by OreFinderPaint.cpp.
-#include "Cockpit.h"
+#include "OreFinderWords.h"
 #include "Lang.h"
 
 namespace SCMiner {
@@ -734,6 +734,9 @@ std::string MinerGUI::uexMarketWanted() const {
     return marketOre();
 }
 
+// The footer's room under the market's panels, px at 100 %
+constexpr float FOOT_ROOM_MARKET = 24;
+
 // A listing's unit as its player wrote it, SCU written the usual way
 static std::wstring unitWord(const std::string& unit) {
     if (unit.empty()) return tr(L"unit");
@@ -770,53 +773,46 @@ std::wstring MinerGUI::rockMarketLine() const {
            unitWord(bestBuyer->unit);
 }
 
-// The UEX tab's column: what players buy the ore for - the dearest first, as
-// the one to sell to - and what they sell it for, the cheapest first; each
-// with its quality in its rarity's colour, where and who. A listing opens
-// its page on uexcorp.space, where writing to the player starts: the API has
-// no way to begin a conversation.
+// The UEX tab's column: what players buy the ore for - the dearest first, as the one to sell to - and what
+// they sell it for, the cheapest first; each with its quality in its rarity's colour, where and who. A
+// listing opens its page on uexcorp.space, where writing to the player starts: the API has no way to begin
+// a conversation. The rows fill the window: the page does not grow with the market.
 void MinerGUI::paintMarketColumn(Gdiplus::Graphics& g, int cw, int ch, float cardX, float top) {
-    Gdiplus::Font smallFont(&textFamily(), scaleF(Type::LABEL), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-    Gdiplus::Font subFont(&textFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font titleFont(&markFamily(), scaleF(Type::STRONG), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font priceFont(&numeralFamily(), scaleF(Type::NUMBER), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-    Gdiplus::Font qualityFont(&numeralFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-    Gdiplus::SolidBrush textBrush(COL_TEXT), dimBrush(COL_TEXT_DIM), faintBrush(COL_TEXT_FAINT);
-    Gdiplus::SolidBrush accentBrush(COL_ACCENT);
-    Gdiplus::StringFormat rightAlign;
-    rightAlign.SetAlignment(Gdiplus::StringAlignmentFar);
-    Gdiplus::StringFormat oneLine;
-    oneLine.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-    oneLine.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
-
-    const float M = (float)scale(MARGIN);
-    const float pad = scaleF(14);
-    const float rx = cardX + pad;
-    const float rw = (float)cw - M - pad - rx;
-    const float cardW = (float)cw - M - cardX;
+    namespace K = cockpit;
+    using namespace orefinder;
+    const float px = scaleF(1.0f);
+    const float w = (float)cw - (float)scale(MARGIN) - cardX;
+    const float nameX = cardX + K::PANEL_PAD * px, end = cardX + w - K::PANEL_PAD * px;
+    const float titleX = nameX + 48 * px;   // after the quality's column
     const std::string ore = marketOre();
     const long long now = (long long)std::time(nullptr);
 
-    // for the ground's families, a row of their gems to pick from
-    float y = top - scaleF(6);
+    // for the ground's families, their gems to pick from, a line of segments as many as fit
+    float y = top;
     if (plannerMineral_ == "ROC deposits" || plannerMineral_ == "Hand minables") {
-        float gx = cardX;
-        for (const std::string& gem : gemsOf(plannerMineral_ == "ROC deposits" ? MiningFamily::ROC : MiningFamily::FPS)) {
-            Gdiplus::RectF measured;
-            g.MeasureString(toW(gem).c_str(), -1, &subFont, Gdiplus::PointF(0, 0), &measured);
-            const float w = measured.Width + scaleF(14);
-            if (gx + w > (float)cw - M) {
-                gx = cardX;
-                y += scaleF(24);
+        const auto gems = gemsOf(plannerMineral_ == "ROC deposits" ? MiningFamily::ROC : MiningFamily::FPS);
+        for (size_t from = 0; from < gems.size();) {
+            std::vector<std::wstring> line = {toW(gems[from])};
+            size_t to = from + 1;
+            for (; to < gems.size(); to++) {
+                line.push_back(toW(gems[to]));
+                if (K::segmentedWidth(g, px, line) > w) {
+                    line.pop_back();
+                    break;
+                }
             }
-            const Gdiplus::RectF chip(gx, y, w, scaleF(20));
-            const bool on = gem == ore;
-            drawButton(g, chip, toW(gem).c_str(), subFont, on ? ButtonKind::Selected : ButtonKind::Secondary,
-                       isHot(hoverPlan_, chip), scaleF(R_CONTROL));
-            planHits_.push_back({chip, 8, gem});
-            gx += w + scaleF(6);
+            K::Segments how;
+            how.on.clear();
+            how.hover = hoverPlan_;
+            for (size_t i = from; i < to; i++) {
+                if (gems[i] == ore) how.on.push_back((int)(i - from));
+            }
+            const K::SegmentPlaces places = K::segmented(g, px, cardX, y + 12 * px, line, how);
+            for (size_t i = 0; i < places.segments.size(); i++) planHits_.push_back({places.segments[i], 8, gems[from + i]});
+            y += 28 * px;
+            from = to;
         }
-        y += scaleF(30);
+        y += 4 * px;
     }
 
     const auto entry = uexMarket_.find(ore);
@@ -835,230 +831,172 @@ void MinerGUI::paintMarketColumn(Gdiplus::Graphics& g, int cw, int ch, float car
             std::reverse(selling.begin(), selling.end());
         }
     }
-    const float rowH = scaleF(38);
-    const float headH = scaleF(34);
-    const float footH = scaleF(30);
-    const float room = (float)ch - scaleF(64) - y;
 
-    std::wstring oreUpper = toW(ore);
-    std::transform(oreUpper.begin(), oreUpper.end(), oreUpper.begin(), ::towupper);
-    // The heading and, on the right, how many and the order: on one line
-    // where they fit, the count and the order on a line under the heading
-    // where a long ore's name would run into them
-    float sortW = 0;
-    for (const wchar_t* way : {tr(L"Newest"), tr(L"Price")}) {
-        Gdiplus::RectF wayW;
-        g.MeasureString(way, -1, &subFont, Gdiplus::PointF(0, 0), &wayW);
-        sortW += wayW.Width + scaleF(8);
-    }
-    auto countOf = [](const std::vector<const UexListing*>& rows) {
-        std::wstring count = rows.empty() ? L"" : std::to_wstring(rows.size()) + (rows.size() == 1 ? tr(L" listing") : tr(L" listings"));
-        if (!count.empty()) count += tr(L"  \u00B7  sort:");
-        return count;
+    // A listing as it is set: its title beside the price on up to three lines, the facts under them
+    struct Listing {
+        std::wstring quality, price, unit;
+        std::vector<std::wstring> title;
+        std::vector<std::vector<Fact>> facts;
+        float gap = 0, height = 0;
+        bool talking = false;
     };
-    auto headTwoLines = [&](const wchar_t* label, const std::vector<const UexListing*>& rows) {
-        Gdiplus::RectF labelW;
-        g.MeasureString(label, -1, &smallFont, Gdiplus::PointF(0, 0), &labelW);
-        const std::wstring count = countOf(rows);
-        const float countW = count.empty() ? 0.0f : lineWidth(g, count, subFont);
-        return labelW.Width + scaleF(3) + lineWidth(g, oreUpper, smallFont) + scaleF(8) + countW + sortW > rw;
-    };
-    const float headMore = scaleF(16);   // the count and the order, on a line of their own
-    const wchar_t* buyLabel = tr(L"PLAYERS BUYING  \u00B7");
-    const wchar_t* sellLabel = tr(L"PLAYERS SELLING  \u00B7");
-    const float buyHeadH = headH + (headTwoLines(buyLabel, buying) ? headMore : 0.0f);
-    const float sellHeadH = headH + (headTwoLines(sellLabel, selling) ? headMore : 0.0f);
-    // A listing's title beside its price, on more lines where it is longer
-    // than that (three at most: the rest of a longer one is cut). The room
-    // is what Windows leaves it, the quality and the price as wide as GDI+
-    // lays them out, so a shot breaks a title where Windows does.
-    struct TitlePlace {
-        float x = 0, room = 0, more = 0;
-        std::wstring lines;   // the title broken into lines, as many as hold it
-        std::wstring rest;    // the third line and what follows it, on the third and cut
-    };
-    Gdiplus::RectF oneTitle, twoTitles;
-    g.MeasureString(tr(L"Ag"), -1, &titleFont, Gdiplus::PointF(0, 0), &oneTitle);
-    g.MeasureString(tr(L"Ag\nAg"), -1, &titleFont, Gdiplus::RectF(0, 0, 100000.0f, 100000.0f), &twoTitles);
-    const float titleStep = (std::max)(1.0f, twoTitles.Height - oneTitle.Height);   // a line, to the next
-    auto titlePlace = [&](const UexListing& listing) {
-        TitlePlace at;
-        const std::wstring price = formatNumber((int)(std::min)(listing.price, 2.0e9));
-        const std::wstring unit = tr(L" aUEC / ") + unitWord(listing.unit);
-        at.x = rx;
-        if (listing.quality > 0) at.x += lineWidth(g, tr(L"Q") + std::to_wstring(listing.quality), qualityFont) + scaleF(4);
-        at.room = rx + rw - lineWidth(g, unit, subFont) - lineWidth(g, price, priceFont) - scaleF(10) - at.x;
-        const Fitted fitted = fitLines(g, toW(listing.title), titleFont, at.room);
-        if (fitted.more <= 0) return at;
-        std::vector<std::wstring> lines;
-        for (size_t from = 0;;) {
-            const size_t end = fitted.text.find(L'\n', from);
-            lines.push_back(fitted.text.substr(from, end == std::wstring::npos ? std::wstring::npos : end - from));
-            if (end == std::wstring::npos) break;
-            from = end + 1;
+    auto listingOf = [&](const UexListing& listing) {
+        Listing l;
+        l.price = formatNumber((int)(std::min)(listing.price, 2.0e9));
+        const std::wstring unit = unitWord(listing.unit);
+        // "/ UNIT", "/ SCU"; a unit the player wrote small ("cSCU") keeps its letters
+        l.unit = L"/ " + (unit == tr(L"cSCU") ? unit : K::caps(unit));
+        if (listing.quality > 0) l.quality = tr(L"Q") + std::to_wstring(listing.quality);
+        const float priceLeft = end - K::textWidth(g, px, l.unit, K::Style::Unit) - 5 * px -
+                                K::textWidth(g, px, l.price, K::Style::Number);
+        float room = priceLeft - 8 * px - titleX;   // the first line's, the price beside it
+        std::wstringstream in(toW(listing.title));
+        std::wstring line;
+        for (std::wstring word; in >> word;) {
+            const std::wstring longer = line.empty() ? word : line + L" " + word;
+            if (!line.empty() && l.title.size() < 2 && K::textWidth(g, px, longer, K::Style::Strong) > room) {
+                l.title.push_back(K::cut(g, px, line, K::Style::Strong, room));
+                line = word;
+                room = end - titleX;
+            } else {
+                line = longer;
+            }
         }
-        if (lines.size() <= 3) {
-            at.lines = fitted.text;
-            at.more = fitted.more;
-        } else {
-            at.lines = lines[0] + L"\n" + lines[1];
-            for (size_t k = 2; k < lines.size(); k++) at.rest += (k > 2 ? L" " : L"") + lines[k];
-            at.more = titleStep * 2.0f;
+        l.title.push_back(K::cut(g, px, line, K::Style::Strong, room));
+        // where, who, and how long it stands - and the player's own conversation about it
+        l.talking = uexThreads_ && uexThreads_->hasThread(listing.id);
+        std::vector<Fact> facts;
+        if (l.talking) facts.push_back({K::Icon::Chat, unjoined(tr(L"Your conversation  \u00B7  ")), COL_ACCENT});
+        if (!listing.location.empty()) facts.push_back({K::Icon::Pin, toW(listing.location), COL_TEXT_DIM});
+        facts.push_back({K::Icon::Person, toW(listing.user), COL_TEXT_DIM});
+        // how lately its player touched it: UEX approves a listing anew on every edit or renewal, and
+        // lets it lapse 60 days after
+        if (listing.renewed > 0) {
+            const std::wstring how = listing.renewed - listing.added > 86400 ? unjoined(tr(L"  \u00B7  renewed "))
+                                                                             : unjoined(tr(L"  \u00B7  posted "));
+            facts.push_back({K::Icon::Clock, how + L" " + reportAge(listing.renewed, now), COL_TEXT_DIM});
         }
-        return at;
+        l.gap = (l.talking ? 8 : 14) * px;
+        l.facts = flow(g, px, facts, end - nameX, end - nameX, l.gap);
+        if (l.facts.size() > 1) {
+            l.gap = 8 * px;
+            l.facts = flow(g, px, facts, end - nameX, end - nameX, l.gap);
+        }
+        l.height = (42 + 16 * (float)(l.title.size() - 1) + 16 * (float)(l.facts.size() - 1)) * px;
+        return l;
     };
-    auto rowsOnly = [&](const std::vector<const UexListing*>& rows, int shown) {
+    std::vector<Listing> buys, sells;
+    for (const UexListing* listing : buying) buys.push_back(listingOf(*listing));
+    for (const UexListing* listing : selling) sells.push_back(listingOf(*listing));
+
+    const std::wstring oreName = toW(ore);
+    auto countOf = [](size_t n) {
+        return n == 0 ? std::wstring() : std::to_wstring(n) + (n == 1 ? tr(L" listing") : tr(L" listings"));
+    };
+    const std::wstring buyTitle = unjoined(tr(L"PLAYERS BUYING  \u00B7"));
+    const std::wstring sellTitle = unjoined(tr(L"PLAYERS SELLING  \u00B7"));
+    // the count on a line of its own where a long ore's name would run into it
+    auto countUnder = [&](const std::wstring& title, size_t n) {
+        return (K::PANEL_PAD * 2 + 22 + 10 + 10) * px + K::textWidth(g, px, K::caps(title), K::Style::Head) +
+                   K::textWidth(g, px, K::caps(oreName), K::Style::Head) +
+                   K::textWidth(g, px, countOf(n), K::Style::Value) >
+               w;
+    };
+    auto headH = [&](const std::wstring& title, size_t n) {
+        return (K::HEAD_H + 1 + 28 + (countUnder(title, n) ? 18 : 0)) * px;
+    };
+    // the hint under the last panel, on two lines where it needs them
+    const std::vector<std::wstring> hint = wrapped(
+        g, px, tr(L"Click a listing to open it on uexcorp.space and message the player"), K::Style::Small, w - 16 * px);
+    const float hintH = (26 + 14 * (float)(hint.size() - 1)) * px;
+    // the two panels share what room there is, the buyers first: they are who the miner sells to
+    const float room = (float)ch - FOOT_ROOM_MARKET * px - y;
+    const float rowsRoom = room - headH(buyTitle, buys.size()) - headH(sellTitle, sells.size()) - 4 * px - hintH -
+                           12 * px;
+    const int fits = (std::max)(1, (int)(rowsRoom / (42 * px)));
+    int buyShown = (int)(std::min)(buys.size(), (size_t)(std::max)(1, fits - (std::min)((int)sells.size(), fits / 2)));
+    int sellShown = (int)(std::min)(sells.size(), (size_t)(std::max)(0, fits - buyShown));
+    auto rowsOnly = [](const std::vector<Listing>& rows, int shown) {
         float h = 0;
-        for (int i = 0; i < shown && i < (int)rows.size(); i++) h += rowH + titlePlace(*rows[(size_t)i]).more;
+        for (int i = 0; i < shown && i < (int)rows.size(); i++) h += rows[(size_t)i].height;
         return h;
     };
-    auto rowsHeight = [&](const std::vector<const UexListing*>& rows, int shown) {
-        return rows.empty() || shown == 0 ? scaleF(24) : rowsOnly(rows, shown);
-    };
-    // the hint under the last card: in the card's padding as well, and on
-    // two lines where even that is too narrow
-    const std::wstring hint = tr(L"Click a listing to open it on uexcorp.space and message the player");
-    const float hintLeft = cardX + scaleF(6);
-    const Fitted hintLines = fitLines(g, hint, subFont, rx + rw - hintLeft);
-    const float lastFootH = footH + hintLines.more;
-    // the two cards share what room there is, the buyers first: they are
-    // who the miner sells to
-    const float rowsRoom = room - buyHeadH - sellHeadH - lastFootH - scaleF(20);
-    const int fits = (std::max)(1, (int)(rowsRoom / rowH));
-    int buyShown = (int)(std::min)(buying.size(), (size_t)(std::max)(1, fits - (std::min)((int)selling.size(), fits / 2)));
-    int sellShown = (int)(std::min)(selling.size(), (size_t)(std::max)(0, fits - buyShown));
-    // ...a row fewer where long titles take second lines, the sellers first
-    while (buyShown + sellShown > 1 && rowsOnly(buying, buyShown) + rowsOnly(selling, sellShown) > rowsRoom) {
+    // ...a row fewer where long titles take more lines, the sellers first
+    while (buyShown + sellShown > 1 && rowsOnly(buys, buyShown) + rowsOnly(sells, sellShown) > rowsRoom) {
         if (sellShown > 0 && sellShown >= buyShown) sellShown--;
         else if (buyShown > 1) buyShown--;
         else sellShown--;
     }
 
-    auto card = [&](const wchar_t* label, const std::vector<const UexListing*>& rows, int shown, bool last) {
-        const float cardHeadH = last ? sellHeadH : buyHeadH;
-        const bool twoLineHead = cardHeadH > headH;
-        const float rowsH = rowsHeight(rows, shown);
-        const float h = cardHeadH + rowsH + (last ? lastFootH : scaleF(8));
-        const Gdiplus::RectF box(cardX, y, cardW, h);
-        fillRoundRect(g, box, scaleF(R_CARD), COL_CARD);
-        cardLight(g, box, scaleF(R_CARD), scaleF(44));
-        cardEdge(g, box, scaleF(R_CARD));
-        float ry = y + scaleF(10);
-        g.DrawString(label, -1, &smallFont, Gdiplus::PointF(rx, ry), &faintBrush);
-        {
-            Gdiplus::RectF measured;
-            g.MeasureString(label, -1, &smallFont, Gdiplus::PointF(0, 0), &measured);
-            g.DrawString(oreUpper.c_str(), -1, &smallFont, Gdiplus::PointF(rx + measured.Width + scaleF(3), ry), &textBrush);
+    auto panel = [&](const K::Sign& sign, const std::wstring& title, const std::vector<const UexListing*>& raw,
+                     const std::vector<Listing>& rows, int shown, bool last) {
+        const bool under = countUnder(title, rows.size());
+        const float rowsH = rows.empty() || shown == 0 ? 24 * px : rowsOnly(rows, shown);
+        const float h = headH(title, rows.size()) + rowsH + (last ? hintH : 4 * px);
+        K::panel(g, px, cardX, y, w, h);
+        const K::Head head = K::panelHead(g, px, cardX, y, w, sign, title,
+                                          {.sub = oreName, .right = under ? L"" : countOf(rows.size())});
+        float at = head.content;
+        if (under) {
+            K::text(g, px, end, at + 14 * px, countOf(rows.size()), K::Style::Value, COL_TEXT, K::Align::Right);
+            at += 18 * px;
         }
-        const float sortY = twoLineHead ? ry + headMore : ry;
-        // the order, on the right: the one in use bright, the other a link
-        float sortLeft = rx + rw;
-        for (const wchar_t* way : {tr(L"Newest"), tr(L"Price")}) {
-            const bool newest = way == std::wstring(tr(L"Newest"));
-            const bool on = newest == marketByRecent_;
-            Gdiplus::RectF wayW;
-            g.MeasureString(way, -1, &subFont, Gdiplus::PointF(0, 0), &wayW);
-            sortLeft -= wayW.Width;
-            const Gdiplus::RectF hit(sortLeft - scaleF(3), sortY - scaleF(2), wayW.Width + scaleF(6), scaleF(18));
-            Gdiplus::SolidBrush wayBrush(on ? COL_TEXT : (isHot(hoverPlan_, hit) ? COL_ACCENT_HI : COL_ACCENT));
-            g.DrawString(way, -1, &subFont, Gdiplus::PointF(sortLeft, sortY + scaleF(1)), &wayBrush);
-            // (by a fixed value, not the word shown: that is translated, and capitalised)
-            if (!on) planHits_.push_back({hit, 9, newest ? "newest" : "price"});
-            sortLeft -= scaleF(8);
-        }
-        const std::wstring count = countOf(rows);
-        g.DrawString(count.c_str(), -1, &subFont, Gdiplus::RectF(rx, sortY + scaleF(1), sortLeft - rx, scaleF(15)),
-                     &rightAlign, &faintBrush);
-        ry += scaleF(24) + (twoLineHead ? headMore : 0.0f);
+        // the order: the one in use chosen, a click on the other takes it
+        const float after = K::groupLabel(g, px, nameX, at + 19 * px, tr(L"Sort"));
+        const K::SegmentPlaces sort = K::segmented(g, px, after + 8 * px, at + 15 * px, {tr(L"Price"), tr(L"Newest")},
+                                                   {.on = {marketByRecent_ ? 1 : 0}, .hover = hoverPlan_});
+        planHits_.push_back({sort.segments[marketByRecent_ ? 0 : 1], 9, marketByRecent_ ? "price" : "newest"});
+        K::columnLabels(g, px, at + 4 * px, {{end, tr(L"aUEC"), K::Align::Right}});
+        at += 28 * px;
         if (rows.empty()) {
             std::wstring none;
             if (!uexEnabled_) none = L"";
             else if (entry == uexMarket_.end()) none = tr(L"Loading listings from uexcorp.space\u2026");
             else if (!entry->second.listings) none = tr(L"Listings could not be loaded from uexcorp.space (") + shownW(entry->second.note) + L")";
             else none = tr(L"No open listings");
-            g.DrawString(none.c_str(), -1, &subFont, Gdiplus::PointF(rx, ry + scaleF(2)), &dimBrush);
+            K::text(g, px, nameX, at + 16 * px, K::cut(g, px, none, K::Style::Small, end - nameX), K::Style::Small,
+                    COL_TEXT_DIM);
+            at += 24 * px;
         }
         for (int i = 0; i < shown && i < (int)rows.size(); i++) {
-            const UexListing& listing = *rows[(size_t)i];
-            const TitlePlace at = titlePlace(listing);
-            const float thisH = rowH + at.more;
-            const Gdiplus::RectF band(rx - scaleF(8), ry - scaleF(3), rw + scaleF(16), thisH - scaleF(2));
+            const UexListing& listing = *raw[(size_t)i];
+            const Listing& l = rows[(size_t)i];
+            K::rowRule(g, px, cardX, at, w);
+            const Gdiplus::RectF band(cardX, at + px, w, l.height - px);
             const bool hot = isHot(hoverPlan_, band);
-            if (hot) fillRoundRect(g, band, scaleF(R_CONTROL), COL_HOVER);
-            // a listing the player is talking about opens at their thread; one they
-            // are not, at the listing, where a conversation starts - logged in by
-            // the browser's cookie
-            const bool talking = uexThreads_ && uexThreads_->hasThread(listing.id);
-            const std::string thread = talking ? uexThreads_->threadUrl(listing.id) : std::string();
+            if (hot) K::rowGround(g, px, band.X, band.Y, band.Width, band.Height, K::RowKind::Hovered);
+            // a listing the player is talking about opens at their thread; one they are not, at the
+            // listing, where a conversation starts - logged in by the browser's cookie
+            const std::string thread = l.talking ? uexThreads_->threadUrl(listing.id) : std::string();
             planHits_.push_back({band, 7, thread.empty() ? listing.url() : thread});
+            const float base = at + 18 * px;
+            if (!l.quality.empty()) {
+                K::chip(g, px, nameX, base, l.quality, {.colour = qualityColor(listing.quality), .style = K::Style::Count});
+            }
             // the price and its unit, as the player wrote them
-            const std::wstring price = formatNumber((int)(std::min)(listing.price, 2.0e9));
-            const std::wstring unit = tr(L" aUEC / ") + unitWord(listing.unit);
-            Gdiplus::RectF priceW, unitW;
-            g.MeasureString(price.c_str(), -1, &priceFont, Gdiplus::PointF(0, 0), &priceW);
-            g.MeasureString(unit.c_str(), -1, &subFont, Gdiplus::PointF(0, 0), &unitW);
-            const float unitX = rx + rw - unitW.Width;
-            g.DrawString(unit.c_str(), -1, &subFont, Gdiplus::PointF(unitX, ry + scaleF(3)), &dimBrush);
-            g.DrawString(price.c_str(), -1, &priceFont, Gdiplus::PointF(unitX - priceW.Width, ry), &textBrush);
-            // the quality, in its rarity's colour, before the title
-            if (listing.quality > 0) {
-                const std::wstring q = tr(L"Q") + std::to_wstring(listing.quality);
-                Gdiplus::SolidBrush qualityBrush(qualityColor(listing.quality));
-                g.DrawString(q.c_str(), -1, &qualityFont, Gdiplus::PointF(rx, ry + scaleF(1)), &qualityBrush);
+            const float unitLeft = K::text(g, px, end, base, l.unit, K::Style::Unit, COL_TEXT_DIM, K::Align::Right);
+            K::text(g, px, unitLeft - 5 * px, base, l.price, K::Style::Number, COL_TEXT, K::Align::Right);
+            for (size_t k = 0; k < l.title.size(); k++) {
+                K::text(g, px, titleX, base + 16 * (float)k * px, l.title[k], K::Style::Strong,
+                        hot ? COL_ACCENT : COL_TEXT);
             }
-            if (!at.lines.empty()) {
-                // on lines of their own, broken between words; past three,
-                // the third ends in dots
-                Gdiplus::StringFormat lines;
-                lines.SetTrimming(Gdiplus::StringTrimmingNone);
-                const float linesH = at.rest.empty() ? oneTitle.Height + at.more : oneTitle.Height + titleStep;
-                g.DrawString(at.lines.c_str(), -1, &titleFont, Gdiplus::RectF(at.x, ry, at.room, linesH + scaleF(1)),
-                             &lines, hot ? &accentBrush : &textBrush);
-                if (!at.rest.empty()) {
-                    g.DrawString(at.rest.c_str(), -1, &titleFont,
-                                 Gdiplus::RectF(at.x, ry + titleStep * 2.0f, at.room, oneTitle.Height + scaleF(1)),
-                                 &oneLine, hot ? &accentBrush : &textBrush);
-                }
-            } else {
-                g.DrawString(toW(listing.title).c_str(), -1, &titleFont, Gdiplus::RectF(at.x, ry, at.room, scaleF(18)),
-                             &oneLine, hot ? &accentBrush : &textBrush);
+            const float factsAt = base + 16 * (float)l.title.size() * px;
+            for (size_t k = 0; k < l.facts.size(); k++) {
+                drawFacts(g, px, nameX, factsAt + 16 * (float)k * px, l.facts[k], l.gap, end);
             }
-            const float subY = ry + scaleF(18) + at.more;
-            // where, who, and how long it stands - and the player's own
-            // conversation about it, where there is one
-            std::wstring sub = toW(listing.user);
-            if (!listing.location.empty()) sub = toW(listing.location) + L"  \u00B7  " + sub;
-            // how lately its player touched it: UEX approves a listing anew
-            // on every edit or renewal, and lets it lapse 60 days after
-            if (listing.renewed > 0) {
-                sub += (listing.renewed - listing.added > 86400 ? tr(L"  \u00B7  renewed ") : tr(L"  \u00B7  posted ")) +
-                       reportAge(listing.renewed, now);
-            }
-            float subX = rx;
-            if (talking) {
-                const wchar_t* mine = tr(L"Your conversation  \u00B7  ");
-                Gdiplus::RectF mineW;
-                g.MeasureString(mine, -1, &subFont, Gdiplus::PointF(0, 0), &mineW);
-                g.DrawString(mine, -1, &subFont, Gdiplus::PointF(rx, subY), &accentBrush);
-                subX += mineW.Width;
-            }
-            g.DrawString(sub.c_str(), -1, &subFont, Gdiplus::RectF(subX, subY, rx + rw - subX, scaleF(15)), &oneLine,
-                         &dimBrush);
-            ry += thisH;
+            at += l.height;
         }
         if (last) {
-            Gdiplus::StringFormat hintFormat;
-            hintFormat.SetAlignment(Gdiplus::StringAlignmentFar);
-            hintFormat.SetTrimming(Gdiplus::StringTrimmingNone);
-            g.DrawString(hintLines.text.c_str(), -1, &subFont,
-                         Gdiplus::RectF(hintLeft, y + h - scaleF(22) - hintLines.more, rx + rw - hintLeft,
-                                        scaleF(15) + hintLines.more),
-                         &hintFormat, &faintBrush);
+            K::rowRule(g, px, cardX, at, w);
+            for (size_t k = 0; k < hint.size(); k++) {
+                K::text(g, px, cardX + w / 2, at + (17 + 14 * (float)k) * px, hint[k], K::Style::Small, COL_TEXT_FAINT,
+                        K::Align::Centre);
+            }
         }
-        y += h + scaleF(10);
+        y += h + 12 * px;
     };
-    card(buyLabel, buying, buyShown, false);
-    card(sellLabel, selling, sellShown, true);
+    panel(K::Icon::Cart, buyTitle, buying, buys, buyShown, false);
+    panel(K::Icon::Tag, sellTitle, selling, sells, sellShown, true);
 }
 
 std::vector<std::string> MinerGUI::marketSortHitsForCheck(bool byRecent) {

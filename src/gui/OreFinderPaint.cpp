@@ -1,11 +1,12 @@
 // The Ore Finder's page: pick the ore first, then see where its rocks are
 // (paintPlanner).
-#include "Cockpit.h"
 #include "Lang.h"
+#include "OreFinderWords.h"
 
 namespace SCMiner {
 
 namespace K = cockpit;
+using namespace orefinder;
 
 namespace {
 
@@ -33,82 +34,10 @@ constexpr float SELL_LINE = 14;      // ... and a third
 constexpr float DEAL_ROW = 34;       // a deal's two lines
 constexpr float BETWEEN = 14;        // between two facts on a line
 
-// A heading's key from before this look ("WHERE TO FIND  ·", "  ·  posted ") without its joining dots, so
-// that the languages keep their rows
-std::wstring unjoined(const std::wstring& words) {
-    const wchar_t* const around = L" \u00B7";
-    const size_t from = words.find_first_not_of(around), to = words.find_last_not_of(around);
-    return from == std::wstring::npos ? std::wstring() : words.substr(from, to - from + 1);
-}
-
-// ...and two words one key joins with a dot ("Share of rock  ·  Quality")
-std::pair<std::wstring, std::wstring> halves(const std::wstring& words) {
-    const size_t dot = words.find(L'\u00B7');
-    if (dot == std::wstring::npos) return {words, std::wstring()};
-    return {unjoined(words.substr(0, dot)), unjoined(words.substr(dot + 1))};
-}
-
-// The words in lines `room` wide, as the kit measures them (tracked capitals too), broken between words
-std::vector<std::wstring> wrapped(Gdiplus::Graphics& g, float s, const std::wstring& words, K::Style style,
-                                  float room) {
-    std::vector<std::wstring> lines;
-    std::wstring line;
-    std::wstringstream in(words);
-    for (std::wstring word; in >> word;) {
-        const std::wstring longer = line.empty() ? word : line + L" " + word;
-        if (!line.empty() && K::textWidth(g, s, longer, style) > room) {
-            lines.push_back(line);
-            line = word;
-        } else {
-            line = longer;
-        }
-    }
-    if (!line.empty()) lines.push_back(line);
-    return lines;
-}
-
 // A colour between two roles: the sheet's unpicked names, between the text and the dim
 Gdiplus::Color between(const Gdiplus::Color& a, const Gdiplus::Color& b, float share) {
     auto one = [share](int from, int to) { return (BYTE)std::lround((float)from + (float)(to - from) * share); };
     return Gdiplus::Color(255, one(a.GetR(), b.GetR()), one(a.GetG(), b.GetG()), one(a.GetB(), b.GetB()));
-}
-
-// One fact of a line of facts: its icon (or none), its words, their colour
-struct Fact {
-    K::Sign icon;
-    std::wstring words;
-    Gdiplus::Color colour;
-};
-
-float factWidth(Gdiplus::Graphics& g, float s, const Fact& fact) {
-    return fact.icon ? K::iconValueWidth(g, s, fact.words) : K::textWidth(g, s, fact.words, K::Style::Small);
-}
-
-// Facts set side by side into lines, the first `room` wide, those under it `wide`
-std::vector<std::vector<Fact>> flow(Gdiplus::Graphics& g, float s, const std::vector<Fact>& facts, float room,
-                                    float wide, float gap) {
-    std::vector<std::vector<Fact>> lines(1);
-    float used = 0;
-    for (const Fact& fact : facts) {
-        const float w = factWidth(g, s, fact);
-        if (!lines.back().empty() && used + gap + w > (lines.size() == 1 ? room : wide)) {
-            lines.emplace_back();
-            used = 0;
-        }
-        used += (lines.back().empty() ? 0.0f : gap) + w;
-        lines.back().push_back(fact);
-    }
-    return lines;
-}
-
-void drawFacts(Gdiplus::Graphics& g, float s, float x, float base, const std::vector<Fact>& line, float gap,
-               float end) {
-    for (const Fact& fact : line) {
-        const std::wstring words =
-            K::cut(g, s, fact.words, K::Style::Small, end - x - (fact.icon ? K::iconValueWidth(g, s, L"") : 0.0f));
-        x = gap + (fact.icon ? K::iconValue(g, s, x, base, fact.icon, words, fact.colour)
-                             : K::text(g, s, x, base, words, K::Style::Small, fact.colour));
-    }
 }
 
 }  // namespace
@@ -256,8 +185,6 @@ bool MinerGUI::drawPlannerPage(HDC hdc) {
         // one window would each say the card is about them.
         const bool byPlace = !plannerPlace_.empty();
 
-        const float listTop = (float)scale(108);
-        const float leftW = scaleF(214);
         const bool placesScroll = paintLeftPanel(g, ch, byPlace);   // (the footer says how to see the rest)
         // a list whose family is not in the system on the tabs goes with it
         if (gemMenuAnchor_.Width <= 0) gemMenu_.clear();
@@ -265,7 +192,7 @@ bool MinerGUI::drawPlannerPage(HDC hdc) {
         haloMenuAnchor_ = Gdiplus::RectF();   // (the Aaron Halo's fields set it while one's list is open)
         // The UEX tab puts the marketplace where the places are
         if (plannerUex_) {
-            paintMarketColumn(g, cw, ch, M + leftW + M, listTop);
+            paintMarketColumn(g, cw, ch, M + scaleF(LEFT_W + GUTTER), scaleF(BODY_TOP));
         } else {
             const float x = M + scaleF(LEFT_W + GUTTER), w = (float)cw - M - x;
             const std::string gem = plannerPickedGem();
