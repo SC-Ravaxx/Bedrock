@@ -18,7 +18,9 @@ The shim prints, at the end of each painting of a picture, a line
 (TEXTCHECK CUT / CLIPPED / OVERLAP / SPLIT, see include/GdiplusShim.h). The shot run
 prints "<name>.png: WxH ..." for each picture it saves. A picture is given
 the findings of the last painting of its size since the picture before it:
-that painting is the one in the file. Paintings of other sizes (an
+that painting is the one in the file - or, without one, of the last painting
+of its width and taller (a page painted whole, of which the picture shows
+part). Paintings of other sizes (an
 owner-drawn button, another window repainting meanwhile) go under "Not in a
 picture" where what they found is not in any picture already.
 
@@ -113,10 +115,15 @@ def read(path):
             if m:
                 name, size = m.group(1), (int(m.group(2)), int(m.group(3)))
                 same = [b for b in blocks if b[0] == size]
+                if not same:
+                    # a page as tall as its content is painted whole on a taller bitmap of its width,
+                    # and the picture shows part of it
+                    same = [b for b in blocks if b[0][0] == size[0] and b[0][1] > size[1]]
+                chosen = same[-1] if same else None
                 for b in blocks:
-                    if b[0] != size:
+                    if b[0] != size and b is not chosen:
                         apart[b[0]].extend(b[1])
-                pictures[name] = {"size": size, "findings": same[-1][1] if same else [], "passed": bool(same)}
+                pictures[name] = {"size": size, "findings": chosen[1] if chosen else [], "passed": bool(chosen)}
                 blocks = []
     for b in blocks:
         apart[b[0]].extend(b[1])
