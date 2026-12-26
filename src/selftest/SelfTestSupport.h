@@ -315,6 +315,7 @@ void checkBreakModel(bool& allPassed);
 void checkFivePanel(bool& allPassed);
 void checkQualitySlider(bool& allPassed);
 void checkMissionBook(bool& allPassed);
+void checkGrindRowWords(bool& allPassed);   // BlueprintChecks.cpp
 void checkComponentGroups(bool& allPassed);
 void checkSignaturesInSpace(bool& allPassed);
 void checkNyxSignatures(bool& allPassed);
