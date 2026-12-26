@@ -2,6 +2,7 @@
 // orders as calendar entries and their keys, the station table and the refining
 // methods against the game's words. Not the Refinery window's drawing.
 #include "SelfTestSupport.h"
+#include "RefineryView.h"
 
 namespace selftest_detail {
 
@@ -1051,6 +1052,34 @@ void checkRefineryTables(bool& allPassed) {
                                " min, seen 46)");
         }
     }
+}
+
+void checkRefineryWindow(bool& allPassed) {
+    namespace V = SCMiner::refineryview;
+    // --- The Refinery window's own rules: the order of its work orders,
+    //     their progress and time left, and the station rows that fit ---
+    std::vector<SCMiner::RefineryOrder> orders(4);
+    orders[0].due = 90;     // ready
+    orders[1].due = 200;    // running
+    orders[2].due = 300;    // running
+    orders[3].due = 80;     // ready, given last
+    allPassed &= check(V::ordersReadyFirst(orders, 100) == std::vector<int>({0, 3, 1, 2}),
+                       "the Refinery window lists the ready work orders first, each group as given");
+    allPassed &= check(V::runningFraction(100, 500, 200) == 0.25 && V::runningFraction(100, 500, 50) == 0.0 &&
+                           V::runningFraction(100, 500, 900) == 1.0 && V::runningFraction(0, 500, 200) < 0.0 &&
+                           V::runningFraction(500, 500, 200) < 0.0,
+                       "...a running one's bar goes from placed to ready, and none where the start is unknown");
+    using Parts = std::vector<std::pair<long long, V::TimeUnit>>;
+    const auto H = V::TimeUnit::Hours;
+    const auto M = V::TimeUnit::Minutes;
+    allPassed &= check(V::timeLeftParts(362) == Parts({{7, M}}) && V::timeLeftParts(89 * 60) == Parts({{89, M}}) &&
+                           V::timeLeftParts(134 * 60) == Parts({{2, H}, {14, M}}) &&
+                           V::timeLeftParts(50 * 3600) == Parts({{2, V::TimeUnit::Days}, {2, H}}),
+                       "...its time left counts a started minute, then hours and minutes, then days and hours");
+    // the sheet's list: rows of 33 from 202 on a page 800 high, 28 px kept below them
+    allPassed &= check(V::stationRowsFit(800.0f, 202.0f, 33.0f, 28.0f) == 17 &&
+                           V::stationRowsFit(200.0f, 202.0f, 33.0f, 28.0f) == 0,
+                       "...and seventeen station rows fit its page");
 }
 
 }  // namespace selftest_detail

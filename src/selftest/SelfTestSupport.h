@@ -334,6 +334,7 @@ void checkShownSignature(bool& allPassed);
 void checkScanPace(bool& allPassed);
 void checkReportAndWhereToFind(bool& allPassed, SCMiner::SignatureAnalyzer& analyzer);
 void checkRefineryTables(bool& allPassed);
+void checkRefineryWindow(bool& allPassed);
 void checkPhone(bool& allPassed);
 void checkHdrToneCurve(bool& allPassed);
 void checkDuplicationRetry(bool& allPassed);

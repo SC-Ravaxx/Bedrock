@@ -640,6 +640,7 @@ set(HEADERS
     include/FabricatorKiosk.h
     include/FabricatorWatch.h
     include/RefineryOrders.h
+    include/RefineryView.h
     include/TradeBook.h
     include/CommodityTerminal.h
     include/Datarunner.h

@@ -141,6 +141,7 @@ int runSelfTest() {
     checkScanPace(allPassed);
     checkReportAndWhereToFind(allPassed, analyzer);
     checkRefineryTables(allPassed);
+    checkRefineryWindow(allPassed);
     checkPhone(allPassed);
     checkHdrToneCurve(allPassed);
     checkDuplicationRetry(allPassed);
