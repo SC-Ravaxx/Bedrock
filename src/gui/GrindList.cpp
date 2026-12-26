@@ -84,6 +84,22 @@ std::wstring MinerGUI::alsoPaysWords(int sets) {
     return tr(L"also pays ") + std::to_wstring(sets) + (sets == 1 ? tr(L" more set") : tr(L" more sets"));
 }
 
+// A broken text's lines, `step` apart from the first one's baseline
+static void drawLines(Gdiplus::Graphics& g, float s, float x, float base, float step, const std::wstring& lines,
+                      const Gdiplus::Color& colour) {
+    for (size_t from = 0;; base += step) {
+        const size_t at = lines.find(L'\n', from);
+        K::text(g, s, x, base, lines.substr(from, at == std::wstring::npos ? at : at - from), K::Style::Small, colour);
+        if (at == std::wstring::npos) return;
+        from = at + 1;
+    }
+}
+
+// ...and how far its last baseline stands under the first
+static float linesDown(const std::wstring& lines, float step) {
+    return step * (float)std::count(lines.begin(), lines.end(), L'\n');
+}
+
 void MinerGUI::paintGrindList(Gdiplus::Graphics& g, int cw, int ch) {
     Gdiplus::Font headFont(&textFamily(), scaleF(Type::LABEL), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
     Gdiplus::Font subFont(&textFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
@@ -432,7 +448,7 @@ void MinerGUI::paintGrindList(Gdiplus::Graphics& g, int cw, int ch) {
                                                    : tr(L"Nothing left to earn from ") + outfits)
                   : tr(L"Nothing left to earn - Every reward set in the game files is in your library");
         why = fitLines(g, why, K::font(K::Style::Small, s), inRight - inLeft).text;
-        rowsBottom = panelTop + (K::HEAD_H + 1 + 24 + 16 * (float)std::count(why.begin(), why.end(), L'\n')) * s;
+        rowsBottom = panelTop + (K::HEAD_H + 1 + 24) * s + linesDown(why, 16 * s);
     }
 
     const Gdiplus::RectF frame(M, panelTop, right - M, rowsBottom - panelTop + scaleF(sets.empty() ? 12.0f : 4.0f));
@@ -440,14 +456,7 @@ void MinerGUI::paintGrindList(Gdiplus::Graphics& g, int cw, int ch) {
     const K::Head head = K::panelHead(g, s, frame.X, frame.Y, frame.Width, K::Icon::Document, tr(L"MISSION TO RUN"));
     Gdiplus::RectF mark;
     if (sets.empty()) {
-        float base = head.content + 24 * s;
-        for (size_t from = 0;; base += 16 * s) {
-            const size_t at = why.find(L'\n', from);
-            K::text(g, s, inLeft, base, why.substr(from, at == std::wstring::npos ? at : at - from), K::Style::Small,
-                    COL_TEXT_DIM);
-            if (at == std::wstring::npos) break;
-            from = at + 1;
-        }
+        drawLines(g, s, inLeft, head.content + 24 * s, 16 * s, why, COL_TEXT_DIM);
     } else {
         K::columnLabels(g, s, head.content,
                         {{inRight - GRIND_MISSING_R * s, tr(L"STILL MISSING"), K::Align::Right},
@@ -632,16 +641,9 @@ float MinerGUI::drawGrindDetails(Gdiplus::Graphics& g, const GrindSet& set, floa
     // the lines of a text broken to `room`, the first a `step` under the last baseline
     auto lines = [&](const std::wstring& text, float x, float room, float step, const Gdiplus::Color& colour) {
         const std::wstring broken = fitLines(g, text, smallFont, room).text;
-        for (size_t from = 0;; step = 15 * s) {
-            const size_t at = broken.find(L'\n', from);
-            base += step;
-            if (draw) {
-                K::text(g, s, x, base, broken.substr(from, at == std::wstring::npos ? at : at - from), K::Style::Small,
-                        colour);
-            }
-            if (at == std::wstring::npos) break;
-            from = at + 1;
-        }
+        base += step;
+        if (draw) drawLines(g, s, x, base, 15 * s, broken, colour);
+        base += linesDown(broken, 15 * s);
     };
 
     // ---- what is still missing, a chip for each blueprint ----
@@ -970,18 +972,11 @@ void MinerGUI::drawRepeatsNote(Gdiplus::Graphics& g, const Gdiplus::RectF& mark,
     const float w = 300 * s, pad = 10 * s, lineH = 16 * s;
     // (broken 4 px short: GDI+ must not break a measured line again)
     const std::wstring lines = fitLines(g, note, K::font(K::Style::Small, s), w - 2 * pad - 4 * s).text;
-    const float h = 2 * pad + lineH * (float)(1 + std::count(lines.begin(), lines.end(), L'\n'));
+    const float h = 2 * pad + lineH + linesDown(lines, lineH);
     const Gdiplus::RectF card((std::min)(mark.X - w / 2, right - w), mark.GetBottom() + 4 * s, w, h);
     dropShadow(g, card, R_CONTROL * s, 10 * s);
     fillRoundRect(g, card, R_CONTROL * s, COL_CARD_HI);
-    float base = card.Y + pad + 11 * s;
-    for (size_t from = 0;; base += lineH) {
-        const size_t at = lines.find(L'\n', from);
-        K::text(g, s, card.X + pad, base, lines.substr(from, at == std::wstring::npos ? at : at - from), K::Style::Small,
-                COL_TEXT);
-        if (at == std::wstring::npos) break;
-        from = at + 1;
-    }
+    drawLines(g, s, card.X + pad, card.Y + pad + 11 * s, lineH, lines, COL_TEXT);
 }
 
 }  // namespace SCMiner
