@@ -473,7 +473,11 @@ std::vector<SCMiner::RockPart> berylParts() {
 // "|" after each part; and a text as plain ASCII for a check's "got"
 std::wstring finderQualities(const std::vector<SCMiner::RockPart>& parts, const std::string& system) {
     std::wstring out;
-    for (const SCMiner::RockPart& part : parts) out += SCMiner::MinerGUI::rockPartQuality(part, system) + L"|";
+    for (const SCMiner::RockPart& part : parts) {
+        const SCMiner::MinerGUI::PartQuality q = SCMiner::MinerGUI::rockPartQuality(part, system);
+        out += std::to_wstring(q.low) + L"-" + std::to_wstring(q.high) + L" " + std::to_wstring(q.mostly) + L"/" +
+               std::to_wstring(q.mostlyOr) + L"|";
+    }
     return out;
 }
 

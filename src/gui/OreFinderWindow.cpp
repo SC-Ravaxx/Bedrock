@@ -1,7 +1,7 @@
 // The Ore Finder window: making, placing and toggling it, its messages,
 // the presets from a note, the gem menu, the Aaron Halo card and menu and
 // the market column. The page itself is painted by OreFinderPaint.cpp.
-#include "GuiInternal.h"
+#include "Cockpit.h"
 #include "Lang.h"
 
 namespace SCMiner {
@@ -162,7 +162,6 @@ void MinerGUI::togglePlanner() {
     gemMenu_.clear();   // a list of gems left open does not wait for its return
     haloMenu_ = 0;      // ...nor one of places
     if (plannerVisible_) {
-        plannerScroll_ = 0;
         // the list of places on where the player is, if they have moved on
         // since it last was
         if (plannerByPlace_ && presetPlannerPlaces()) settlePlannerPlace();
@@ -192,9 +191,9 @@ LRESULT MinerGUI::handlePlannerMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPAR
         case WM_ERASEBKGND:
             return 1;
         case WM_MOUSEWHEEL: {
-            // The wheel walks the list of places (or of ores, for a place)
-            // when it is longer than its card; the painting keeps it in
-            // range. Not under the UEX card, nor on the market tab.
+            // The wheel moves the page where the window is shorter than it, and else walks the list of
+            // places when that is longer than its panel; the painting keeps it in range. Not under the
+            // UEX card.
             if (uexCard_.step) return 0;
             // The page first, where the window is shorter than it
             if (scrollPage(hwnd, GET_WHEEL_DELTA_WPARAM(wParam))) return 0;
@@ -206,11 +205,7 @@ LRESULT MinerGUI::handlePlannerMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPAR
             if (plannerByPlace_ && plannerPlaceList_.Contains((float)at.x, (float)at.y)) {
                 plannerPlaceScroll_ = (std::max)(0, plannerPlaceScroll_ - 3 * notches);
                 InvalidateRect(hwnd, nullptr, FALSE);
-                return 0;
             }
-            if (plannerUex_) return 0;
-            plannerScroll_ = (std::max)(0, plannerScroll_ - notches);
-            InvalidateRect(hwnd, nullptr, TRUE);
             return 0;
         }
         case WM_LBUTTONDOWN: {
@@ -558,93 +553,62 @@ MinerGUI::HaloPlan MinerGUI::haloPlan() const {
 // band - where to leave quantum travel (the distance left to the
 // destination) and while how much is left the ship is still in the band
 float MinerGUI::drawHaloCard(Gdiplus::Graphics& g, float x, float y, float width, const HaloPlan& plan, bool draw) {
-    Gdiplus::Font labelFont(&textFamily(), scaleF(Type::LABEL), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-    Gdiplus::Font fieldFont(&markFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font figureFont(&numeralFamily(), scaleF(Type::STRONG), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-    Gdiplus::Font windowFont(&numeralFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font noteFont(&textFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::SolidBrush faintBrush(COL_TEXT_FAINT);
-    Gdiplus::SolidBrush dimBrush(COL_TEXT_DIM);
-    Gdiplus::SolidBrush textBrush(COL_TEXT);
-    Gdiplus::SolidBrush accentBrush(COL_ACCENT);
-    Gdiplus::SolidBrush greenBrush(COL_GREEN);
-    Gdiplus::StringFormat rightAlign;
-    rightAlign.SetAlignment(Gdiplus::StringAlignmentFar);
-    Gdiplus::StringFormat oneLine;
-    oneLine.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-    oneLine.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-    oneLine.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
-
-    float yy = y + scaleF(12);
-    if (draw) g.DrawString(tr(L"GETTING THERE"), -1, &labelFont, Gdiplus::PointF(x, yy), &faintBrush);
-    yy += scaleF(20);
-    // From and to, each a field that drops the list of places
-    const float gap = scaleF(10);
-    const float fieldW = (width - gap) / 2;
-    const float fieldH = scaleF(26);
+    namespace K = cockpit;
+    const float px = scaleF(1.0f);
+    const float panelX = x - K::PANEL_PAD * px, panelW = width + 2 * K::PANEL_PAD * px;
     if (draw) {
-        g.DrawString(tr(L"FROM"), -1, &labelFont, Gdiplus::PointF(x, yy), &faintBrush);
-        g.DrawString(tr(L"TO"), -1, &labelFont, Gdiplus::PointF(x + fieldW + gap, yy), &faintBrush);
+        K::rowRule(g, px, panelX, y + 4 * px, panelW);
+        K::groupLabel(g, px, x, y + 21 * px, tr(L"GETTING THERE"));
     }
-    yy += scaleF(15);
-    for (int side = 1; draw && side <= 2; side++) {
-        const Gdiplus::RectF field(side == 1 ? x : x + fieldW + gap, yy, fieldW, fieldH);
-        const bool open = haloMenu_ == side;
-        mainscanField(g, field, scaleF(1.0f), isHot(hoverPlan_, field), open,
-                      !(side == 1 ? haloFrom_ : haloTo_).empty());
-        float tx = field.X + scaleF(10);
-        // the destination plotted in the star map: a green dot before it
-        if (side == 2 && plan.plotted) {
+    // From and to, each a field that drops the list of places
+    const float gap = 10 * px, fieldW = (width - gap) / 2;
+    float yy = y + 40 * px;
+    if (draw) {
+        K::groupLabel(g, px, x, yy, tr(L"FROM"));
+        const float after = K::groupLabel(g, px, x + fieldW + gap, yy, tr(L"TO"));
+        // the destination plotted in the star map: a green dot by its field
+        if (plan.plotted) {
             Gdiplus::SolidBrush dot(COL_GREEN);
-            g.FillEllipse(&dot, tx, field.Y + fieldH / 2 - scaleF(3.5f), scaleF(7), scaleF(7));
-            tx += scaleF(14);
+            g.FillEllipse(&dot, after + 6 * px, yy - 7 * px, 7 * px, 7 * px);
         }
-        const std::wstring name = toW(side == 1 ? plan.from : plan.to);
-        g.DrawString(name.c_str(), -1, &fieldFont, Gdiplus::RectF(tx, field.Y, field.GetRight() - scaleF(30) - tx, fieldH),
-                     &oneLine, &textBrush);
-        planHits_.push_back({field, 15, side == 1 ? "from" : "to"});
-        if (open) haloMenuAnchor_ = Gdiplus::RectF(x, field.Y, width, fieldH);
     }
-    yy += fieldH + scaleF(8);
+    yy += 18 * px;
+    for (int side = 1; draw && side <= 2; side++) {
+        const float fx = side == 1 ? x : x + fieldW + gap;
+        const Gdiplus::RectF field = K::dropdown(g, px, fx, yy, toW(side == 1 ? plan.from : plan.to),
+                                                 {.w = fieldW, .open = haloMenu_ == side, .hover = hoverPlan_});
+        planHits_.push_back({field, 15, side == 1 ? "from" : "to"});
+        if (haloMenu_ == side) haloMenuAnchor_ = Gdiplus::RectF(x, field.Y, width, field.Height);
+    }
+    yy += 12 * px;
 
     // The bands the route reaches, the one to go for marked
     const HaloPass* best = bestHaloPass(plan.passes);
-    const float rowH = scaleF(23);
+    const float rowH = 23 * px;
     if (best) {
-        const float tx = x + scaleF(8), tw = width - scaleF(16);
-        const float exitX = tx + scaleF(56), noteX = tx + scaleF(132);
+        const float tx = x + 8 * px, exitX = tx + 56 * px, noteX = tx + 132 * px, right = x + width - 8 * px;
         if (draw) {
-            g.DrawString(tr(L"BAND"), -1, &labelFont, Gdiplus::PointF(tx, yy), &faintBrush);
-            g.DrawString(tr(L"EXIT AT"), -1, &labelFont, Gdiplus::PointF(exitX, yy), &faintBrush);
-            g.DrawString(tr(L"WINDOW"), -1, &labelFont, Gdiplus::RectF(tx, yy, tw, scaleF(14)), &rightAlign, &faintBrush);
+            K::columnLabels(g, px, yy, {{tx, tr(L"BAND")},
+                                        {exitX, tr(L"EXIT AT")},
+                                        {right, tr(L"WINDOW"), K::Align::Right}});
         }
-        yy += scaleF(18);
+        yy += K::LABEL_ROW * px;
         for (const HaloPass& pass : plan.passes) {
             if (draw) {
                 const bool marked = &pass == best;
-                if (marked) {
-                    fillRoundRect(g, Gdiplus::RectF(x, yy - scaleF(2), width, rowH), scaleF(R_CONTROL), tint(COL_GREEN, 34));
-                    fillRoundRect(g, Gdiplus::RectF(x, yy - scaleF(2), scaleF(3), rowH), scaleF(1.5f), COL_GREEN);
-                }
-                // all on one baseline, the figures' capitals in the middle of the row
-                const float baseline = yy - scaleF(2) + rowH / 2 + scaleF(4.5f);
-                const std::wstring number = std::to_wstring(pass.band);
-                g.DrawString(number.c_str(), -1, &figureFont,
-                             Gdiplus::PointF(tx + scaleF(2), std::round(baseline - fontAscent(figureFont))), &textBrush);
-                const std::wstring exit = toW(gigametres(pass.exitKm * 1000));
-                g.DrawString(exit.c_str(), -1, &figureFont,
-                             Gdiplus::PointF(exitX, std::round(baseline - fontAscent(figureFont))),
-                             marked ? &accentBrush : &textBrush);
+                if (marked) K::rowGround(g, px, panelX, yy, panelW, rowH, K::RowKind::Yours);
+                const float base = yy + 16 * px;
+                K::text(g, px, tx, base, std::to_wstring(pass.band), K::Style::Number);
+                K::text(g, px, exitX, base, toW(gigametres(pass.exitKm * 1000)), K::Style::Number,
+                        marked ? COL_ACCENT : COL_TEXT);
                 const wchar_t* note = pass.band == HALO_DENSEST_BAND ? tr(L"densest")
                                       : pass.band == HALO_SPARSE_BAND ? tr(L"sparse")
                                                                       : L"";
-                g.DrawString(note, -1, &noteFont, Gdiplus::PointF(noteX, std::round(baseline - fontAscent(noteFont))),
-                             marked && pass.band == HALO_DENSEST_BAND ? &greenBrush : &faintBrush);
+                K::text(g, px, noteX, base, note, K::Style::Small,
+                        marked && pass.band == HALO_DENSEST_BAND ? COL_GREEN : COL_TEXT_FAINT);
                 wchar_t window[48];
                 std::swprintf(window, 48, L"%.1f \u2013 %.1f", pass.enterKm / 1e6, pass.leaveKm / 1e6);
-                g.DrawString(window, -1, &windowFont,
-                             Gdiplus::RectF(tx, std::round(baseline - fontAscent(windowFont)), tw, rowH), &rightAlign,
-                             &dimBrush);
+                K::text(g, px, right, base, window, K::Style::Value, COL_TEXT_DIM, K::Align::Right);
             }
             yy += rowH;
         }
@@ -653,14 +617,14 @@ float MinerGUI::drawHaloCard(Gdiplus::Graphics& g, float x, float y, float width
     // ...and what to do with them
     if (best) {
         const std::wstring foot = tr(L"Plot ") + toW(plan.to) + tr(L", then leave quantum travel at the distance left.");
-        yy += scaleF(8);
-        Gdiplus::RectF footH;
-        g.MeasureString(foot.c_str(), -1, &noteFont, Gdiplus::RectF(0, 0, width, scaleF(200)), nullptr, &footH);
-        if (draw) {
-            g.DrawString(foot.c_str(), -1, &noteFont, Gdiplus::RectF(x, yy, width, footH.Height + scaleF(2)), nullptr,
-                         &faintBrush);
+        const Gdiplus::Font noteFont = K::font(K::Style::Small, px);
+        const Fitted lines = fitLines(g, foot, noteFont, width);
+        yy += 6 * px;
+        for (const std::wstring& line : fittedRows(lines)) {
+            yy += 14 * px;
+            if (draw) K::text(g, px, x, yy, line, K::Style::Small, COL_TEXT_FAINT);
         }
-        yy += footH.Height + scaleF(4);
+        yy += 4 * px;
     }
     return yy - y;
 }
