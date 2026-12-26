@@ -3283,8 +3283,6 @@ MINED AT  ·	ABGEBAUT AN  ·
 # src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
 WHERE TO FIND  ·	FUNDORTE  ·
 
-# src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
-All systems	Alle Systeme
 
 # src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
 \sore	\sErz
@@ -3298,17 +3296,9 @@ All systems	Alle Systeme
 # src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner; src/gui/OreFinderWindow.cpp  MinerGUI::paintGemMenu
 \splaces	\sOrte
 
-# src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
-Also secondary ore:\s	Auch Nebenerz:\s
 
-# src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
-{0} of an {1} rock	{0} in einem {1}-Brocken
 
-# src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
-{0} of a {1} rock	{0} in einem {1}-Brocken
 
-# src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
-{0} of {1} rocks	{0} in Brocken aus {1}
 
 # src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
 \s ·  Nearly full	\s ·  Fast voll
@@ -3487,8 +3477,6 @@ Price	Preis
 # src/gui/OreFinderWindow.cpp  MinerGUI::paintMarketColumn
 \slistings	\sAngebote
 
-# src/gui/OreFinderWindow.cpp  MinerGUI::paintMarketColumn
-\s ·  sort:	\s ·  Sortierung:
 
 # src/gui/OreFinderWindow.cpp  MinerGUI::paintMarketColumn
 PLAYERS BUYING  ·	SPIELER KAUFEN  ·
@@ -3496,11 +3484,7 @@ PLAYERS BUYING  ·	SPIELER KAUFEN  ·
 # src/gui/OreFinderWindow.cpp  MinerGUI::paintMarketColumn
 PLAYERS SELLING  ·	SPIELER VERKAUFEN  ·
 
-# src/gui/OreFinderWindow.cpp  MinerGUI::paintMarketColumn
-Ag\nAg	
 
-# src/gui/OreFinderWindow.cpp  MinerGUI::paintMarketColumn
-\saUEC /\s	\saUEC /\s
 
 # src/gui/OreFinderWindow.cpp  MinerGUI::paintMarketColumn
 Click a listing to open it on uexcorp.space and message the player	Angebot anklicken, um es auf uexcorp.space zu öffnen und dem Spieler zu schreiben
@@ -4944,14 +4928,10 @@ Any quality	Beliebige Qualität
 # src/gui/Wanted.cpp  MinerGUI::rockPartQuality
 Lower qualities only	Nur niedrigere Qualitäten
 
-# src/gui/Wanted.cpp  MinerGUI::rockPartQuality
-, rarely\s	, selten\s
 
 # src/gui/Wanted.cpp  MinerGUI::rockPartQuality
 Mostly\s	Meist\s
 
-# src/gui/Wanted.cpp  MinerGUI::rockPartQuality
-\s· Mostly\s	\s· Meist\s
 
 # src/gui/Wanted.cpp  MinerGUI::rockPartQuality; src/gui/Wanted.cpp  MinerGUI::orderWords
 \sor\s	\soder\s
