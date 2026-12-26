@@ -7,6 +7,7 @@
 
 #include "Crews.h"
 #include "GameHandle.h"
+#include "MinerGUI.h"
 
 namespace selftest_detail {
 
@@ -593,6 +594,26 @@ void checkCommunity(bool& allPassed) {
                            "Crews: 5.0's log, with the character line at login and no login line, gives the handle "
                            "too - and 4.x's, with both, tells it once");
     }
+}
+
+// The Community page's layout rules
+void checkCommunityPanels(bool& allPassed) {
+    using SCMiner::MinerGUI;
+    const std::vector<std::wstring> three = MinerGUI::channelNames(L"#crew-finder  \u00B7  #help  \u00B7  #ideas");
+    allPassed &= check(three == std::vector<std::wstring>{L"#crew-finder", L"#help", L"#ideas"} &&
+                           MinerGUI::channelNames(L"#one two ") == std::vector<std::wstring>{L"#one two"} &&
+                           MinerGUI::channelNames(L"").empty(),
+                       "the Discord panel's chips are the channel line's names");
+
+    const MinerGUI::CrewPlaces plain = MinerGUI::crewPlaces(false, false, 1, 1, 0);
+    const MinerGUI::CrewPlaces more = MinerGUI::crewPlaces(true, false, 2, 3, 0);
+    allPassed &= check(plain.height == 118.0f && plain.facts == 51.0f && plain.buttons == 97.0f &&
+                           more.height == 118.0f + 20 + 15 + 2 * 16 &&
+                           MinerGUI::crewPlaces(false, true, 1, 1, 2).height == 156.0f,
+                       "a crew's panel grows with its name and each row of its lines");
+    allPassed &= check(MinerGUI::wrappedRows({100, 100, 100}, 16, 216) == std::vector<int>{0, 0, 1} &&
+                           MinerGUI::wrappedRows({300, 40}, 16, 200) == std::vector<int>{0, 1},
+                       "a crew's fact that does not fit wraps whole");
 }
 
 }  // namespace selftest_detail

@@ -4,6 +4,7 @@
 // Cancel, and what came of a post. The list, the player's own crew and the page around
 // them are CommunityPage.cpp's.
 #include "GuiInternal.h"
+#include "Cockpit.h"
 #include "Lang.h"
 
 namespace SCMiner {
@@ -328,7 +329,6 @@ void MinerGUI::drawCrewForm(Gdiplus::Graphics& g, int cw, int ch) {
     Gdiplus::Font labelFont(&textFamily(), scaleF(Type::LABEL), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
     Gdiplus::Font nameFont(&markFamily(), scaleF(Type::STRONG), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     Gdiplus::Font textFont(&textFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font buttonFont(&markFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     Gdiplus::Font smallFont(&textFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     Gdiplus::Font countFont(&numeralFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     Gdiplus::SolidBrush textBrush(COL_TEXT);
@@ -338,10 +338,6 @@ void MinerGUI::drawCrewForm(Gdiplus::Graphics& g, int cw, int ch) {
     Gdiplus::StringFormat typedLine;   // (a typed space moves the caret on)
     typedLine.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap | Gdiplus::StringFormatFlagsMeasureTrailingSpaces);
     Gdiplus::StringFormat lines;       // a text fitLines broke: as it is
-    Gdiplus::StringFormat centred;
-    centred.SetAlignment(Gdiplus::StringAlignmentCenter);
-    centred.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-    centred.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
 
     const float px = scaleF(1.0f);
     const float M = (float)scale(MARGIN);
@@ -373,7 +369,7 @@ void MinerGUI::drawCrewForm(Gdiplus::Graphics& g, int cw, int ch) {
     crewPostRect_ = Gdiplus::RectF(left, buttonsY, scaleF(100), scaleF(30));
     crewCancelRect_ = Gdiplus::RectF(left + scaleF(108), buttonsY, scaleF(100), scaleF(30));
     const Gdiplus::RectF card(cardX, top, cardW, buttonsY + scaleF(30 + 20) - top);
-    mainscanCard(g, card, px);
+    cockpit::panel(g, px, card.X, card.Y, card.Width, card.Height);
 
     // ---- the handle off the game - or why there is none yet
     drawOnBaseline(g, tr(L"IN-GAME NAME  \u00B7  FROM YOUR GAME"), labelFont, faintBrush, inkL, top + scaleF(21));
@@ -503,16 +499,10 @@ void MinerGUI::drawCrewForm(Gdiplus::Graphics& g, int cw, int ch) {
     const bool posting = crewPostState_ == CrewPostState::Posting;
     const std::string name = crewDiscordSent(), said = Chars::toUtf8(crewText_.text());
     const bool ready = !posting && Crews::fault(crewHandle_, name, titleSaid, said) == Crews::Fault::None;
-    if (ready) {
-        drawButton(g, crewPostRect_, tr(L"Post"), buttonFont, ButtonKind::Primary, isHot(hoverMain_, crewPostRect_), radius);
-    } else {
-        // nothing to post yet, or one on its way: its outline, as the
-        // Feedback page's Send has
-        strokeRoundRect(g, crewPostRect_, radius, COL_BORDER);
-        g.DrawString(tr(L"Post"), -1, &buttonFont, crewPostRect_, &centred, &faintBrush);
-    }
-    drawButton(g, crewCancelRect_, tr(L"Cancel"), buttonFont, ButtonKind::Secondary, isHot(hoverMain_, crewCancelRect_),
-               radius);
+    cockpit::primaryButton(g, px, crewPostRect_.GetRight(), crewPostRect_.Y + crewPostRect_.Height / 2, tr(L"Post"),
+                           {.w = crewPostRect_.Width, .h = crewPostRect_.Height / px, .off = !ready, .hover = hoverMain_});
+    cockpit::button(g, px, crewCancelRect_.GetRight(), crewCancelRect_.Y + crewCancelRect_.Height / 2, tr(L"Cancel"),
+                    {.w = crewCancelRect_.Width, .h = crewCancelRect_.Height / px, .hover = hoverMain_});
     std::wstring state;
     Gdiplus::Color stateInk = COL_TEXT_DIM;
     if (posting) {

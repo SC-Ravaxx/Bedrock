@@ -298,6 +298,20 @@ public:
         bool full = false;                         // ...but none of it read: as many wait as are kept (Datarunner::KEPT)
     };
     void setDatarunner(const DatarunnerState& state);
+    // Cockpit: Community and Datarunner - the rules their pages lay out by.
+    // The names of the Discord card's channel line, split at its middle dots
+    static std::vector<std::wstring> channelNames(const std::wstring& line);
+    // The Datarunner's status sentence as its light's word and the rest, split
+    // at its first " - " (no word where it has none)
+    static std::pair<std::wstring, std::wstring> datarunnerStatusParts(const std::wstring& sentence);
+    // A crew's panel: its baselines, its buttons' middle and its height under
+    // its top, px at 100 %, by how many rows each part takes
+    struct CrewPlaces {
+        float name = 0, facts = 0, text = 0, status = 0, buttons = 0, height = 0;
+    };
+    static CrewPlaces crewPlaces(bool named, bool own, int factRows, int textRows, int statusRows);
+    // Which row each fact stands in where the next does not fit `room`
+    static std::vector<int> wrappedRows(const std::vector<float>& widths, float gap, float room);
     // The foot's words for the Datarunner: while a terminal is read, the
     // rows in the picture of the list being read, out of the list's length
     // where it is known (0 not) - none of it read, as many pictures waiting
@@ -2719,9 +2733,10 @@ private:
     Gdiplus::RectF linkAccountRect_, linkCodeRect_, linkSendRect_, linkCancelRect_;
     void openLinkForm();
     void closeLinkForm();
-    // Beside Join on the Discord card: Link account, or the link's state in
-    // its place, from `least` on at most
-    void drawLinkPlace(Gdiplus::Graphics& g, float least);
+    // Cockpit: Community. The Discord panel at the page's head; beside its
+    // Join, Link account or the link's state, its name within `room`
+    void drawDiscordPanel(Gdiplus::Graphics& g, int cw);
+    void drawLinkPlace(Gdiplus::Graphics& g, const Gdiplus::RectF& room);
     void drawLinkForm(Gdiplus::Graphics& g, int cw, int ch);
     bool pressLinkForm(HWND hwnd, float px, float py);
     bool linkKey(HWND hwnd, WPARAM key);
@@ -2950,6 +2965,10 @@ private:
     // `evenEmpty`: the rail's page, which opens with no picture waiting too
     void showDatarunner(bool on, bool evenEmpty = false);
     void drawDatarunnerCard(Gdiplus::Graphics& g, int cw, int ch);
+    // Cockpit: Datarunner - its page's head and TERMINAL panel
+    void drawDatarunnerHead(Gdiplus::Graphics& g, int cw, bool howItWorks);
+    void drawDatarunnerTerminal(Gdiplus::Graphics& g, int cw, const std::wstring& name, bool known,
+                                const std::wstring& place, bool editable);
     void pressDatarunner(const DrHit& hit, HWND owner);
     bool datarunnerChar(wchar_t c);           // a key typed while the card is up
     void datarunnerDo(int action, int shot, int row, int value);   // `shot` 0: the card's picture

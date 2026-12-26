@@ -76,6 +76,7 @@ int runSelfTest() {
     checkUexReports(allPassed);
     checkDatarunnerCard(allPassed);
     checkDatarunnerReport(allPassed);
+    checkDatarunnerPage(allPassed);
     checkUexMarket(allPassed);
     checkGameTexts(allPassed);
     checkNotebookNames(allPassed);
@@ -195,6 +196,7 @@ int runSelfTest() {
     checkCoreHelpers(allPassed);
     checkAppServices(allPassed);
     checkCommunity(allPassed);
+    checkCommunityPanels(allPassed);
     checkDiscordLink(allPassed);
     checkTargetPing(allPassed);
     checkLanguage(allPassed);

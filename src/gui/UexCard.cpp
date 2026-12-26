@@ -1,9 +1,33 @@
 // The UEX card in the Ore Finder: the welcome, the offer and the account,
 // and what Application hands over from UEX (account, market, threads).
 #include "GuiInternal.h"
+#include "Cockpit.h"
 #include "Lang.h"
 
 namespace SCMiner {
+
+namespace K = cockpit;
+
+namespace {
+
+// The card as a panel (the approved sheet, welcome_cockpit), px at 100 %
+constexpr float CARD_TOP = 10.0f;       // under the head band to the first words
+constexpr float CARD_END = 16.0f;       // under the last buttons
+constexpr float CARD_BUTTON_H = 30.0f;  // the card's own buttons keep the page's height
+constexpr float CARD_BUTTON_W = 120.0f; // ...the ones it ends with, at least
+constexpr float CARD_GAP = 10.0f;       // between two buttons
+constexpr float BODY_STEP = 16.0f, SMALL_STEP = 15.0f;   // a further line of its words
+constexpr float USE_WORDS = 22.0f;      // a use's words after its icon
+constexpr float HINT_ROW = 20.0f;       // the way out under the band where the title leaves no room
+constexpr float HEAD_TITLE_X = 38.0f;   // the kit's head: from the panel's left to its title
+
+// A use's words without the mark that listed it
+std::wstring bare(const std::wstring& words) {
+    const size_t from = words.find_first_not_of(L" \u00B7");
+    return from == std::wstring::npos ? std::wstring() : words.substr(from);
+}
+
+}  // namespace
 
 void MinerGUI::setUexAccount(const UexAccount& account) {
     uexAccount_ = account;
@@ -149,16 +173,8 @@ void MinerGUI::openUexWelcomeForShot(int step) {
 // kept without.
 void MinerGUI::drawUexCard(Gdiplus::Graphics& g, int cw, int ch, UexCardView& view, POINT hover) {
     view.hits.clear();
-    Gdiplus::Font markFont(&markFamily(), scaleF(Type::TITLE), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font textFont(&textFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font subFont(&textFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font btnFont(&markFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::SolidBrush textBrush(COL_TEXT);
-    Gdiplus::SolidBrush dimBrush(COL_TEXT_DIM);
-    Gdiplus::SolidBrush faintBrush(COL_TEXT_FAINT);
-    Gdiplus::SolidBrush redBrush(COL_RED);
-    Gdiplus::StringFormat rightAlign;
-    rightAlign.SetAlignment(Gdiplus::StringAlignmentFar);
+    const float px = scaleF(1.0f);
+    Gdiplus::Font bodyFont = K::font(K::Style::Body, px), smallFont = K::font(K::Style::Small, px);
 
     // the window behind it, veiled: the card is what is asked now (the main
     // window frosts its own)
@@ -170,95 +186,22 @@ void MinerGUI::drawUexCard(Gdiplus::Graphics& g, int cw, int ch, UexCardView& vi
     const float M = (float)scale(MARGIN);
     const float cardX = M + (view.welcome ? scaleF(4) : scaleF(20));
     const float cardW = (float)cw - 2 * cardX;
-    const float left = cardX + scaleF(18);
-    const float width = cardW - 2 * scaleF(18);
+    const float left = cardX + scaleF(K::PANEL_PAD);
+    const float width = cardW - 2 * scaleF(K::PANEL_PAD);
     const UexAccount& account = uexAccount_;
     const long long now = (long long)std::time(nullptr);
     const bool keyed = !account.keyEnd.empty();
 
-    // The words first: they decide how tall the card is
-    struct Words { std::wstring text; const Gdiplus::Font* font; Gdiplus::SolidBrush* brush; float after; };
-    std::vector<Words> words;
-    std::wstring title;
-    if (view.step == 3) {
-        title = tr(L"Send refinery jobs to UEX?");
-        words.push_back({tr(L"Bedrock can add the refinery jobs you start to the refinery list on your UEX account."),
-                         &textFont, &dimBrush, scaleF(8)});
-        words.push_back({tr(L"For each job it sends the refinery, the method, the cost, the processing time and the "
-                         L"materials with their amounts. Nothing else is sent."),
-                         &textFont, &dimBrush, scaleF(8)});
-        words.push_back({tr(L"Your account stays connected either way."), &textFont, &textBrush, scaleF(16)});
-    } else {
-        title = view.welcome && !keyed ? tr(L"Connect your UEX account?") : tr(L"UEX account");
-        if (account.on) {
-            std::wstring state = tr(L"Your UEX account is connected");
-            if (!account.user.empty()) state += tr(L" as ") + toW(account.user);
-            state += tr(L". Your refinery jobs have been added to it since ") + dayOf(account.since) + L".";
-            words.push_back({state, &textFont, &textBrush, scaleF(10)});
-        } else if (keyed) {
-            words.push_back({tr(L"Your UEX account is connected. Refinery jobs are not sent."), &textFont, &textBrush,
-                             scaleF(6)});
-            words.push_back({tr(L"In the Ore Finder's UEX market tab, clicking a listing "
-                             L"with an existing conversation opens that conversation."),
-                             &textFont, &dimBrush, scaleF(10)});
-        } else {
-            words.push_back({tr(L"Bedrock can use your account on UEX (uexcorp.space):"), &textFont, &dimBrush, scaleF(6)});
-            words.push_back({tr(L"\u00B7  In the Ore Finder's UEX market tab, clicking a listing "
-                             L"with an existing conversation opens that conversation."),
-                             &textFont, &dimBrush, scaleF(2)});
-            words.push_back({tr(L"\u00B7  Optionally, Bedrock can also add your refinery "
-                             L"jobs to your UEX account. This is asked next."),
-                             &textFont, &dimBrush, scaleF(6)});
-            words.push_back({view.welcome ? tr(L"This is optional. If skipped, the account can be connected "
-                                            L"later in the Ore Finder (Connect UEX, bottom right).")
-                                          : tr(L"This is optional. Prices and the UEX market tab work without an account."),
-                             &textFont, &dimBrush, scaleF(12)});
-        }
-#ifdef _WIN32
-        const wchar_t* kept = tr(L"The key is stored only on this PC, encrypted for your Windows user.");
-#else
-        const wchar_t* kept = tr(L"The key is stored only on this PC, readable only by your user.");
-#endif
-        words.push_back({std::wstring(tr(L"Your secret key is on your UEX account page under Secret Key. Click Get key to "
-                                      L"open that page (log in if prompted), copy the key, then click Paste key. ")) + kept,
-                         &subFont, &faintBrush, scaleF(8)});
-    }
-    float wordsH = 0;
-    for (const Words& w : words) {
-        Gdiplus::RectF room;
-        g.MeasureString(w.text.c_str(), -1, w.font, Gdiplus::RectF(0, 0, width, scaleF(400)), nullptr, &room);
-        wordsH += room.Height + w.after;
-    }
-    // The UEX Datarunner, once a key is in: what it does, what a report
-    // carries, how a picture is taken - and its switch, and while it is on
-    // the switch for sending without a click
-    std::vector<Words> runner;
-    if (view.step == 1 && keyed) {
-        runner.push_back({std::wstring(tr(L"Report commodity terminal prices to UEX from your own screenshots. Bedrock "
-                                       L"reads each new picture in the game's ScreenShots folder and shows every row "
-                                       L"with its part of the picture. ")) +
-                              (account.datarunnerAuto ? tr(L"A list Bedrock read for sure while you held it still goes to "
-                                                        L"UEX by itself. Print Screen pictures and anything unsure wait "
-                                                        L"until you have checked the values and clicked Send.")
-                                                      : tr(L"Nothing is sent until you have checked the values and "
-                                                        L"clicked Send.")),
-                          &textFont, &dimBrush, scaleF(6)});
-        runner.push_back({tr(L"A report carries the values you checked, the picture and your UEX name, and other "
-                          L"datarunners can see it. UEX takes reports from registered datarunners only."),
-                          &textFont, &dimBrush, scaleF(6)});
-        runner.push_back({tr(L"At a commodity terminal, select the terminal's own inventory, nothing picked, first row "
-                          L"fully visible, then press Print Screen."),
-                          &subFont, &faintBrush, scaleF(8)});
-    }
-    float runnerH = 0;
-    if (!runner.empty()) {
-        runnerH = scaleF(14) + scaleF(24) + scaleF(36) + (account.datarunner ? scaleF(36) : 0.0f);
-        for (const Words& w : runner) {
-            Gdiplus::RectF room;
-            g.MeasureString(w.text.c_str(), -1, w.font, Gdiplus::RectF(0, 0, width, scaleF(400)), nullptr, &room);
-            runnerH += room.Height + w.after;
-        }
-    }
+    const std::wstring title = view.step == 3        ? tr(L"Send refinery jobs to UEX?")
+                               : view.welcome && !keyed ? tr(L"Connect your UEX account?")
+                                                        : tr(L"UEX account");
+    // the way out at the head's right, or under it where the two do not fit
+    const std::wstring exitHint = view.welcome && view.step == 1 && !keyed ? tr(L"Esc or click outside to skip")
+                                                                           : tr(L"Esc or click outside to close");
+    const bool exitBelow = scaleF(HEAD_TITLE_X) + K::textWidth(g, px, K::caps(title), K::Style::Head) + scaleF(12) +
+                               K::textWidth(g, px, exitHint, K::Style::Small) + scaleF(K::PANEL_PAD) >
+                           cardW;
+
     // what came of the last press or report, and what stands in the way
     std::wstring trouble;
     if (view.step != 1 && !account.hasToken) trouble = tr(L"This build has no UEX app token. Reporting is unavailable.");
@@ -274,161 +217,189 @@ void MinerGUI::drawUexCard(Gdiplus::Graphics& g, int cw, int ch, UexCardView& vi
     if (!account.note.empty()) {
         news = (account.noteAt > 0 ? clockOf(account.noteAt, now) + L"  \u00B7  " : L"") + shownW(account.note);
     }
-    // the key's row: Get key, Paste key, the key's last four and Remove key -
-    // Remove key under them where the row has no room (it ran into the key
-    // in the narrowest window)
-    const std::wstring keyText = keyed ? tr(L"Key \u2026") + toW(account.keyEnd) : tr(L"No key");
-    bool removeBelow = false;
-    if (view.step == 1 && keyed) {
-        Gdiplus::RectF keyRoom;
-        g.MeasureString(keyText.c_str(), -1, &textFont, Gdiplus::PointF(0, 0), &keyRoom);
-        removeBelow = scaleF(96 + 10 + 96 + 12) + keyRoom.Width + scaleF(12 + 96) > width;
-    }
-    const float keyRowH = view.step == 1 ? scaleF(36) * (removeBelow ? 2 : 1) : 0.0f;
-    const float lineH = scaleF(18);
-    // what stands in the way takes the lines it needs - two in a narrow
-    // window
-    float troubleH = 0;
-    if (!trouble.empty()) {
-        Gdiplus::RectF room;
-        g.MeasureString(trouble.c_str(), -1, &subFont, Gdiplus::RectF(0, 0, width, scaleF(200)), nullptr, &room);
-        troubleH = (std::max)(lineH, room.Height + scaleF(4));
-    }
-    // ...and so does the last word from UEX
-    float newsH = 0;
-    if (!news.empty()) {
-        Gdiplus::RectF room;
-        g.MeasureString(news.c_str(), -1, &subFont, Gdiplus::RectF(0, 0, width, scaleF(200)), nullptr, &room);
-        newsH = (std::max)(lineH, room.Height + scaleF(4));
-    }
-    const float buttonsH = scaleF(34);
-    const float buttonW = scaleF(120);
-    const float second = left + buttonW + scaleF(12);
-    // The way out beside the title, or under it where the two do not fit
-    // on one line
-    const wchar_t* exitHint = view.welcome && view.step == 1 && !keyed ? tr(L"Esc or click outside to skip")
-                                                                       : tr(L"Esc or click outside to close");
-    Gdiplus::RectF titleW, exitW;
-    g.MeasureString(title.c_str(), -1, &markFont, Gdiplus::PointF(0, 0), &titleW);
-    g.MeasureString(exitHint, -1, &subFont, Gdiplus::PointF(0, 0), &exitW);
-    const bool exitBelow = titleW.Width + scaleF(12) + exitW.Width > width;
-    const float exitH = exitBelow ? scaleF(16) : 0.0f;
-    const float cardH = scaleF(16) + scaleF(34) + exitH + wordsH + keyRowH + runnerH + troubleH +
-                        newsH + scaleF(8) + buttonsH + scaleF(16);
-    const float cardY = (std::max)(scaleF(view.welcome ? 70 : 100), ((float)ch - cardH) / 2.0f - scaleF(40));
-    view.rect = Gdiplus::RectF(cardX, cardY, cardW, cardH);
-    refplanGlassPane(g, view.rect, scaleF(R_CARD), scaleF(18), COL_CARD);
 
-    float y = cardY + scaleF(16);
-    g.DrawString(title.c_str(), -1, &markFont, Gdiplus::PointF(left, y), &textBrush);
-    if (exitBelow) {
-        g.DrawString(exitHint, -1, &subFont, Gdiplus::PointF(left, y + scaleF(30)), &faintBrush);
-    } else {
-        g.DrawString(exitHint, -1, &subFont, Gdiplus::RectF(left, y + scaleF(8), width, scaleF(16)), &rightAlign,
-                     &faintBrush);
-    }
-    y += scaleF(34) + exitH;
-    for (const Words& w : words) {
-        Gdiplus::RectF room;
-        g.MeasureString(w.text.c_str(), -1, w.font, Gdiplus::RectF(0, 0, width, scaleF(400)), nullptr, &room);
-        g.DrawString(w.text.c_str(), -1, w.font, Gdiplus::RectF(left, y, width, room.Height + scaleF(2)), nullptr, w.brush);
-        y += room.Height + w.after;
-    }
-    auto button = [&](const wchar_t* label, float x, float w, float top, ButtonKind kind, int action) {
-        const Gdiplus::RectF box(x, top, w, scaleF(30));
-        drawButton(g, box, label, btnFont, kind, isHot(hover, box), scaleF(R_CONTROL));
-        view.hits.push_back({box, action});
-        return box;
-    };
-    if (view.step == 1) {
-        // the key: pasted, or not yet; its last four characters and nothing more
-        const Gdiplus::RectF get = button(tr(L"Get key"), left, scaleF(96), y, ButtonKind::Secondary, 18);
-        const Gdiplus::RectF paste = button(tr(L"Paste key"), get.GetRight() + scaleF(10), scaleF(96), y, ButtonKind::Secondary, 11);
-        g.DrawString(keyText.c_str(), -1, &textFont, Gdiplus::PointF(paste.GetRight() + scaleF(12), y + scaleF(6)),
-                     keyed ? &textBrush : &faintBrush);
-        if (keyed) {
-            button(tr(L"Remove key"), removeBelow ? left : left + width - scaleF(96), scaleF(96),
-                   removeBelow ? y + scaleF(36) : y, ButtonKind::Ghost, 12);
+    // The whole card from one list of its parts, run once to measure it and
+    // once to draw it: what `paint` leaves out moves nothing
+    float cardY = 0;
+    const auto run = [&](bool paint) {
+        float y = cardY + scaleF(K::HEAD_H) + 1.0f;
+        if (exitBelow) {
+            if (paint) K::text(g, px, left, y + scaleF(16), exitHint, K::Style::Small, COL_TEXT_FAINT);
+            y += scaleF(HINT_ROW);
         }
-        y += keyRowH;
-    }
-    if (!runner.empty()) {
-        hairline(g, left, y + scaleF(6), left + width);
-        y += scaleF(14);
-        const std::wstring heading = tr(L"UEX DATARUNNER");
-        g.DrawString(heading.c_str(), -1, &btnFont, Gdiplus::PointF(left, y + scaleF(2)), &textBrush);
-        Gdiplus::RectF headRoom;
-        g.MeasureString(heading.c_str(), -1, &btnFont, Gdiplus::PointF(0, 0), &headRoom);
-        Gdiplus::SolidBrush stateBrush(account.datarunner ? COL_GREEN : COL_TEXT_FAINT);
-        g.DrawString(account.datarunner ? tr(L"  \u00B7  ON") : tr(L"  \u00B7  OFF"), -1, &btnFont,
-                     Gdiplus::PointF(left + headRoom.Width, y + scaleF(2)), &stateBrush);
-        y += scaleF(24);
-        for (const Words& w : runner) {
-            Gdiplus::RectF room;
-            g.MeasureString(w.text.c_str(), -1, w.font, Gdiplus::RectF(0, 0, width, scaleF(400)), nullptr, &room);
-            g.DrawString(w.text.c_str(), -1, w.font, Gdiplus::RectF(left, y, width, room.Height + scaleF(2)), nullptr,
-                         w.brush);
-            y += room.Height + w.after;
-        }
-        if (account.datarunner) {
-            button(tr(L"Turn off"), left, buttonW, y, ButtonKind::Secondary, 22);
-        } else {
-            button(tr(L"Turn on"), left, buttonW, y, account.hasToken ? ButtonKind::Primary : ButtonKind::Ghost, 21);
-        }
-        button(tr(L"Sign up on UEX"), second, buttonW + scaleF(16), y, ButtonKind::Secondary, 23);
-        y += scaleF(36);
-        // ...and under it, while it is on, whether pages read for sure go
-        // without a click: a quiet button carrying its tick, as the Settings
-        // and Refinery windows draw their boxes
-        if (account.datarunner) {
-            const wchar_t* label = tr(L"Send without a click");
-            Gdiplus::RectF labelRoom;
-            g.MeasureString(label, -1, &btnFont, Gdiplus::PointF(0, 0), &labelRoom);
-            const float boxS = scaleF(11), pad = scaleF(10);
-            const Gdiplus::RectF b(left, y, pad + boxS + scaleF(7) + labelRoom.Width + pad, scaleF(30));
-            const bool hot = isHot(hover, b);
-            drawButton(g, b, L"", btnFont, ButtonKind::Secondary, hot, scaleF(R_CONTROL));
-            const Gdiplus::RectF box(b.X + pad, b.Y + (b.Height - boxS) / 2.0f, boxS, boxS);
-            if (account.datarunnerAuto) {
-                fillRoundRect(g, box, scaleF(2), COL_ACCENT);
-                Gdiplus::Pen tick(COL_ACCENT_INK, scaleF(1.8f));
-                g.DrawLine(&tick, box.X + scaleF(2.5f), box.Y + scaleF(5.5f), box.X + scaleF(4.5f), box.Y + scaleF(8));
-                g.DrawLine(&tick, box.X + scaleF(4.5f), box.Y + scaleF(8), box.X + scaleF(8.5f), box.Y + scaleF(3));
-            } else {
-                strokeRoundRect(g, box, scaleF(2), hot ? COL_TEXT_DIM : COL_TEXT_FAINT);
+        y += scaleF(CARD_TOP);
+        const auto words = [&](const std::wstring& said, K::Style style, const Gdiplus::Color& ink, float after,
+                               const K::Sign& sign = {}) {
+            const float indent = sign ? scaleF(USE_WORDS) : 0.0f;
+            const float step = scaleF(style == K::Style::Body ? BODY_STEP : SMALL_STEP);
+            const Gdiplus::Font& f = style == K::Style::Body ? bodyFont : smallFont;
+            if (paint && sign) K::icon(g, px, sign, left, y + scaleF(1), COL_TEXT_DIM);
+            for (const std::wstring& row : fittedRows(fitLines(g, said, f, width - indent))) {
+                if (paint) K::text(g, px, left + indent, y + scaleF(12), row, style, ink);
+                y += step;
             }
-            Gdiplus::StringFormat leftMid;
-            leftMid.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-            leftMid.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-            Gdiplus::SolidBrush ink(hot ? COL_TEXT : tint(COL_TEXT, 215));
-            g.DrawString(label, -1, &btnFont,
-                         Gdiplus::RectF(box.GetRight() + scaleF(7), b.Y, b.GetRight() - box.GetRight(), b.Height),
-                         &leftMid, &ink);
-            view.hits.push_back({b, 24});
-            y += scaleF(36);
+            y += scaleF(after);
+        };
+        const auto rule = [&](float before, float after) {
+            y += scaleF(before);
+            if (paint) K::rowRule(g, px, cardX, std::round(y), cardW);
+            y += 1.0f + scaleF(after);
+        };
+        // a button from `x`, as wide as `least` or its word; its hit kept
+        const auto button = [&](const wchar_t* label, float x, float least, int action, bool primary = false,
+                                bool off = false, std::optional<bool> check = std::nullopt) {
+            const K::Button how{.h = CARD_BUTTON_H, .check = check, .off = off, .hover = hover};
+            const float w = (std::max)(scaleF(least), K::buttonWidth(g, px, label, how));
+            const Gdiplus::RectF box(std::round(x), std::round(y), std::round(w), std::round(scaleF(CARD_BUTTON_H)));
+            if (paint) {
+                K::Button drawn = how;
+                drawn.w = box.Width;
+                const float mid = box.Y + box.Height / 2;
+                if (primary) K::primaryButton(g, px, box.GetRight(), mid, label, drawn);
+                else K::button(g, px, box.GetRight(), mid, label, drawn);
+                view.hits.push_back({box, action});
+            }
+            return box;
+        };
+
+        if (view.step == 3) {
+            words(tr(L"Bedrock can add the refinery jobs you start to the refinery list on your UEX account."),
+                  K::Style::Body, COL_TEXT_DIM, 8);
+            words(tr(L"For each job it sends the refinery, the method, the cost, the processing time and the "
+                     L"materials with their amounts. Nothing else is sent."),
+                  K::Style::Body, COL_TEXT_DIM, 8);
+            words(tr(L"Your account stays connected either way."), K::Style::Body, COL_TEXT, 8);
+        } else {
+            if (account.on) {
+                std::wstring state = tr(L"Your UEX account is connected");
+                if (!account.user.empty()) state += tr(L" as ") + toW(account.user);
+                state += tr(L". Your refinery jobs have been added to it since ") + dayOf(account.since) + L".";
+                words(state, K::Style::Body, COL_TEXT, 4);
+            } else if (keyed) {
+                words(tr(L"Your UEX account is connected. Refinery jobs are not sent."), K::Style::Body, COL_TEXT, 6);
+                words(tr(L"In the Ore Finder's UEX market tab, clicking a listing with an existing conversation opens "
+                         L"that conversation."),
+                      K::Style::Body, COL_TEXT_DIM, 4);
+            } else {
+                words(tr(L"Bedrock can use your account on UEX (uexcorp.space):"), K::Style::Body, COL_TEXT_DIM, 8);
+                words(bare(tr(L"\u00B7  In the Ore Finder's UEX market tab, clicking a listing with an existing "
+                              L"conversation opens that conversation.")),
+                      K::Style::Body, COL_TEXT_DIM, 6, K::Icon::Chat);
+                words(bare(tr(L"\u00B7  Optionally, Bedrock can also add your refinery jobs to your UEX account. This "
+                              L"is asked next.")),
+                      K::Style::Body, COL_TEXT_DIM, 0, K::Icon::Flask);
+                rule(8, 8);
+                words(view.welcome ? tr(L"This is optional. If skipped, the account can be connected later in the Ore "
+                                        L"Finder (Connect UEX, bottom right).")
+                                   : tr(L"This is optional. Prices and the UEX market tab work without an account."),
+                      K::Style::Body, COL_TEXT_DIM, 0);
+            }
+            rule(8, 8);
+#ifdef _WIN32
+            const wchar_t* kept = tr(L"The key is stored only on this PC, encrypted for your Windows user.");
+#else
+            const wchar_t* kept = tr(L"The key is stored only on this PC, readable only by your user.");
+#endif
+            words(std::wstring(tr(L"Your secret key is on your UEX account page under Secret Key. Click Get key to open "
+                                  L"that page (log in if prompted), copy the key, then click Paste key. ")) +
+                      kept,
+                  K::Style::Small, COL_TEXT_DIM, 6);
         }
-    }
-    if (!trouble.empty()) {
-        g.DrawString(trouble.c_str(), -1, &subFont, Gdiplus::RectF(left, y, width, troubleH), nullptr, &redBrush);
-        y += troubleH;
-    }
-    if (!news.empty()) {
-        g.DrawString(news.c_str(), -1, &subFont, Gdiplus::RectF(left, y, width, newsH), nullptr, &dimBrush);
-        y += newsH;
-    }
-    y += scaleF(8);
-    if (view.step == 3) {
-        button(tr(L"Yes"), left, buttonW, y, account.hasToken ? ButtonKind::Primary : ButtonKind::Ghost, 19);
-        button(tr(L"No"), second, buttonW, y, ButtonKind::Secondary, 20);
-    } else if (account.on) {
-        button(tr(L"Stop sending"), left, buttonW, y, ButtonKind::Secondary, 17);
-        button(tr(L"Close"), second, buttonW, y, ButtonKind::Ghost, 14);
-    } else if (keyed) {
-        button(tr(L"Refinery jobs\u2026"), left, buttonW + scaleF(20), y, ButtonKind::Secondary, 13);
-        button(view.welcome ? tr(L"Done") : tr(L"Close"), second + scaleF(20), buttonW, y, ButtonKind::Ghost, 14);
-    } else {
-        button(view.welcome ? tr(L"Skip") : tr(L"Close"), left, buttonW, y, ButtonKind::Secondary, 14);
-    }
+
+        if (view.step == 1) {
+            // the key: pasted, or not yet; its last four characters and nothing more
+            const Gdiplus::RectF get = button(tr(L"Get key"), left, 96, 18);
+            const Gdiplus::RectF paste = button(tr(L"Paste key"), get.GetRight() + scaleF(CARD_GAP), 96, 11);
+            const float at = paste.GetRight() + scaleF(14), base = y + scaleF(19);
+            const std::wstring keyText = keyed ? tr(L"Key \u2026") + toW(account.keyEnd) : std::wstring(tr(L"No key"));
+            if (paint) {
+                if (keyed) K::text(g, px, at, base, keyText, K::Style::Body);
+                else K::stateLight(g, px, at, base, keyText, COL_TEXT_FAINT, K::Align::Left);
+            }
+            if (keyed) {
+                // Remove key at the row's end - under it where the row has no
+                // room (it ran into the key in the narrowest window)
+                const float w = (std::max)(scaleF(96), K::buttonWidth(g, px, tr(L"Remove key"), {.h = CARD_BUTTON_H}));
+                const bool below = at + K::textWidth(g, px, keyText, K::Style::Body) + scaleF(12) + w > left + width;
+                if (below) y += scaleF(36);
+                button(tr(L"Remove key"), below ? left : left + width - w, 96, 12);
+            }
+            y += scaleF(CARD_BUTTON_H);
+        }
+
+        // The UEX Datarunner, once a key is in: what it does, what a report
+        // carries, how a picture is taken - and its switch, and while it is
+        // on the switch for sending without a click
+        if (view.step == 1 && keyed) {
+            rule(10, 8);
+            if (paint) {
+                const float end = K::groupLabel(g, px, left, y + scaleF(12), tr(L"UEX DATARUNNER"));
+                K::stateLight(g, px, end + scaleF(12), y + scaleF(12),
+                              bare(account.datarunner ? tr(L"  \u00B7  ON") : tr(L"  \u00B7  OFF")),
+                              account.datarunner ? COL_GREEN : COL_TEXT_FAINT, K::Align::Left);
+            }
+            y += scaleF(22);
+            words(std::wstring(tr(L"Report commodity terminal prices to UEX from your own screenshots. Bedrock reads "
+                                  L"each new picture in the game's ScreenShots folder and shows every row with its "
+                                  L"part of the picture. ")) +
+                      (account.datarunnerAuto ? tr(L"A list Bedrock read for sure while you held it still goes to UEX "
+                                                   L"by itself. Print Screen pictures and anything unsure wait until "
+                                                   L"you have checked the values and clicked Send.")
+                                              : tr(L"Nothing is sent until you have checked the values and clicked "
+                                                   L"Send.")),
+                  K::Style::Body, COL_TEXT_DIM, 6);
+            words(tr(L"A report carries the values you checked, the picture and your UEX name, and other datarunners "
+                     L"can see it. UEX takes reports from registered datarunners only."),
+                  K::Style::Body, COL_TEXT_DIM, 6);
+            words(tr(L"At a commodity terminal, select the terminal's own inventory, nothing picked, first row fully "
+                     L"visible, then press Print Screen."),
+                  K::Style::Small, COL_TEXT_DIM, 8);
+            const Gdiplus::RectF turn = account.datarunner
+                                            ? button(tr(L"Turn off"), left, CARD_BUTTON_W, 22)
+                                            : button(tr(L"Turn on"), left, CARD_BUTTON_W, 21, true, !account.hasToken);
+            button(tr(L"Sign up on UEX"), turn.GetRight() + scaleF(CARD_GAP), 0, 23);
+            y += scaleF(36);
+            // ...and under it, while it is on, whether pages read for sure go
+            // without a click
+            if (account.datarunner) {
+                button(tr(L"Send without a click"), left, 0, 24, false, false, account.datarunnerAuto);
+                y += scaleF(36);
+            }
+            y -= scaleF(6);
+        }
+
+        const auto note = [&](const std::wstring& said, const Gdiplus::Color& ink) {
+            if (said.empty()) return;
+            y += scaleF(8);
+            words(said, K::Style::Small, ink, 0);
+        };
+        note(trouble, COL_RED);
+        note(news, COL_TEXT_DIM);
+
+        rule(12, 12);
+        if (view.step == 3) {
+            const Gdiplus::RectF yes = button(tr(L"Yes"), left, CARD_BUTTON_W, 19, true, !account.hasToken);
+            button(tr(L"No"), yes.GetRight() + scaleF(CARD_GAP), CARD_BUTTON_W, 20);
+        } else if (account.on) {
+            const Gdiplus::RectF stop = button(tr(L"Stop sending"), left, CARD_BUTTON_W, 17);
+            button(tr(L"Close"), stop.GetRight() + scaleF(CARD_GAP), CARD_BUTTON_W, 14);
+        } else if (keyed) {
+            const Gdiplus::RectF jobs = button(tr(L"Refinery jobs\u2026"), left, CARD_BUTTON_W + 20, 13);
+            button(view.welcome ? tr(L"Done") : tr(L"Close"), jobs.GetRight() + scaleF(CARD_GAP), CARD_BUTTON_W, 14);
+        } else {
+            button(view.welcome ? tr(L"Skip") : tr(L"Close"), left, CARD_BUTTON_W, 14);
+        }
+        return y + scaleF(CARD_BUTTON_H + CARD_END);
+    };
+
+    const float cardH = run(false);
+    cardY = std::round((std::max)(scaleF(view.welcome ? 70 : 100), ((float)ch - cardH) / 2.0f - scaleF(40)));
+    view.rect = Gdiplus::RectF(cardX, cardY, cardW, cardH);
+    K::panel(g, px, cardX, cardY, cardW, cardH);
+    K::panelHead(g, px, cardX, cardY, cardW, K::Icon::Link, title,
+                 {.right = exitBelow ? std::wstring() : exitHint, .rightStyle = K::Style::Small,
+                  .rightColour = COL_TEXT_FAINT});
+    run(true);
 }
 
 }  // namespace SCMiner

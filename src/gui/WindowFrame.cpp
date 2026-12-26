@@ -2,6 +2,7 @@
 // the rail down the left, the header with the page title, the footer and
 // the owner-drawn buttons. The pages inside the frame live in their own files.
 #include "GuiInternal.h"
+#include "Cockpit.h"
 #include "Lang.h"
 #include "RailOrder.h"
 
@@ -919,25 +920,21 @@ void MinerGUI::drawHeader(Gdiplus::Graphics& g, int cw, bool stripOnly) {
     // any more. The space goes to the ship, which the rock view needs anyway.
     //
     // The notice as a callout where the context card stands until then: a
-    // warm wash, an amber mark with the one thing to do beside it, and where
-    // in the game's menus it is done.
+    // warm wash in the panels' cut shape, a warning sign with the one thing to
+    // do beside it, and where in the game's menus it is done.
     if (!everRead_) {
         Gdiplus::Font noteBold(&markFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
         Gdiplus::Font noteFont(&textFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-        Gdiplus::Font markGlyph(&textFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
         const float top = (float)scale(LY_CONTEXT);
         const float h = (float)scale(NOTICE_H);
         const Gdiplus::RectF notice(M - scaleF(6), top, (float)cw - 2 * M + scaleF(12), h);
-        fillRoundRect(g, notice, scaleF(R_CONTROL), tint(COL_ACCENT, 22));
-        strokeRoundRect(g, notice, scaleF(R_CONTROL), tint(COL_ACCENT, 110));
+        cockpit::panel(g, scaleF(1.0f), notice.X, notice.Y, notice.Width, notice.Height, tint(COL_ACCENT, 22),
+                       tint(COL_ACCENT, 110));
         const float disc = scaleF(18);
         const Gdiplus::RectF mark(notice.X + scaleF(12), top + (h - disc) / 2, disc, disc);
-        g.FillEllipse(&accentBrush, mark);
-        Gdiplus::StringFormat centred;
-        centred.SetAlignment(Gdiplus::StringAlignmentCenter);
-        centred.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-        Gdiplus::SolidBrush ink(COL_ACCENT_INK);
-        g.DrawString(L"!", -1, &markGlyph, mark, &centred, &ink);
+        // (the approved sheet's warning sign, on the kit's icon grid)
+        static constexpr const char* WARNING = "M8 2.2L14.6 13.6H1.4ZM8 6.4v3.4M8 11.8v.1";
+        cockpit::icon(g, scaleF(1.0f), WARNING, mark.X, mark.Y, COL_ACCENT, 18.0f);
         const float words = mark.X + disc + scaleF(10);
         g.DrawString(tr(L"Star Citizen must run in Borderless Window mode"), -1, &noteBold,
                      Gdiplus::PointF(words, top + scaleF(3)), &accentBrush);
