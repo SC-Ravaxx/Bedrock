@@ -1,4 +1,4 @@
-# Date: 2026-12-24 11:30
+# Date: 2026-12-26 12:01
 # German (Deutsch) - a DRAFT for review, not checked by a native speaker yet.
 # Game names, keys and units stay English; the What's New history stays English (empty lines).
 #
@@ -1065,6 +1065,9 @@ On the list  ×	Auf der Liste  ×
 # src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail
 Add to list	Zur Liste
 
+# src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail
+Esc: Back	Esc: Zurück
+
 # src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail; src/gui/BlueprintsRecipe.cpp  MinerGUI::paintQualityInfo; src/gui/SettingsWindow.cpp  MinerGUI::drawMainSample
 QUALITY	QUALITÄT
 
@@ -1101,6 +1104,9 @@ Snap	Raster
 # src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail
 Slot	Slot
 
+# src/gui/BlueprintsRecipe.cpp  MinerGUI::drawCraftSlot
+Mining locations	Abbauorte
+
 # src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail
 \s  Min quality\s	\s  Min. Qualität\s
 
@@ -1121,6 +1127,9 @@ Any quality accepted	Jede Qualität akzeptiert
 
 # src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail
 Stock	Standard
+
+# src/gui/BlueprintsRecipe.cpp  MinerGUI::drawCraftSlot
+Drag, click a comb tooth or use the arrow keys	Ziehen, auf einen Kammzahn klicken oder Pfeiltasten
 
 # src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail
 Q\s	Q\s
@@ -1151,6 +1160,9 @@ all	alle
 
 # src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail
 1 of\s	1 von\s
+
+# src/gui/BlueprintsRecipe.cpp  MinerGUI::drawCraftDropped
+Contract card	Auftragskarte
 
 # src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail
 RESULT	ERGEBNIS
@@ -1184,6 +1196,9 @@ WEIGHT	GEWICHT
 
 # src/gui/BlueprintsRecipe.cpp  MinerGUI::paintQualityInfo
 VALUES	WERTE
+
+# src/gui/BlueprintsRecipe.cpp  MinerGUI::paintQualityInfo
+RANGE	BEREICH
 
 # src/gui/BlueprintsRecipe.cpp  MinerGUI::paintQualityInfo
 S from 950	S ab 950
@@ -1787,6 +1802,9 @@ What went wrong, or what is missing?	Was ist schiefgelaufen, oder was fehlt?
 NAME	NAME
 
 # src/gui/FeedbackPage.cpp  MinerGUI::drawFeedbackPage
+Optional	Optional
+
+# src/gui/FeedbackPage.cpp  MinerGUI::drawFeedbackPage
 Sent with it	Mitgeschickt
 
 # src/gui/FeedbackPage.cpp  MinerGUI::drawFeedbackPage
@@ -1868,10 +1886,25 @@ UEX unreachable:\s	UEX nicht erreichbar:\s
 aUEC	
 
 # src/gui/GearPage.cpp  MinerGUI::drawGearPage
+Power	Leistung
+
+# src/gui/GearPage.cpp  MinerGUI::drawGearPage
 LESS	WENIGER
+
+# src/gui/ShopsPage.cpp  MinerGUI::drawShopsPage
+{0} FOUND	{0} GEFUNDEN
+
+# src/gui/ShopsPage.cpp  MinerGUI::drawShopsPage
+{0} ITEMS	{0} ARTIKEL
 
 # src/gui/GearPage.cpp  MinerGUI::drawGearPage
 %.0f m	
+
+# src/gui/GearPage.cpp  MinerGUI::drawGearPage
+Slots	Slots
+
+# src/gui/GearPage.cpp  MinerGUI::drawGearPage
+Range	Reichweite
 
 # src/gui/GearPage.cpp  MinerGUI::drawGearPage
 Optimal range	Optimale Reichweite
@@ -2046,9 +2079,6 @@ Not named in game files	In den Spieldateien nicht benannt
 
 # src/gui/GrindList.cpp  MinerGUI::paintGrindList; src/gui/MissionsDatabase.cpp  MinerGUI::paintMissionsDb
 \smissions	\sMissionen
-
-# src/gui/GrindList.cpp  MinerGUI::paintGrindList
-\sat\s	\sbei\s
 
 # src/gui/GrindList.cpp  MinerGUI::paintGrindList
 
@@ -3238,6 +3268,9 @@ By ore	Nach Erz
 # src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
 By place	Nach Ort
 
+# src/gui/OreFinderPaint.cpp  MinerGUI::paintOreList
+Signature	Signatur
+
 # src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
 GROUND	BODEN
 
@@ -3277,6 +3310,18 @@ WHERE TO FIND  ·	FUNDORTE  ·
 
 # src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner; src/gui/OreFinderWindow.cpp  MinerGUI::paintGemMenu
 \splaces	\sOrte
+
+# src/gui/OreFinderPaint.cpp  MinerGUI::paintFindPanel; src/gui/OreFinderPaint.cpp  MinerGUI::paintRockPanel
+Ore	Erz
+
+# src/gui/OreFinderPaint.cpp  MinerGUI::paintFindPanel
+Place	Ort
+
+# src/gui/OreFinderPaint.cpp  MinerGUI::paintFindPanel; src/gui/RefineryWindow.cpp  MinerGUI::paintRefineryStations
+System	System
+
+# src/gui/OreFinderPaint.cpp  MinerGUI::paintFindPanel
+Chance	Chance
 
 
 
@@ -3344,6 +3389,9 @@ Share of rock  ·  Quality	Anteil  ·  Qualität
 
 # src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
 WHERE TO SELL  ·	WO VERKAUFEN  ·
+
+# src/gui/OreFinderPaint.cpp  MinerGUI::paintSellPanel
+Terminal	Terminal
 
 # src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
 Best terminal  ·  aUEC per SCU	Bestes Terminal  ·  aUEC/SCU
@@ -3470,6 +3518,9 @@ PLAYERS SELLING  ·	SPIELER VERKAUFEN  ·
 
 # src/gui/OreFinderWindow.cpp  MinerGUI::paintMarketColumn
 Click a listing to open it on uexcorp.space and message the player	Angebot anklicken, um es auf uexcorp.space zu öffnen und dem Spieler zu schreiben
+
+# src/gui/OreFinderWindow.cpp  MinerGUI::paintMarketColumn
+Sort	Sortierung
 
 # src/gui/OreFinderWindow.cpp  MinerGUI::paintMarketColumn
 Loading listings from uexcorp.space…	Angebote werden von uexcorp.space geladen…
@@ -3628,7 +3679,16 @@ Bedrock · Refinery	Bedrock · Raffinerie
 No work orders yet. Open a refinery's REFINEMENT CENTER while Bedrock is running: the work orders shown there are read from the screen and listed here with output and completion time.	Noch keine Arbeitsaufträge. Das REFINEMENT CENTER einer Raffinerie öffnen, während Bedrock läuft: Die dort angezeigten Arbeitsaufträge werden vom Bildschirm gelesen und hier mit Ertrag und Fertigstellungszeit aufgeführt.
 
 # src/gui/RefineryWindow.cpp  MinerGUI::paintRefineryOrders
+Ready	Fertig
+
+# src/gui/RefineryWindow.cpp  MinerGUI::paintRefineryOrders; src/gui/RefineryWindow.cpp  MinerGUI::paintRefineryOrder
+Running	Läuft
+
+# src/gui/RefineryWindow.cpp  MinerGUI::paintRefineryOrders
 \srunning	\slaufend
+
+# src/gui/RefineryWindow.cpp  MinerGUI::paintRefinery
+\sready	\sfertig
 
 # src/gui/RefineryWindow.cpp  MinerGUI::paintRefineryOrder
 Work order	Arbeitsauftrag
@@ -3654,8 +3714,14 @@ Collected	Abgeholt
 # src/gui/RefineryWindow.cpp  MinerGUI::paintRefineryOrders
 Calendar	Kalender
 
+# src/gui/RefineryWindow.cpp  MinerGUI::paintRefineryOrder
+ready {0}	fertig um {0}
+
 # src/gui/RefineryWindow.cpp  MinerGUI::paintRefineryOrders
 Scan with the phone's camera	Mit der Handykamera scannen
+
+# src/gui/RefineryWindow.cpp  MinerGUI::drawQualityBadge
+Q {0}	
 
 # src/gui/RefineryWindow.cpp  MinerGUI::paintRefineryOrders
 Read at the REFINEMENT CENTER	Am REFINEMENT CENTER gelesen
@@ -3696,6 +3762,9 @@ CARGO	FRACHT
 # src/gui/RefineryWindow.cpp  MinerGUI::paintRefinery
 Clear	Leeren
 
+# src/gui/RefineryWindow.cpp  MinerGUI::paintRefineryCargo
+Material	Material
+
 # src/gui/RefineryWindow.cpp  MinerGUI::paintRefinery
 STATION YIELDS	AUSBEUTE
 
@@ -3710,6 +3779,12 @@ Cheapest	Am günstigsten
 
 # src/gui/RefineryWindow.cpp  MinerGUI::paintRefinery
 \sstations	\sStationen
+
+# src/gui/RefineryWindow.cpp  MinerGUI::paintRefineryStations
+Station	Station
+
+# src/gui/RefineryWindow.cpp  MinerGUI::paintRefineryStations
+Yield	Ausbeute
 
 # src/gui/RefineryWindow.cpp  MinerGUI::paintRefinery
 Just now	Gerade eben
@@ -4799,6 +4874,9 @@ All days	Alle Tage
 # src/gui/WalletPage.cpp  MinerGUI::drawWalletPage
 CHANGES	ÄNDERUNGEN
 
+# src/gui/WalletPage.cpp  MinerGUI::drawWalletChanges
+CHANGE	ÄNDERUNG
+
 # src/gui/WalletPage.cpp  MinerGUI::drawWalletPage
 No change yet	Noch keine Änderung
 
@@ -4914,6 +4992,9 @@ Mostly\s	Meist\s
 
 # src/gui/Wanted.cpp  MinerGUI::rockPartQuality; src/gui/Wanted.cpp  MinerGUI::orderWords
 \sor\s	\soder\s
+
+# src/gui/OreFinderPaint.cpp  MinerGUI::paintRockPanel
+Also secondary ore in {0} rocks	Auch Nebenerz in {0} Brocken
 
 # src/gui/Wanted.cpp  MinerGUI::orderWords
 \sSCU\s	
@@ -5844,7 +5925,7 @@ CRU-L2 is no longer suggested as a way into the Aaron Halo: the game
 has no quantum target there.	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
-Ships	
+Ships	Schiffe
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 Bedrock now sees you board the Golem and the MOLE Teach’s Special.	
@@ -6142,7 +6223,10 @@ name their system, hauling titles show their rank and size, and the ship
 heists in Pyro are listed under Bit Zeros.	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
-Recipes	
+Recipes	Rezepte
+
+# src/gui/BlueprintsList.cpp  MinerGUI::drawCraftRecipes
+Craft time	Herstellzeit
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 247 armor pieces showed a Damage Mitigation bonus of up to +15 % on	
