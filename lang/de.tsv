@@ -3659,28 +3659,19 @@ Reading older game logs  · \s	Ältere Spiel-Logs werden gelesen  · \s
 Bedrock · Refinery	Bedrock · Raffinerie
 
 # src/gui/RefineryWindow.cpp  MinerGUI::paintRefineryOrders
-YOUR WORK ORDERS	EIGENE ARBEITSAUFTRÄGE
-
-# src/gui/RefineryWindow.cpp  MinerGUI::paintRefineryOrders
 No work orders yet. Open a refinery's REFINEMENT CENTER while Bedrock is running: the work orders shown there are read from the screen and listed here with output and completion time.	Noch keine Arbeitsaufträge. Das REFINEMENT CENTER einer Raffinerie öffnen, während Bedrock läuft: Die dort angezeigten Arbeitsaufträge werden vom Bildschirm gelesen und hier mit Ertrag und Fertigstellungszeit aufgeführt.
 
 # src/gui/RefineryWindow.cpp  MinerGUI::paintRefineryOrders
 \srunning	\slaufend
 
-# src/gui/RefineryWindow.cpp  MinerGUI::paintRefineryOrders
-\sdone	\sfertig
+# src/gui/RefineryWindow.cpp  MinerGUI::paintRefineryOrder
+Work order	Arbeitsauftrag
 
-# src/gui/RefineryWindow.cpp  MinerGUI::paintRefineryOrders
-\s  ·  Work order\s	\s  ·  Arbeitsauftrag\s
+# src/gui/RefineryWindow.cpp  MinerGUI::paintRefineryOrder
+since {0}	seit {0}
 
-# src/gui/RefineryWindow.cpp  MinerGUI::paintRefineryOrders
-Complete  ·  Since\s	Fertig  ·  Seit\s
-
-# src/gui/RefineryWindow.cpp  MinerGUI::paintRefineryOrders
+# src/gui/RefineryWindow.cpp  MinerGUI::paintRefineryOrder
 Complete	Fertig
-
-# src/gui/RefineryWindow.cpp  MinerGUI::paintRefineryOrders
-Complete in\s	Fertig in\s
 
 # src/gui/RefineryWindow.cpp  MinerGUI::paintRefineryOrders; src/gui/RefineryWindow.cpp  MinerGUI::paintRefinery
 \saUEC	
@@ -3701,7 +3692,13 @@ Calendar	Kalender
 Scan with the phone's camera	Mit der Handykamera scannen
 
 # src/gui/RefineryWindow.cpp  MinerGUI::paintRefineryOrders
-Read at the REFINEMENT CENTER  ·  Collected orders are removed automatically  ·  "Collected" removes one manually	Am REFINEMENT CENTER gelesen  ·  Abgeholte Aufträge werden automatisch entfernt  ·  „Abgeholt“ entfernt einen manuell
+Read at the REFINEMENT CENTER	Am REFINEMENT CENTER gelesen
+
+# src/gui/RefineryWindow.cpp  MinerGUI::paintRefineryOrders
+Collected orders are removed automatically	Abgeholte Aufträge werden automatisch entfernt
+
+# src/gui/RefineryWindow.cpp  MinerGUI::paintRefineryOrders
+"Collected" removes one manually	„Abgeholt“ entfernt einen manuell
 
 # src/gui/RefineryWindow.cpp  MinerGUI::paintRefinery
 \s  Time ×	\s  Zeit ×
@@ -3713,13 +3710,13 @@ Read at the REFINEMENT CENTER  ·  Collected orders are removed automatically  �
 Share refinery workloads	Raffinerie-Auslastungen teilen
 
 # src/gui/RefineryWindow.cpp  MinerGUI::paintRefinery
-Work orders read at refinery terminals · Output and completion time	An Raffinerie-Terminals gelesene Arbeitsaufträge · Ertrag und Fertigstellungszeit
+Stations sorted by price	Stationen nach Preis sortiert
 
 # src/gui/RefineryWindow.cpp  MinerGUI::paintRefinery
-Tick the cargo, set the amount, select a method · Stations sorted by price	Fracht ankreuzen, Menge festlegen, Methode wählen · Stationen nach Preis sortiert
+Stations sorted by yield	Stationen nach Ausbeute sortiert
 
-# src/gui/RefineryWindow.cpp  MinerGUI::paintRefinery
-Tick the cargo, set the amount, select a method · Stations sorted by yield	Fracht ankreuzen, Menge festlegen, Methode wählen · Stationen nach Ausbeute sortiert
+# src/gui/RefineryWindow.cpp  MinerGUI::paintRefineryMethod
+Tick the cargo, set the amount, select a method	Fracht ankreuzen, Menge festlegen, Methode wählen
 
 # src/gui/RefineryWindow.cpp  MinerGUI::paintRefinery
 Work orders	Arbeitsaufträge
@@ -3732,9 +3729,6 @@ CARGO	FRACHT
 
 # src/gui/RefineryWindow.cpp  MinerGUI::paintRefinery
 Clear	Leeren
-
-# src/gui/RefineryWindow.cpp  MinerGUI::paintRefinery
-Best\s	Beste\s
 
 # src/gui/RefineryWindow.cpp  MinerGUI::paintRefinery
 STATION YIELDS	AUSBEUTE
@@ -3766,11 +3760,14 @@ No station above base yield	Keine Station über der Basisausbeute
 # src/gui/RefineryWindow.cpp  MinerGUI::paintRefinery
 \s+ surcharge	\s+ Aufpreis
 
-# src/gui/RefineryWindow.cpp  MinerGUI::paintRefinery
-\s  ·   Yield only	\s  ·   Nur Ausbeute
+# src/gui/RefineryWindow.cpp  MinerGUI::paintRefineryStations
+Yield only	Nur Ausbeute
 
-# src/gui/RefineryWindow.cpp  MinerGUI::paintRefinery
-Esc: Close  ·  Yields verified against a real work order  ·  Cost and time measured for aluminium, other ores scaled	Esc: Schließen  ·  Ausbeuten an echtem Auftrag geprüft  ·  Kosten und Dauer für Aluminium gemessen, sonst hochgerechnet
+# src/gui/RefineryWindow.cpp  MinerGUI::paintRefineryMethod
+Yields verified against a real work order	Ausbeuten an echtem Auftrag geprüft
+
+# src/gui/RefineryWindow.cpp  MinerGUI::paintRefineryMethod
+Cost and time measured for aluminium, other ores scaled	Kosten und Dauer für Aluminium gemessen, sonst hochgerechnet
 
 # src/gui/RockHeads.cpp  MinerGUI::headPlace
 LEFT	LINKS
