@@ -600,6 +600,15 @@ public:
     // The address a click of the tour's `kind` opens in the browser; none
     // for a click that stays in Bedrock
     static const wchar_t* tourLinkUrl(int kind);
+    // The What's New card's list, every release newest first, as the card draws it (WhatsNew.cpp)
+    struct ReleaseLine {
+        enum Kind { Version, Group, Item, Note, Gap };
+        Kind kind;
+        std::wstring text;    // a Version's number
+        std::wstring date;    // a Version's
+        float gap = 0.0f;     // a Gap's height, px at 100 %
+    };
+    static std::vector<ReleaseLine> releaseNotes();
     // A laser put on a head - by the HUD or picked on the card: the figure a
     // crafted one prints on itself goes aside with the laser that leaves,
     // into `kept`, and comes back with one that returns

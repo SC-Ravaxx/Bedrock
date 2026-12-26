@@ -24,116 +24,17 @@ void MinerGUI::showWhatsNew(bool on) {
     if (hwnd_) InvalidateRect(hwnd_, nullptr, TRUE);
 }
 
-// What changed since the version the player had, said once: the things a
-// player would otherwise have to notice by themselves, in plain words.
-void MinerGUI::drawWhatsNewCard(Gdiplus::Graphics& g, int cw, int ch) {
-    Gdiplus::Font markFont(&markFamily(), scaleF(Type::TITLE), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font groupFont(&textFamily(), scaleF(Type::LABEL), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-    Gdiplus::Font itemFont(&markFamily(), scaleF(Type::STRONG), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font versionFont(&markFamily(), scaleF(Type::STRONG), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font textFont(&textFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font subFont(&textFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::SolidBrush textBrush(COL_TEXT);
-    Gdiplus::SolidBrush dimBrush(COL_TEXT_DIM);
-    Gdiplus::SolidBrush faintBrush(COL_TEXT_FAINT);
-    Gdiplus::StringFormat rightAlign;
-    rightAlign.SetAlignment(Gdiplus::StringAlignmentFar);
-    Gdiplus::StringFormat centred;
-    centred.SetAlignment(Gdiplus::StringAlignmentCenter);
-    centred.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-
-    // what is behind is frosted by the caller before this is drawn
-
-    const float M = (float)scale(MARGIN);
-    // As tall as the window allows, up to a comfortable read; the content
-    // scrolls inside it (see whatsNewScroll_).
-    Gdiplus::RectF card(M - scaleF(6), (float)scale(52), (float)cw - 2 * M + scaleF(12),
-                        (std::min)(scaleF(640), (float)ch - (float)scale(104)));
-    glassSheet(g, card, scaleF(R_CARD), scaleF(18));
-
-    const float left = card.X + scaleF(16);
-    const float right = card.GetRight() - scaleF(16);
-    const float width = right - left;
-
-    // The name and the version stay put; only the list of changes moves
-    g.DrawString(tr(L"What\u2019s new"), -1, &markFont,
-                 Gdiplus::PointF(left, card.Y + scaleF(14)), &textBrush);
-    g.DrawString(tr(L"Click anywhere to close"), -1, &subFont,
-                 Gdiplus::RectF(left, card.Y + scaleF(22), width, scaleF(16)), &rightAlign,
-                 &faintBrush);
-    g.DrawString(fill(tr(L"Version {0}  \u00B7  Changes since your previous version"), {BEDROCK_VERSION_W}).c_str(),
-                 -1, &subFont, Gdiplus::PointF(left, card.Y + scaleF(40)), &dimBrush);
-
-    // ...and the middle, clipped to the card and shifted by the scroll. The
-    // text below is written as though it started at the top; this is what
-    // makes the section that gets added next release cost nothing.
-    const float viewTop = card.Y + scaleF(64);
-    const float viewBottom = card.GetBottom() - scaleF(40);
-    whatsNewView_ = viewBottom - viewTop;
-    whatsNewScroll_ =
-        std::clamp(whatsNewScroll_, 0.0f, (std::max)(0.0f, whatsNewContent_ - whatsNewView_));
-    const Gdiplus::GraphicsState outside = g.Save();
-    g.SetClip(Gdiplus::RectF(card.X, viewTop, card.Width, whatsNewView_));
-    const float top = viewTop - whatsNewScroll_;
-    float y = top;
-
-    // Where there is more beyond an edge of the view, the lines fade as they
-    // come up to it rather than being cut straight through: a line at a time,
-    // each a little fainter the nearer it stands. Measured from the line's
-    // outer edge, so a line has gone altogether before the clip could slice
-    // it; measured from its middle, the half left over shows as a dotted
-    // remnant. Until the list has been measured once there is taken to be
-    // more below.
-    const bool moreAbove = whatsNewScroll_ > 0.5f;
-    const bool moreBelow = whatsNewContent_ <= 0.0f || whatsNewContent_ - whatsNewScroll_ > whatsNewView_ + 1.0f;
-    const float fadeRun = scaleF(40);
-    auto faded = [&](const Gdiplus::Color& c, float lineHeight) {
-        return fadedBy(c, edgeFade(y, lineHeight, viewTop, viewBottom, moreAbove, moreBelow, fadeRun));
-    };
-
+std::vector<MinerGUI::ReleaseLine> MinerGUI::releaseNotes() {
+    std::vector<ReleaseLine> lines;
     // The four kinds of line the list is written from. A release adds
-    // entries; none of this has to change, and the card scrolls. Each
-    // release opens with its number on a capsule, so the eye finds where a
-    // version starts, and a rule that runs across to the date. Only the
-    // version this is gets amber - you are here; a column of amber capsules
-    // would read as chips to press. What changed is in the words' own
-    // colours.
+    // entries; none of this has to change, and the card scrolls.
     auto version = [&](const wchar_t* number, const wchar_t* when) {
-        y += scaleF(6);
-        Gdiplus::RectF w;
-        g.MeasureString(number, -1, &versionFont, Gdiplus::PointF(0, 0), &w);
-        const Gdiplus::RectF pill(left, y, w.Width + scaleF(14), scaleF(22));
-        const bool current = wcscmp(number, BEDROCK_VERSION_W) == 0;
-        fillRoundRect(g, pill, pill.Height / 2.0f,
-                      faded(current ? tint(COL_ACCENT, 38) : tint(COL_TEXT, 14), pill.Height));
-        Gdiplus::SolidBrush ink(faded(current ? COL_ACCENT : COL_TEXT, pill.Height));
-        g.DrawString(number, -1, &versionFont, pill, &centred, &ink);
-        Gdiplus::RectF dateW;
-        g.MeasureString(when, -1, &subFont, Gdiplus::PointF(0, 0), &dateW);
-        Gdiplus::SolidBrush dateBrush(faded(COL_TEXT_FAINT, pill.Height));
-        g.DrawString(when, -1, &subFont, Gdiplus::RectF(left, y + scaleF(4), width, scaleF(16)),
-                     &rightAlign, &dateBrush);
-        Gdiplus::Pen rule(faded(COL_BORDER, pill.Height), 1.0f);
-        const float mid = y + pill.Height / 2.0f;
-        g.DrawLine(&rule, pill.GetRight() + scaleF(10), mid, right - dateW.Width - scaleF(8), mid);
-        y += scaleF(22 + 12);
+        lines.push_back({ReleaseLine::Version, number, when});
     };
-    auto group = [&](const wchar_t* name) {
-        Gdiplus::SolidBrush brush(faded(COL_TEXT_FAINT, scaleF(14)));
-        g.DrawString(name, -1, &groupFont, Gdiplus::PointF(left, y), &brush);
-        y += scaleF(18);
-    };
-    auto item = [&](const wchar_t* name) {
-        Gdiplus::SolidBrush brush(faded(COL_TEXT, scaleF(16)));
-        g.DrawString(name, -1, &itemFont, Gdiplus::PointF(left, y), &brush);
-        y += scaleF(18);
-    };
-    auto note = [&](const wchar_t* line) {
-        Gdiplus::SolidBrush brush(faded(COL_TEXT_DIM, scaleF(15)));
-        g.DrawString(line, -1, &textFont, Gdiplus::PointF(left, y), &brush);
-        y += scaleF(16);
-    };
-    auto gap = [&](float by) { y += scaleF(by); };
+    auto group = [&](const wchar_t* name) { lines.push_back({ReleaseLine::Group, name, {}}); };
+    auto item = [&](const wchar_t* name) { lines.push_back({ReleaseLine::Item, name, {}}); };
+    auto note = [&](const wchar_t* line) { lines.push_back({ReleaseLine::Note, line, {}}); };
+    auto gap = [&](float by) { lines.push_back({ReleaseLine::Gap, {}, {}, by}); };
 
     // No word about the tip jar in the release notes, on purpose: this card is
     // where somebody comes to find out what is new, and an invitation to give,
@@ -1565,6 +1466,122 @@ void MinerGUI::drawWhatsNewCard(Gdiplus::Graphics& g, int cw, int ch) {
     item(tr(L"Location after a restart"));
     note(tr(L"When started mid-session, Bedrock previously did not know the current"));
     note(tr(L"location. It now reads the whole game log, 15 MB in a fifth of a second."));
+
+    return lines;
+}
+
+// What changed since the version the player had, said once: the things a
+// player would otherwise have to notice by themselves, in plain words.
+void MinerGUI::drawWhatsNewCard(Gdiplus::Graphics& g, int cw, int ch) {
+    Gdiplus::Font markFont(&markFamily(), scaleF(Type::TITLE), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font groupFont(&textFamily(), scaleF(Type::LABEL), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+    Gdiplus::Font itemFont(&markFamily(), scaleF(Type::STRONG), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font versionFont(&markFamily(), scaleF(Type::STRONG), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font textFont(&textFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font subFont(&textFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::SolidBrush textBrush(COL_TEXT);
+    Gdiplus::SolidBrush dimBrush(COL_TEXT_DIM);
+    Gdiplus::SolidBrush faintBrush(COL_TEXT_FAINT);
+    Gdiplus::StringFormat rightAlign;
+    rightAlign.SetAlignment(Gdiplus::StringAlignmentFar);
+    Gdiplus::StringFormat centred;
+    centred.SetAlignment(Gdiplus::StringAlignmentCenter);
+    centred.SetLineAlignment(Gdiplus::StringAlignmentCenter);
+
+    // what is behind is frosted by the caller before this is drawn
+
+    const float M = (float)scale(MARGIN);
+    // As tall as the window allows, up to a comfortable read; the content
+    // scrolls inside it (see whatsNewScroll_).
+    Gdiplus::RectF card(M - scaleF(6), (float)scale(52), (float)cw - 2 * M + scaleF(12),
+                        (std::min)(scaleF(640), (float)ch - (float)scale(104)));
+    glassSheet(g, card, scaleF(R_CARD), scaleF(18));
+
+    const float left = card.X + scaleF(16);
+    const float right = card.GetRight() - scaleF(16);
+    const float width = right - left;
+
+    // The name and the version stay put; only the list of changes moves
+    g.DrawString(tr(L"What\u2019s new"), -1, &markFont,
+                 Gdiplus::PointF(left, card.Y + scaleF(14)), &textBrush);
+    g.DrawString(tr(L"Click anywhere to close"), -1, &subFont,
+                 Gdiplus::RectF(left, card.Y + scaleF(22), width, scaleF(16)), &rightAlign,
+                 &faintBrush);
+    g.DrawString(fill(tr(L"Version {0}  \u00B7  Changes since your previous version"), {BEDROCK_VERSION_W}).c_str(),
+                 -1, &subFont, Gdiplus::PointF(left, card.Y + scaleF(40)), &dimBrush);
+
+    // ...and the middle, clipped to the card and shifted by the scroll. The
+    // text below is written as though it started at the top; this is what
+    // makes the section that gets added next release cost nothing.
+    const float viewTop = card.Y + scaleF(64);
+    const float viewBottom = card.GetBottom() - scaleF(40);
+    whatsNewView_ = viewBottom - viewTop;
+    whatsNewScroll_ =
+        std::clamp(whatsNewScroll_, 0.0f, (std::max)(0.0f, whatsNewContent_ - whatsNewView_));
+    const Gdiplus::GraphicsState outside = g.Save();
+    g.SetClip(Gdiplus::RectF(card.X, viewTop, card.Width, whatsNewView_));
+    const float top = viewTop - whatsNewScroll_;
+    float y = top;
+
+    // Where there is more beyond an edge of the view, the lines fade as they
+    // come up to it rather than being cut straight through: a line at a time,
+    // each a little fainter the nearer it stands. Measured from the line's
+    // outer edge, so a line has gone altogether before the clip could slice
+    // it; measured from its middle, the half left over shows as a dotted
+    // remnant. Until the list has been measured once there is taken to be
+    // more below.
+    const bool moreAbove = whatsNewScroll_ > 0.5f;
+    const bool moreBelow = whatsNewContent_ <= 0.0f || whatsNewContent_ - whatsNewScroll_ > whatsNewView_ + 1.0f;
+    const float fadeRun = scaleF(40);
+    auto faded = [&](const Gdiplus::Color& c, float lineHeight) {
+        return fadedBy(c, edgeFade(y, lineHeight, viewTop, viewBottom, moreAbove, moreBelow, fadeRun));
+    };
+
+    // Each release opens with its number on a capsule, so the eye finds where a
+    // version starts, and a rule that runs across to the date. Only the
+    // version this is gets amber - you are here; a column of amber capsules
+    // would read as chips to press. What changed is in the words' own
+    // colours.
+    auto version = [&](const wchar_t* number, const wchar_t* when) {
+        y += scaleF(6);
+        Gdiplus::RectF w;
+        g.MeasureString(number, -1, &versionFont, Gdiplus::PointF(0, 0), &w);
+        const Gdiplus::RectF pill(left, y, w.Width + scaleF(14), scaleF(22));
+        const bool current = wcscmp(number, BEDROCK_VERSION_W) == 0;
+        fillRoundRect(g, pill, pill.Height / 2.0f,
+                      faded(current ? tint(COL_ACCENT, 38) : tint(COL_TEXT, 14), pill.Height));
+        Gdiplus::SolidBrush ink(faded(current ? COL_ACCENT : COL_TEXT, pill.Height));
+        g.DrawString(number, -1, &versionFont, pill, &centred, &ink);
+        Gdiplus::RectF dateW;
+        g.MeasureString(when, -1, &subFont, Gdiplus::PointF(0, 0), &dateW);
+        Gdiplus::SolidBrush dateBrush(faded(COL_TEXT_FAINT, pill.Height));
+        g.DrawString(when, -1, &subFont, Gdiplus::RectF(left, y + scaleF(4), width, scaleF(16)),
+                     &rightAlign, &dateBrush);
+        Gdiplus::Pen rule(faded(COL_BORDER, pill.Height), 1.0f);
+        const float mid = y + pill.Height / 2.0f;
+        g.DrawLine(&rule, pill.GetRight() + scaleF(10), mid, right - dateW.Width - scaleF(8), mid);
+        y += scaleF(22 + 12);
+    };
+    for (const ReleaseLine& line : releaseNotes()) {
+        const wchar_t* words = line.text.c_str();
+        if (line.kind == ReleaseLine::Version) {
+            version(words, line.date.c_str());
+        } else if (line.kind == ReleaseLine::Group) {
+            Gdiplus::SolidBrush brush(faded(COL_TEXT_FAINT, scaleF(14)));
+            g.DrawString(words, -1, &groupFont, Gdiplus::PointF(left, y), &brush);
+            y += scaleF(18);
+        } else if (line.kind == ReleaseLine::Item) {
+            Gdiplus::SolidBrush brush(faded(COL_TEXT, scaleF(16)));
+            g.DrawString(words, -1, &itemFont, Gdiplus::PointF(left, y), &brush);
+            y += scaleF(18);
+        } else if (line.kind == ReleaseLine::Note) {
+            Gdiplus::SolidBrush brush(faded(COL_TEXT_DIM, scaleF(15)));
+            g.DrawString(words, -1, &textFont, Gdiplus::PointF(left, y), &brush);
+            y += scaleF(16);
+        } else {
+            y += scaleF(line.gap);
+        }
+    }
 
     // What the list actually came to. Measured, not declared: the next
     // section somebody adds is carried by this figure without touching it.
