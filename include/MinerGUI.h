@@ -1550,6 +1550,7 @@ public:
     void showKeysForShot(bool on) { showKeys(on); }   // ...and the keys' card, for its windows key
     // Cockpit: cards - a hint of the keys card around the {0} where its key stands (self-test)
     static std::pair<std::wstring, std::wstring> keyLinePieces(const std::wstring& sentence);
+    static std::vector<std::wstring> laserFacts(const std::wstring& stock);   // ...a head's figures, one each
     // Cockpit: cards - what the backup card says came of a press: the state's word, how many files and Blackbox
     // backups, the file, and a line for each thing more (none of it: a refusal, backupNotice_ alone)
     struct BackupOutcome {
@@ -1561,6 +1562,13 @@ public:
                                          const std::wstring& error);
     void backupResultForShot(bool refused);
     Gdiplus::RectF placeInfo_{};   // the places list's info mark
+    Gdiplus::RectF craftInfo_{}, modulesInfo_{};   // ...Edit ship's two
+    // ...and Edit ship's panels, each giving back its foot
+    float drawShipPanel(Gdiplus::Graphics& g, float x, float y, float w);
+    float drawHeadPanel(Gdiplus::Graphics& g, float x, float y, float w, Gdiplus::RectF& laserField);
+    float drawStatsPanel(Gdiplus::Graphics& g, float x, float y, float w);
+    float drawModulesPanel(Gdiplus::Graphics& g, float x, float y, float w, Gdiplus::RectF (&fields)[3]);
+    void pointAtInfoForShot(int which);   // 0 the places list's, 1 the crafted bonus', 2 the modules'
     void scrollKeysForShot(int by) { scrollKeys(by); }   // ...and its list moved, on a window too short for it
     void openUexWelcomeForShot(int step);   // ...and the first start's offer over the main window, the same steps
     // ...and its UEX tab on an ore - or on a ground family, at one of its

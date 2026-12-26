@@ -22,6 +22,15 @@ void checkShipFits(bool& allPassed) {
                            "closes the list and not Bedrock");
     }
 
+    // Edit ship's head panel shows the figures of a head's line one by one
+    {
+        using SCMiner::MinerGUI;
+        const auto three = MinerGUI::laserFacts(L"4,930  \u00B7  30 m  \u00B7  3 slots");
+        allPassed &= check(three == std::vector<std::wstring>{L"4,930", L"30 m", L"3 slots"} &&
+                               MinerGUI::laserFacts(L"4,930") == std::vector<std::wstring>{L"4,930"},
+                           "a laser head's line splits into its power, range and slots");
+    }
+
     // loadout.txt: one [ship] section per fit, the player's own ships.
     // Older files read as fits named after their ship - the one-ship file
     // with no section, and one section per kind of ship - and two

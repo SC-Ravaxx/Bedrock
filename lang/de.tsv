@@ -2473,9 +2473,6 @@ Laser head and modules read from the mining HUD in flight	Laserkopf und Module i
 Select a laser head	Laserkopf wählen
 
 # src/gui/LoadoutCard.cpp  MinerGUI::drawLoadoutCard
-CRAFTED BONUS  · \s	HERSTELLUNGSBONUS  · \s
-
-# src/gui/LoadoutCard.cpp  MinerGUI::drawLoadoutCard
 CRAFTED BONUS	HERSTELLUNGSBONUS
 
 # src/gui/LoadoutCard.cpp  MinerGUI::drawLoadoutCard
@@ -2486,9 +2483,6 @@ Second value shown on the item:	Zweiter Wert am Gegenstand:
 
 # src/gui/LoadoutCard.cpp  MinerGUI::drawLoadoutCard
 Leave at 0 for a stock laser head	Bei 0 lassen für einen Standard-Laserkopf
-
-# src/gui/LoadoutCard.cpp  MinerGUI::drawLoadoutCard
-LASER STATS  · \s	LASERWERTE  · \s
 
 # src/gui/LoadoutCard.cpp  MinerGUI::drawLoadoutCard
 LASER STATS	LASERWERTE
