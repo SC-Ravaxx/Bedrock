@@ -45,4 +45,10 @@ inline int stationRowsFit(float pageH, float rowsTop, float rowH, float foot) {
     return (std::max)(0, (int)((pageH - foot - rowsTop) / rowH));
 }
 
+// The right edge of the System column: `least` left of the Yield column's, further where a language's word over
+// Yield is wider, so that `gap` stays between the two labels
+inline float systemColumnRight(float yieldRight, float yieldLabelWidth, float least, float gap) {
+    return yieldRight - (std::max)(least, yieldLabelWidth + gap);
+}
+
 }  // namespace SCMiner::refineryview

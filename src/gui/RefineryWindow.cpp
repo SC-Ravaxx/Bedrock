@@ -1024,7 +1024,9 @@ void MinerGUI::paintRefineryStations(Gdiplus::Graphics& g, int cw, int ch) {
         K::text(g, px, order.box.X - scaleF(10), top + scaleF(21), scope, K::Style::Count, COL_TEXT_DIM,
                 K::Align::Right);
     }
-    const float systemRight = cargo ? right - scaleF(44) : right;
+    const float yieldLabel = K::textWidth(g, px, K::caps(tr(L"Yield")), K::Style::Label);
+    const float systemRight =
+        cargo ? refineryview::systemColumnRight(right, yieldLabel, scaleF(44), scaleF(12)) : right;
     std::vector<K::Column> columns = {{left, tr(L"Station")}};
     if (all) columns.push_back({systemRight, tr(L"System"), K::Align::Right});
     if (cargo) columns.push_back({right, tr(L"Yield"), K::Align::Right});

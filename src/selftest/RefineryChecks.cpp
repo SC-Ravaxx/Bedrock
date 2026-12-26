@@ -1080,6 +1080,10 @@ void checkRefineryWindow(bool& allPassed) {
     allPassed &= check(V::stationRowsFit(800.0f, 202.0f, 33.0f, 28.0f) == 17 &&
                            V::stationRowsFit(200.0f, 202.0f, 33.0f, 28.0f) == 0,
                        "...and seventeen station rows fit its page");
+    // "YIELD" keeps the System column 44 px off; a word 50 px wide over Yield pushes it 62 px off
+    allPassed &= check(V::systemColumnRight(500.0f, 30.0f, 44.0f, 12.0f) == 456.0f &&
+                           V::systemColumnRight(500.0f, 50.0f, 44.0f, 12.0f) == 438.0f,
+                       "...and the System column steps aside for a wider word over Yield");
 }
 
 }  // namespace selftest_detail
