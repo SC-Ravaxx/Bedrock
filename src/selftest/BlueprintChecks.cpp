@@ -1564,6 +1564,9 @@ void checkGrindRowWords(bool& allPassed) {
                            G::alsoPaysWords(4) == L"also pays 4 more sets",
                        "...one mission says whether it can be taken, unknown ranks say nothing, and what else a run "
                        "pays into is counted");
+    allPassed &= check(G::scrollShowing(0, 5, 48, 300, 500) == 5 && G::scrollShowing(0, 4, 48, 300, 500) == 0 &&
+                           G::scrollShowing(3, 3, 48, 900, 500) == 3 && G::scrollShowing(5, 2, 48, 900, 500) == 5,
+                       "a row opened too far down to show whole comes up to the top of the list");
 }
 
 }  // namespace selftest_detail

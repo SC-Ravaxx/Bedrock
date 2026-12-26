@@ -405,6 +405,11 @@ void MinerGUI::paintGrindList(Gdiplus::Graphics& g, int cw, int ch) {
     const bool openShown = grindOpen_ >= grindScroll_ && grindOpen_ < (int)sets.size();
     const float detailsH = openShown ? drawGrindDetails(g, sets[(size_t)grindOpen_], inLeft, inRight, 0, false) : 0.0f;
     auto heightOf = [&](int i) { return i == grindOpen_ ? rowStep + detailsH : rowStep; };
+    // a set just opened that would not fit under the rows above it comes up to the top
+    if (grindBringOpen_ && openShown) {
+        grindScroll_ = scrollShowing(grindScroll_, grindOpen_, rowStep, rowStep + detailsH, rowsEnd - rowsTop);
+    }
+    grindBringOpen_ = false;
 
     // the rows that fit whole; a first one too tall for the panel is cut at its end
     int drawn = 0;

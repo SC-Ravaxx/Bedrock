@@ -3012,6 +3012,7 @@ private:
     int grindSystem_ = 0;      // 0 where the log says I am, 1 Stanton, 2 Pyro, 3 Nyx, 4 everywhere
     int grindScroll_ = 0;      // first set shown
     int grindOpen_ = -1;       // the set unfolded, -1 none
+    bool grindBringOpen_ = false;   // a set just opened: up to the top if it does not fit below
     POINT hoverGrind_ = {-1, -1};
     // 1 system chip, 2 a set, 3 the notice, 4 the finder, 5 a set the same
     // runs pay into, 6 a rank picked, 7 "Open to me", 8 back to the logs,
@@ -3123,6 +3124,9 @@ public:
     };
     static GrindWords grindWords(int rungs, const std::wstring& low, const std::wstring& high, int open, bool later);
     static std::wstring alsoPaysWords(int sets);
+    // Where a list of rows `step` high scrolls to when its row `open` was just opened: that row first where it does
+    // not fit, `openHeight` high, under those above it in `room`
+    static int scrollShowing(int scroll, int open, float step, float openHeight, float room);
 private:
     // The Cockpit look of the planner's list (GrindList.cpp): a row's two lines, the open row's content, the note
     // behind REPEATS' info mark

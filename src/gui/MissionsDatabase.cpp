@@ -134,6 +134,10 @@ void MinerGUI::closeListPanel(Gdiplus::Graphics& g, float s, const Gdiplus::Rect
     K::panel(g, s, r.X, r.Y, r.Width, r.Height, Gdiplus::Color(0, 0, 0, 0));
 }
 
+int MinerGUI::scrollShowing(int scroll, int open, float step, float openHeight, float room) {
+    return open > scroll && (float)(open - scroll) * step + openHeight > room ? open : scroll;
+}
+
 void MinerGUI::showMissions(int tab) {
     missionsTab_ = std::clamp(tab, 0, 1);
     grindTyping_ = false;
@@ -649,10 +653,7 @@ void MinerGUI::paintMissionsDb(Gdiplus::Graphics& g, int cw, int ch) {
     const float rowsEnd = listEnd - scaleF(4);        // ...and under the last row the panel's own 4 px
     const float cardIn = (DB_ROW + 8) * s;            // row top to the open row's card
     const float openH = cardIn + openBody + scaleF(10);
-    if (dbBringOpen_ && openShown && openAt > dbScroll_) {
-        const float openTop = rowsTop + (float)(openAt - dbScroll_) * rowStep;
-        if (openTop + openH > rowsEnd) dbScroll_ = openAt;
-    }
+    if (dbBringOpen_ && openShown) dbScroll_ = scrollShowing(dbScroll_, openAt, rowStep, openH, rowsEnd - rowsTop);
     dbBringOpen_ = false;
 
     // how many rows the panel holds and how far down they reach: an open one

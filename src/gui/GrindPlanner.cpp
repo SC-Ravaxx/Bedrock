@@ -740,6 +740,7 @@ LRESULT MinerGUI::handleGrindMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
                     grindOpen_ = -1;
                 } else if (hit.kind == 2) {
                     grindOpen_ = (grindOpen_ == hit.value) ? -1 : hit.value;
+                    grindBringOpen_ = grindOpen_ >= 0;
                 } else if (hit.kind == 5) {
                     openGrindForSet(hit.value);
                 } else if (hit.kind == 6 || hit.kind == 8) {
