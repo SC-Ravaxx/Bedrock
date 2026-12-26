@@ -3895,6 +3895,30 @@ private:
     bool startTypedNote();
     void startNaming(int mode, const std::wstring& initial);
     void commitNaming();
+    // ---- Cockpit: the notes window ----
+public:
+    // A translated line's words without the separators at its ends ("  ·  unsaved" -> "unsaved")
+    static std::wstring noteBare(const std::wstring& words);
+    struct NotePanel { float top = 0, height = 0; };
+    // The left column's panels, one a folder, by the rows each shows (0: shut or empty)
+    static std::vector<NotePanel> noteTreeLayout(const std::vector<int>& rows, float s);
+    static float noteScrolled(float scroll, float content, float view);   // kept inside what there is
+    // ...moved as little as it takes for `height` from `top` to be seen
+    static float noteRevealed(float scroll, float top, float height, float view);
+
+private:
+    void drawNoteTree(Gdiplus::Graphics& g, float top, float bottom);
+    void drawNoteFolder(Gdiplus::Graphics& g, int folder, float y, float h);
+    void drawNoteTrash(Gdiplus::Graphics& g, float y, float h, const Gdiplus::RectF& view);
+    Gdiplus::RectF drawNoteDanger(Gdiplus::Graphics& g, float xr, float mid, const std::wstring& word);
+    void noteHit(const Gdiplus::RectF& r, int kind, int value);
+    int noteHitAt(const POINT& at) const;
+    void trackNoteHover(HWND hwnd, LPARAM lParam);
+    bool scrollNotesTree(const MSG& msg);
+    float noteScroll_ = 0;
+    bool noteReveal_ = false;      // the picked folder or note is to be brought into view
+    Gdiplus::RectF noteColumn_;    // what of the left column scrolls
+    POINT hoverNotes_ = {-1, -1};
     static LRESULT CALLBACK NotesProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
     LRESULT handleNotesMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
     static std::string fromW(const std::wstring& s);

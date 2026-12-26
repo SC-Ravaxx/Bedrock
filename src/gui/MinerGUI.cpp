@@ -561,6 +561,7 @@ bool MinerGUI::processMessages() {
                 continue;
             }
         }
+        if (scrollNotesTree(msg)) continue;
         if (msg.message == WM_KEYDOWN && notesEdit_ && msg.hwnd == notesEdit_ && suggesting()) {
             if (msg.wParam == VK_RETURN) {
                 acceptSuggestion();
