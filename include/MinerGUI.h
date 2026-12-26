@@ -3018,6 +3018,26 @@ private:
     bool refineryQrReveal_ = false;
     std::function<void(const RefineryOrder&)> onRefineryOrderDone_;
     void paintRefineryOrders(Gdiplus::Graphics& g, int cw, int ch, float top);
+    // ---- Refinery Cockpit: the window's parts (RefineryWindow.cpp) ----
+    // a card shown while the pointer is on `over` (no lines: none there)
+    struct RefNote { Gdiplus::RectF over; std::vector<std::wstring> lines; };
+    std::vector<RefNote> refNotes_;
+    Gdiplus::RectF refineryMethodField_;   // the method's dropdown, its list hangs under it
+    float refineryOrderHeight(const RefineryOrder& o, long long now) const;
+    void paintRefineryOrder(Gdiplus::Graphics& g, int index, const Gdiplus::RectF& card, float qualityX, float qrSide,
+                            int qrModule, int qrQuiet);
+    void paintRefineryMethod(Gdiplus::Graphics& g, int cw);
+    void paintRefineryCargo(Gdiplus::Graphics& g, int ch);
+    void paintRefineryAmount(Gdiplus::Graphics& g, int material, float xr, float y, float rowH);
+    void paintRefineryStations(Gdiplus::Graphics& g, int cw, int ch);
+    void paintRefineryMethodList(Gdiplus::Graphics& lg, Gdiplus::Bitmap& page, int cw, int ch);
+    void paintRefineryNote(Gdiplus::Graphics& g, int cw, int ch);
+    void drawRefineryBestOres(Gdiplus::Graphics& g, int station, float x, float base, float right);
+    void drawWorkloadRun(Gdiplus::Graphics& g, float x, float base, float right, const RefineryWorkload& w, int step);
+    void drawQualityBadge(Gdiplus::Graphics& g, int quality, float x, float base);
+    void drawOreDot(Gdiplus::Graphics& g, const std::string& material, float cx, float cy, float r);
+    Gdiplus::RectF drawRefineryInfo(Gdiplus::Graphics& g, float cx, float cy);
+    void drawRefineryShowing(Gdiplus::Graphics& g, int first, int shown, float xr, float base);
     // The finished ones, shown as a badge on the main window's Refinery
     // button; counted again every quarter minute while one is still running
     int refineryDoneCount() const;

@@ -155,13 +155,38 @@ void ShotRun::shootRefinery() {
         gui.setRefineryOrders(orders);
         pump();
         shoot(gui.refineryHandle(), "refinery_orders.png", true);
+        // ...the cards the pointer opens: what the info mark holds and what a ready order keeps behind its panel,
+        // at places of the 760 px page
+        {
+            RECT rc{};
+            GetClientRect(gui.refineryHandle(), &rc);
+            const float s = rc.right / 760.0f;
+            const struct { const char* picture; float x, y; } rests[] = {{"refinery_orders_info.png", 736, 109},
+                                                                        {"refinery_orders_hover.png", 420, 175}};
+            for (const auto& rest : rests) {
+                SendMessageW(gui.refineryHandle(), WM_MOUSEMOVE, 0, MAKELPARAM((int)(rest.x * s), (int)(rest.y * s)));
+                pump();
+                shoot(gui.refineryHandle(), rest.picture, true);
+            }
+            SendMessageW(gui.refineryHandle(), WM_MOUSELEAVE, 0, 0);
+            pump();
+        }
         // ...the calendar code of a running one unfolded for the phone, by
         // clicks on the buttons: the one at Levski, then the one at Checkmate,
-        // which folds the first - one at a time - and once more, which folds it
+        // which folds the first - one at a time - and once more, which folds it.
+        // A panel pushed off the page is wheeled to first.
+        auto openWheeled = [&](int index) {
+            for (int notch = 0; notch < 4; notch++) {
+                if (gui.openRefineryCalendarForShot(index)) return true;
+                SendMessageW(gui.refineryHandle(), WM_MOUSEWHEEL, MAKEWPARAM(0, (WORD)(-WHEEL_DELTA)), 0);
+                pump();
+            }
+            return false;
+        };
         {
             const bool first = gui.openRefineryCalendarForShot(1);
             pump();
-            const bool second = gui.openRefineryCalendarForShot(2);
+            const bool second = openWheeled(2);
             pump();
             if (second) shoot(gui.refineryHandle(), "refinery_orders_qr.png", true);
             const bool folded = !gui.openRefineryCalendarForShot(2);
@@ -279,7 +304,7 @@ void ShotRun::shootRefinery() {
             gui.setRefineryOrders(many);
             pump();
             shoot(gui.refineryHandle(), "refinery_orders_parts.png", true);
-            const bool unfolded = gui.openRefineryCalendarForShot(3);
+            const bool unfolded = openWheeled(3);
             pump();
             if (unfolded) shoot(gui.refineryHandle(), "refinery_orders_parts_qr.png", true);
             gui.openRefineryCalendarForShot(3);

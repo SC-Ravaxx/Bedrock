@@ -142,6 +142,7 @@ int runSelfTest() {
     checkReportAndWhereToFind(allPassed, analyzer);
     checkOreFinderPage(allPassed);
     checkRefineryTables(allPassed);
+    checkRefineryWindow(allPassed);
     checkPhone(allPassed);
     checkHdrToneCurve(allPassed);
     checkDuplicationRetry(allPassed);
