@@ -151,7 +151,8 @@ float MinerGUI::drawShipPanel(Gdiplus::Graphics& g, float x, float y, float w) {
     const float h = band + (tiles ? scaleF(SHIP_TILES) : 0.0f);
 
     K::panel(g, px, x, y, w, h);
-    K::panelHead(g, px, x, y, w, K::Icon::Ship, L"", {.rule = tiles || kindBelow});
+    K::panelHead(g, px, x, y, w, K::Icon::Ship, L"", {.rule = tiles && !kindBelow});
+    if (tiles && kindBelow) K::rowRule(g, px, x, y + band - 1, w);
 
     // the way out, top right: quiet until the pointer is on it
     if (isHot(hoverMain_, close)) fillRoundRect(g, close, scaleF(12), COL_HOVER);
@@ -247,11 +248,11 @@ float MinerGUI::drawShipPanel(Gdiplus::Graphics& g, float x, float y, float w) {
             // so this is where the player says which laser the left arm carries - the
             // two have to agree or neither means anything.
             K::text(g, px, tx + scaleF(12), tab.Y + scaleF(16), K::caps(headPlace((int)i)), K::Style::Label,
-                    here ? COL_ACCENT : COL_TEXT_DIM);
+                    here ? COL_ACCENT : COL_TEXT_FAINT);
             if (const MiningLaser* l = heads_[i].laser) {
                 K::text(g, px, tx + scaleF(12), tab.Y + scaleF(32),
                         K::cut(g, px, laserShortName(*l), K::Style::Body, tileW - scaleF(20)), K::Style::Body,
-                        here ? COL_TEXT : COL_TEXT_FAINT);
+                        here ? COL_TEXT : COL_TEXT_DIM);
             }
             loadoutHits_.push_back({tab, 5, (int)i});
             tx += tileW + gap;
@@ -856,11 +857,22 @@ void MinerGUI::drawPlacePicker(Gdiplus::Graphics& g, int cw, int ch) {
 
     // the columns, each system's name and count over its first, a rule between
     // the systems - the amber is left for the place that is picked
-    const float colW = (right - left) / (float)(columns.empty() ? 1 : columns.size());
+    std::vector<float> widest;
+    float spare = right - left;
+    for (const Column& column : columns) {
+        float wide = 0;
+        for (const GamePlace* pl : column.rows) {
+            wide = (std::max)(wide, K::textWidth(g, px, toW(pl->name), K::Style::Body));
+        }
+        widest.push_back(wide);
+        spare -= wide;
+    }
+    const float share = spare / (float)(columns.empty() ? 1 : columns.size());
     const float namesY = card.Y + namesTop;
+    float cx = left;
     for (size_t c = 0; c < columns.size(); c++) {
         const Column& column = columns[c];
-        const float cx = left + colW * (float)c;
+        const float colW = widest[c] + share;
         if (column.count > 0) {
             K::groupLabel(g, px, cx, follow.GetBottom() + scaleF(19), toW(column.system), column.count);
             if (c > 0) {
@@ -879,11 +891,11 @@ void MinerGUI::drawPlacePicker(Gdiplus::Graphics& g, int cw, int ch) {
             } else if (isHot(hoverMain_, row)) {
                 K::rowGround(g, px, row.X, row.Y, row.Width, row.Height, K::RowKind::Hovered);
             }
-            K::text(g, px, cx, cy + scaleF(15), K::cut(g, px, toW(pl->name), K::Style::Body, colW - scaleF(12)),
-                    K::Style::Body, chosen ? COL_ACCENT : COL_TEXT);
+            K::text(g, px, cx, cy + scaleF(15), toW(pl->name), K::Style::Body, chosen ? COL_ACCENT : COL_TEXT);
             placeHits_.push_back({row, pl->name});
             cy += rowH;
         }
+        cx += colW;
     }
     if (!phonePainting_ && isHot(hoverMain_, placeInfo_)) {
         drawInfoCard(g, px, placeInfo_, {tr(L"Accurate unless the log cannot identify the location")}, (float)cw - M);
@@ -891,9 +903,13 @@ void MinerGUI::drawPlacePicker(Gdiplus::Graphics& g, int cw, int ch) {
 }
 
 void MinerGUI::pointAtInfoForShot(int which) {
-    const Gdiplus::RectF& mark = which == 0 ? placeInfo_ : which == 1 ? craftInfo_ : modulesInfo_;
-    SendMessageW(hwnd_, WM_MOUSEMOVE, 0,
-                 MAKELPARAM((int)(mark.X + mark.Width / 2), (int)(mark.Y + mark.Height / 2)));
+    Gdiplus::RectF mark = which == 0 ? placeInfo_ : which == 1 ? craftInfo_ : modulesInfo_;
+    for (const LoadoutHit& hit : loadoutHits_) {
+        if (which == 3 && hit.kind == 9 && hit.value == 0) mark = hit.rect;
+    }
+    const LPARAM at = MAKELPARAM(railWidth() + (int)(mark.X + mark.Width / 2), (int)(mark.Y + mark.Height / 2));
+    SendMessageW(hwnd_, WM_MOUSEMOVE, 0, at);
+    if (which == 3) SendMessageW(hwnd_, WM_LBUTTONDOWN, 0, at);
 }
 
 void MinerGUI::setPlacePickerOpen(bool open) {
