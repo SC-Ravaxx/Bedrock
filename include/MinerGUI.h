@@ -301,6 +301,14 @@ public:
     // Cockpit: Community and Datarunner - the rules their pages lay out by.
     // The names of the Discord card's channel line, split at its middle dots
     static std::vector<std::wstring> channelNames(const std::wstring& line);
+    // A crew's panel: its baselines, its buttons' middle and its height under
+    // its top, px at 100 %, by how many rows each part takes
+    struct CrewPlaces {
+        float name = 0, facts = 0, text = 0, status = 0, buttons = 0, height = 0;
+    };
+    static CrewPlaces crewPlaces(bool named, bool own, int factRows, int textRows, int statusRows);
+    // Which row each fact stands in where the next does not fit `room`
+    static std::vector<int> wrappedRows(const std::vector<float>& widths, float gap, float room);
     // The foot's words for the Datarunner: while a terminal is read, the
     // rows in the picture of the list being read, out of the list's length
     // where it is known (0 not) - none of it read, as many pictures waiting

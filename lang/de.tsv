@@ -1330,7 +1330,6 @@ In Bedrock and #crew-finder	In Bedrock und #crew-finder
 Link your account to get a voice channel	Konto verknüpfen, um einen Sprachkanal zu bekommen
 
 # src/gui/CommunityPage.cpp  MinerGUI::drawCrews
-LISTED	GELISTET
 
 # src/gui/CommunityPage.cpp  MinerGUI::drawCrews
 Join voice	Sprachkanal beitreten
