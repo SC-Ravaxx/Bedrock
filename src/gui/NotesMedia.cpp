@@ -231,6 +231,7 @@ constexpr float MEDIA_BUTTONS = 57.0f;     // the two buttons' middle
 constexpr float MEDIA_BUTTON_W = 88.0f;    // each of them, while its word fits
 constexpr float MEDIA_HINT = 87.0f;        // the hint's first baseline ...
 constexpr float MEDIA_LINE = 15.0f;        // ...and the step to its next
+constexpr float MEDIA_HINT_ROOM = 156.0f;  // its width: the sheet keeps "Snipping Tool" together
 constexpr float MEDIA_RULE = 116.0f;       // the line under a two-line hint
 
 // The x that takes a picture out of its note: 8 px, today's glyph (mockup cand_remove)
@@ -296,7 +297,7 @@ void MinerGUI::drawMediaRail(Gdiplus::Graphics& g, float x, float top, float bot
     const Gdiplus::Font small_ = K::font(K::Style::Small, px);
     const std::vector<std::wstring> hint = fittedRows(fitLines(
         g, mediaNotice_.empty() ? std::wstring(tr(L"Ctrl+V pastes from the Snipping Tool")) : mediaNotice_, small_,
-        w - 2 * pad));
+        MEDIA_HINT_ROOM * px));
     float base = top + MEDIA_HINT * px;
     for (const std::wstring& line : hint) {
         K::text(g, px, x + pad, base, line, K::Style::Small, mediaNotice_.empty() ? COL_TEXT_DIM : COL_ACCENT);

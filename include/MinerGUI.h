@@ -3900,6 +3900,11 @@ public:
     // A translated line's words without the separators at its ends ("  ·  unsaved" -> "unsaved")
     static std::wstring noteBare(const std::wstring& words);
     static std::vector<std::wstring> noteParts(const std::wstring& line);   // ...what stands between its dots
+    // --screenshot only: the info card under its mark; the first folder picked, its delete armed; the left column
+    // moved by `by`
+    void noteInfoForShot(bool on);
+    void pickNoteFolderForShot();
+    void scrollNotesForShot(float by);
     // How the last import left the foot: result, note and reason, apart (self-test)
     std::wstring noteSaidForCheck() const { return noteNoticeHead_ + L"|" + noteNoticeName_ + L"|" + noteNotice_; }
     struct NotePanel { float top = 0, height = 0; };

@@ -65,6 +65,7 @@ struct ShotRun {
     void shootBlueprints();                    // ShotsBlueprints.cpp
     void shootGrindPlanner();                  // ShotsBlueprints.cpp
     void shootNotes();                         // ShotsNotes.cpp
+    void shootNotesStates();                   // ShotsNotes.cpp
 };
 
 // A tool window's client on a 1080 px screen at 125 %: 1001 px under its

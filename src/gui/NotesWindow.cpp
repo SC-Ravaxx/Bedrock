@@ -398,7 +398,7 @@ void MinerGUI::drawNoteTree(Gdiplus::Graphics& g, float top, float bottom) {
     const std::vector<NotePanel> panels = noteTreeLayout(rows, px);
     const float foldersEnd = panels.empty() ? 0.0f : panels.back().top + panels.back().height + NOTE_PANEL_GAP * px;
     const float trashH = notePanelHeight(trashOpen_ ? (int)trashList_.size() : 0, px);
-    const float view = trashOpen_ ? bottom - top : bottom - top - trashH - NOTE_PANEL_GAP * px;
+    const float view = (std::max)(0.0f, trashOpen_ ? bottom - top : bottom - top - trashH - NOTE_PANEL_GAP * px);
     const float content = trashOpen_ ? foldersEnd + trashH : foldersEnd - NOTE_PANEL_GAP * px;
     if (noteReveal_ && noteFolder_ >= 0 && noteFolder_ < (int)panels.size()) {
         const bool row = noteIndex_ >= 0 && rows[noteFolder_] > 0;
@@ -588,8 +588,6 @@ void MinerGUI::drawNotes(Gdiplus::Graphics& g, int cw, int ch) {
     Gdiplus::SolidBrush dimBrush(COL_TEXT_DIM);
     Gdiplus::SolidBrush faintBrush(COL_TEXT_FAINT);
     Gdiplus::SolidBrush accentBrush(COL_ACCENT);
-    Gdiplus::StringFormat rightAlign;
-    rightAlign.SetAlignment(Gdiplus::StringAlignmentFar);
 
     const float M = (float)scale(MARGIN);
     const float leftW = (float)scale(NOTES_TREE_WIDTH);
@@ -901,6 +899,26 @@ void MinerGUI::drawNoteResult(Gdiplus::Graphics& g, int cw, int ch) {
     words(noteNotice_, COL_TEXT_DIM);
 }
 
+void MinerGUI::noteInfoForShot(bool on) {
+    hoverNotes_ = on ? POINT{(LONG)(noteInfo_.X + noteInfo_.Width / 2), (LONG)(noteInfo_.Y + noteInfo_.Height / 2)}
+                     : POINT{-1, -1};
+    if (notes_) InvalidateRect(notes_, nullptr, TRUE);
+}
+
+void MinerGUI::pickNoteFolderForShot() {
+    nameMode_ = 0;
+    ShowWindow(notesName_, SW_HIDE);
+    clearNoteNotice();
+    openNote(book_.folders().empty() ? -1 : 0, -1);
+    confirmDelete_ = 2;
+}
+
+void MinerGUI::scrollNotesForShot(float by) {
+    confirmDelete_ = 0;
+    noteScroll_ += by;
+    if (notes_) InvalidateRect(notes_, nullptr, TRUE);
+}
+
 LRESULT MinerGUI::handleNotesMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
     switch (uMsg) {
         case WM_PAINT: {
@@ -1102,6 +1120,8 @@ LRESULT MinerGUI::handleNotesMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
                     if (noteIndex_ >= 0) exportNotes(noteFolder_, noteIndex_);
                 } else if (hit.kind == 10) {
                     trashOpen_ = !trashOpen_;
+                    // opened after the folders, it may start under a full column: go to it
+                    if (trashOpen_) noteScroll_ = FLT_MAX;
                 } else if (hit.kind == 11) {
                     if (hit.value >= 0 && hit.value < (int)trashList_.size()) {
                         saveNote();
@@ -1110,6 +1130,7 @@ LRESULT MinerGUI::handleNotesMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
                         noteFolder_ = (std::min)(noteFolder_, (int)book_.folders().size() - 1);
                         noteIndex_ = -1;
                         openNote(noteFolder_, -1);
+                        noteReveal_ = false;   // the trash stays in view for the next one
                     }
                 } else if (hit.kind == 7) {
                     if (noteFolder_ >= 0) {
