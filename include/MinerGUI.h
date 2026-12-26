@@ -3124,6 +3124,8 @@ private:
     void paintMissionsHead(Gdiplus::Graphics& g, int cw, const std::wstring& sub);
     // ...the Database tab (src/gui/MissionsDatabase.cpp)
     void paintMissionsDb(Gdiplus::Graphics& g, int cw, int ch);
+    // The Cockpit look of both lists: after the rows, the panel's cut corner and outline over them
+    static void closeListPanel(Gdiplus::Graphics& g, float s, const Gdiplus::RectF& frame);
     bool missionsDbClick(const GrindHit& hit);
     bool missionsDbKey(WPARAM key);
     int missionsTab_ = 0;          // 0 Database, 1 Grind Planner

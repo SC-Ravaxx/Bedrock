@@ -1,7 +1,7 @@
 // The Missions window (the grind window, see GrindPlanner.cpp): its head on
 // both tabs, and the Database tab - every mission of the game files, with or
 // without blueprints (MissionBook.h). The Grind Planner tab is GrindList.cpp.
-#include "GuiInternal.h"
+#include "Cockpit.h"
 #include "Lang.h"
 #include "MissionBook.h"
 
@@ -12,7 +12,15 @@
 
 namespace SCMiner {
 
+namespace K = cockpit;
+
 namespace {
+
+// The list as a panel (missions_cockpit.png), px at 100 %: a row of two lines and their baselines, the columns of the
+// second line from the row's left, and the others from its right
+constexpr float DB_ROW = 42.0f, DB_LINE_1 = 19.0f, DB_LINE_2 = 36.0f;
+constexpr float DB_TYPE_X = 182.0f, DB_LIGHT_X = 280.0f, DB_FACT_GAP = 16.0f;
+constexpr float DB_RANK_R = 466.0f, DB_GAIN_R = 270.0f, DB_BLUEPRINTS_R = 160.0f, DB_WHERE_W = 150.0f;
 
 // 12,600 - as the game writes reputation
 std::wstring groupedNumber(long long v) {
@@ -53,7 +61,78 @@ std::wstring awardsText(int contract) {
     return out;
 }
 
+// A mission's two lines from `top`: its name, rank, standing, recipes and places, and under them the outfit, the tab,
+// the game's word for an unlawful one, the other ladders and Pyro's regions. `left` and `right` are the columns' ends.
+void drawDbRow(Gdiplus::Graphics& g, float s, const MissionEntry& e, float left, float right, float top, bool open) {
+    const float line1 = top + DB_LINE_1 * s, line2 = top + DB_LINE_2 * s;
+    const float rankX = right - DB_RANK_R * s, gainRight = right - DB_GAIN_R * s;
+    const float bpRight = right - DB_BLUEPRINTS_R * s, whereW = DB_WHERE_W * s;
+    const Gdiplus::Color faint = COL_TEXT_FAINT;
+
+    K::text(g, s, left, line1, K::cut(g, s, fillSlots(toW(e.title)), K::Style::Strong, rankX - 24 * s - left),
+            K::Style::Strong, open ? COL_ACCENT : COL_TEXT);
+    // each part in its column, or a gap behind the one before where that runs long
+    float end = left;
+    auto next = [&](float column) { return (std::max)(left + column * s, end + DB_FACT_GAP * s); };
+    if (!e.contractor.empty()) {
+        end = K::iconValue(g, s, left, line2, K::Icon::Shield, toW(e.contractor), COL_TEXT_DIM, K::Style::Small, &faint);
+    }
+    if (!e.type.empty()) {
+        end = K::iconValue(g, s, next(DB_TYPE_X), line2, K::Icon::Tag, toW(e.type), COL_TEXT_DIM, K::Style::Small, &faint);
+    }
+    if (e.legal & 2) {
+        end = K::stateLight(g, s, next(DB_LIGHT_X), line2, e.legal == 3 ? tr(L"Partly unverified") : tr(L"Unverified"),
+                            COL_RED, K::Align::Left);
+    }
+
+    const std::wstring rank = toW(MissionBook::rankName(e.lowest));
+    K::text(g, s, rankX, line1,
+            K::cut(g, s, rank.empty() ? std::wstring(tr(L"Any")) : rank, K::Style::Body, gainRight - 58 * s - rankX),
+            K::Style::Body, rank.empty() ? COL_TEXT_DIM : COL_TEXT);
+    // STANDING: what one run adds on its ladder, other ladders under it
+    if (e.gainLadder >= 0) {
+        K::text(g, s, gainRight, line1, gainText(e.gainLow, e.gainHigh), K::Style::Number, COL_TEXT, K::Align::Right);
+        std::wstring more;
+        const std::wstring ladder = ladderWord(e.gainLadder);
+        if (ladder != L"Standing") more = ladder;
+        for (const auto& o : e.others) {
+            if (o.ladder < 0 || o.ladder >= REP_LADDER_COUNT || o.high <= 0) continue;
+            if (!more.empty()) more += L"  \u00B7  ";
+            more += gainText(o.low, o.high) + L" " + ladderWord(o.ladder);
+        }
+        const float room = gainRight - (std::max)(gainRight - 160 * s, end + DB_FACT_GAP * s);
+        K::text(g, s, gainRight, line2, K::cut(g, s, more, K::Style::Small, room), K::Style::Small, COL_TEXT_FAINT,
+                K::Align::Right);
+    }
+    if (e.recipes > 0) {
+        std::wstring unit = e.recipes == 1 ? tr(L" recipe") : tr(L" recipes");
+        unit.erase(0, unit.find_first_not_of(L' '));   // the kit sets the unit's gap itself
+        K::keyValue(g, s, bpRight, line1, std::to_wstring(e.recipes), unit, COL_TEXT, K::Align::Right, K::Style::Number);
+    } else {
+        K::text(g, s, bpRight, line1, tr(L"None"), K::Style::Body, COL_TEXT_FAINT, K::Align::Right);
+    }
+    // WHERE: the systems, and Pyro's regions under them
+    K::text(g, s, right, line1, K::cut(g, s, toW(e.where), K::Style::Body, whereW), K::Style::Body, COL_TEXT_DIM,
+            K::Align::Right);
+    if (!e.regions.empty()) {
+        K::text(g, s, right, line2, K::cut(g, s, tr(L"in ") + toW(e.regions), K::Style::Small, whereW), K::Style::Small,
+                COL_ACCENT, K::Align::Right);
+    }
+}
+
 }  // namespace
+
+void MinerGUI::closeListPanel(Gdiplus::Graphics& g, float s, const Gdiplus::RectF& r) {
+    const float cut = K::PANEL_CUT * s;
+    Gdiplus::GraphicsPath corner;   // what a row's ground painted past the cut
+    corner.StartFigure();
+    corner.AddLine(r.GetRight() - cut, r.GetBottom(), r.GetRight(), r.GetBottom());
+    corner.AddLine(r.GetRight(), r.GetBottom(), r.GetRight(), r.GetBottom() - cut);
+    corner.CloseFigure();
+    Gdiplus::SolidBrush page(COL_BG);
+    g.FillPath(&page, &corner);
+    K::panel(g, s, r.X, r.Y, r.Width, r.Height, Gdiplus::Color(0, 0, 0, 0));
+}
 
 void MinerGUI::showMissions(int tab) {
     missionsTab_ = std::clamp(tab, 0, 1);
@@ -158,8 +237,6 @@ void MinerGUI::paintMissionsDb(Gdiplus::Graphics& g, int cw, int ch) {
     Gdiplus::Font headFont(&textFamily(), scaleF(Type::LABEL), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
     Gdiplus::Font subFont(&textFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     Gdiplus::Font valueFont(&textFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font numFont(&numeralFamily(), scaleF(Type::NUMBER), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-    Gdiplus::Font unitFont(&numeralFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     Gdiplus::Font chipFont(&markFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     Gdiplus::Font figureFont(&numeralFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     Gdiplus::SolidBrush textBrush(COL_TEXT);
@@ -167,8 +244,6 @@ void MinerGUI::paintMissionsDb(Gdiplus::Graphics& g, int cw, int ch) {
     Gdiplus::SolidBrush faintBrush(COL_TEXT_FAINT);
     Gdiplus::SolidBrush accentBrush(COL_ACCENT);
     Gdiplus::SolidBrush redBrush(COL_RED);
-    Gdiplus::StringFormat rightAlign;
-    rightAlign.SetAlignment(Gdiplus::StringAlignmentFar);
     Gdiplus::StringFormat rightCut;
     rightCut.SetAlignment(Gdiplus::StringAlignmentFar);
     rightCut.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
@@ -393,76 +468,38 @@ void MinerGUI::paintMissionsDb(Gdiplus::Graphics& g, int cw, int ch) {
         }
     }
 
-    // ---- column heads ----
-    // The right-hand columns, each right-aligned but RANK: the rank a
-    // mission asks for at the least, what one run adds, the blueprints it can
-    // pay out and where it runs
-    const float top = std::floor(bottom + scaleF(14) + 0.5f);
-    const float whereW = scaleF(150);
-    const float bpRight = edge - scaleF(160);
-    const float gainRight = edge - scaleF(270);
-    const float rankX = edge - scaleF(470);
-    hairline(g, M, top + scaleF(16), right);
-    g.DrawString(tr(L"MISSION"), -1, &headFont, Gdiplus::PointF(left, top), &faintBrush);
-    g.DrawString(tr(L"RANK"), -1, &headFont, Gdiplus::PointF(rankX, top), &faintBrush);
-    g.DrawString(tr(L"STANDING"), -1, &headFont, Gdiplus::RectF(gainRight - scaleF(120), top, scaleF(120), scaleF(14)),
-                 &rightAlign, &faintBrush);
-    g.DrawString(tr(L"BLUEPRINTS"), -1, &headFont, Gdiplus::RectF(bpRight - scaleF(120), top, scaleF(120), scaleF(14)),
-                 &rightAlign, &faintBrush);
-    g.DrawString(tr(L"WHERE"), -1, &headFont, Gdiplus::RectF(edge - whereW, top, whereW, scaleF(14)), &rightAlign,
-                 &faintBrush);
-
-    const float nameAsc = grindAscent(g, nameFont), subAsc = grindAscent(g, subFont);
-    const float numAsc = grindAscent(g, numFont), unitAsc = grindAscent(g, unitFont);
+    // ---- the list: one panel, the column labels under its head ----
+    const float s = scaleF(1.0f);
+    const float panelTop = std::floor(bottom + scaleF(10) + 0.5f);
+    const float inLeft = M + K::PANEL_PAD * s, inRight = right - K::PANEL_PAD * s;
+    const float rowsTop = panelTop + (K::HEAD_H + 1 + K::LABEL_ROW) * s;
+    const float rowStep = DB_ROW * s;
     const float valueAsc = grindAscent(g, valueFont);
-    // a figure and what it counts, as the planner sets them: the figure
-    // bold, the words after it smaller and quieter, both on the baseline
-    auto figure = [&](const std::wstring& big, const std::wstring& unit, float rx, float base) {
-        Gdiplus::RectF bw, sw;
-        g.MeasureString(big.c_str(), -1, &numFont, Gdiplus::PointF(0, 0), &bw);
-        g.MeasureString(unit.c_str(), -1, &unitFont, Gdiplus::PointF(0, 0), &sw);
-        if (!unit.empty()) g.DrawString(unit.c_str(), -1, &unitFont, Gdiplus::PointF(rx - sw.Width, base - unitAsc), &dimBrush);
-        const float uw = unit.empty() ? 0.0f : sw.Width - scaleF(1);
-        g.DrawString(big.c_str(), -1, &numFont, Gdiplus::PointF(rx - uw - bw.Width, base - numAsc), &textBrush);
-    };
 
     const float footY = (float)ch - scaleF(30);
-    float y = top + scaleF(26);
-    if (list.empty()) {
-        const std::wstring why = !dbQuery_.empty() ? fill(tr(L"No mission matches \u201C{0}\u201D"), {Chars::toWide(dbQuery_.text())})
-                                                   : std::wstring(tr(L"No mission with these filters"));
-        g.DrawString(why.c_str(), -1, &subFont, Gdiplus::RectF(left, y, edge - left, scaleF(40)), nullptr, &dimBrush);
-    }
     dbScroll_ = std::clamp(dbScroll_, 0, (std::max)(0, count - 1));
 
     // The open row's card: the facts the Blueprints window's contract card
     // gives, for any contract, at the left; its career under them; the
     // briefing at the right. One routine lays the left side out twice, to
     // measure and to draw.
-    const float valueX = left + scaleF(150);
-    const float leftEnd = left + scaleF(440);
-    const float briefX = left + scaleF(470);
-    const float briefW = edge - briefX;
+    const float valueX = inLeft + scaleF(150);
+    const float leftEnd = inLeft + scaleF(440);
+    const float briefX = inLeft + scaleF(470);
+    const float briefW = inRight - briefX;
     auto cardLeft = [&](const MissionEntry& e, int self, float y0, bool draw) -> float {
         const MissionFacts& f = MISSION_FACTS[e.lowest];
         float cy = y0;
         if (f.score > 0) {
             if (draw) {
-                g.DrawString(tr(L"DIFFICULTY"), -1, &headFont, Gdiplus::PointF(left, cy + scaleF(2)), &faintBrush);
-                const float segW = scaleF(13), segH = scaleF(5), segGap = scaleF(4);
-                const float by = cy + scaleF(6);
-                for (int k = 0; k < 7; k++) {
-                    const Gdiplus::RectF seg(valueX + k * (segW + segGap), by, segW, segH);
-                    fillRoundRect(g, seg, segH / 2.0f, COL_CARD_HI);
-                    const float part = std::clamp(f.score / 10.0f - (float)k, 0.0f, 1.0f);
-                    if (part > 0.0f) {
-                        fillRoundRect(g, Gdiplus::RectF(seg.X, seg.Y, (std::max)(segH, seg.Width * part), segH), segH / 2.0f,
-                                      COL_ACCENT);
-                    }
-                }
+                K::groupLabel(g, s, inLeft, cy + scaleF(12), tr(L"DIFFICULTY"));
+                // seven parts of 13 px, as many as the game's scale has
+                const float barW = scaleF(7 * 13 + 6 * 4);
+                K::segBar(g, s, valueX, cy + scaleF(6), barW, f.score / 70.0,
+                          {.h = 5, .parts = 7, .gap = 4, .partial = true});
                 std::wstringstream score;
                 score << std::fixed << std::setprecision(1) << (f.score / 10.0);
-                const float sx = valueX + 7 * (segW + segGap) - segGap + scaleF(12);
+                const float sx = valueX + barW + scaleF(12);
                 g.DrawString(score.str().c_str(), -1, &nameFont, Gdiplus::PointF(sx, cy), &textBrush);
                 g.DrawString(tr(L"of 7"), -1, &valueFont,
                              Gdiplus::PointF(sx + lineWidth(g, score.str() + L" ", nameFont), cy + scaleF(1)), &dimBrush);
@@ -473,12 +510,12 @@ void MinerGUI::paintMissionsDb(Gdiplus::Graphics& g, int cw, int ch) {
                 cy += scaleF(18);
             }
             cy += scaleF(4);
-            if (draw) hairline(g, left, cy, leftEnd);
+            if (draw) K::rowRule(g, s, inLeft, cy, leftEnd - inLeft);
             cy += scaleF(12);
         }
         auto row = [&](const wchar_t* label, const std::wstring& value, const Gdiplus::Brush* ink) {
             if (draw) {
-                g.DrawString(label, -1, &headFont, Gdiplus::PointF(left, cy + scaleF(2)), &faintBrush);
+                K::groupLabel(g, s, inLeft, cy + scaleF(12), label);
                 g.DrawString(value.c_str(), -1, &valueFont, Gdiplus::PointF(valueX, cy), ink);
             }
             cy += scaleF(21);
@@ -491,7 +528,7 @@ void MinerGUI::paintMissionsDb(Gdiplus::Graphics& g, int cw, int ch) {
             // the recipes, and the way to them: the planner, on this mission
             const std::wstring count = std::to_wstring(e.recipes) + (e.recipes == 1 ? tr(L" recipe") : tr(L" recipes"));
             if (draw) {
-                g.DrawString(tr(L"BLUEPRINTS"), -1, &headFont, Gdiplus::PointF(left, cy + scaleF(2)), &faintBrush);
+                K::groupLabel(g, s, inLeft, cy + scaleF(12), tr(L"BLUEPRINTS"));
                 g.DrawString(count.c_str(), -1, &valueFont, Gdiplus::PointF(valueX, cy), &textBrush);
                 const float lx = valueX + lineWidth(g, count, valueFont) + scaleF(8);
                 const std::wstring link = tr(L"Show in Grind Planner");
@@ -522,7 +559,7 @@ void MinerGUI::paintMissionsDb(Gdiplus::Graphics& g, int cw, int ch) {
         const std::vector<int> rungs = MissionBook::career(e.lowest);
         if (rungs.size() > 1) {
             cy += scaleF(8);
-            if (draw) g.DrawString(tr(L"BY RANK"), -1, &headFont, Gdiplus::PointF(left, cy + scaleF(2)), &faintBrush);
+            if (draw) K::groupLabel(g, s, inLeft, cy + scaleF(12), tr(L"BY RANK"));
             cy += scaleF(19);
             const size_t most = 8;
             for (size_t k = 0; k < rungs.size() && k < most; k++) {
@@ -531,9 +568,9 @@ void MinerGUI::paintMissionsDb(Gdiplus::Graphics& g, int cw, int ch) {
                 if (draw) {
                     const std::wstring rank = toW(MissionBook::rankName(c));
                     g.DrawString(rank.empty() ? tr(L"Any rank") : rank.c_str(), -1, &valueFont,
-                                 Gdiplus::RectF(left - scaleF(20), cy, scaleF(142), scaleF(16)), &rightCut,
+                                 Gdiplus::RectF(inLeft - scaleF(20), cy, scaleF(142), scaleF(16)), &rightCut,
                                  mine ? &textBrush : &faintBrush);
-                    const float dx = left + scaleF(131), dy = cy + valueAsc - scaleF(4);
+                    const float dx = inLeft + scaleF(131), dy = cy + valueAsc - scaleF(4);
                     if (mine) {
                         Gdiplus::SolidBrush halo(tint(COL_ACCENT, 64));
                         g.FillEllipse(&halo, dx - scaleF(6.5f), dy - scaleF(6.5f), scaleF(13), scaleF(13));
@@ -552,7 +589,7 @@ void MinerGUI::paintMissionsDb(Gdiplus::Graphics& g, int cw, int ch) {
                         }
                     }
                     g.DrawString(title.c_str(), -1, &valueFont,
-                                 Gdiplus::RectF(left + scaleF(143), cy, leftEnd - left - scaleF(143), scaleF(16)), &leftCut,
+                                 Gdiplus::RectF(inLeft + scaleF(143), cy, leftEnd - inLeft - scaleF(143), scaleF(16)), &leftCut,
                                  mine ? &textBrush : &dimBrush);
                 }
                 cy += scaleF(16);
@@ -560,7 +597,7 @@ void MinerGUI::paintMissionsDb(Gdiplus::Graphics& g, int cw, int ch) {
             if (rungs.size() > most) {
                 if (draw) {
                     const std::wstring more = L"+" + std::to_wstring(rungs.size() - most) + tr(L" more");
-                    g.DrawString(more.c_str(), -1, &subFont, Gdiplus::PointF(left + scaleF(143), cy), &faintBrush);
+                    g.DrawString(more.c_str(), -1, &subFont, Gdiplus::PointF(inLeft + scaleF(143), cy), &faintBrush);
                 }
                 cy += scaleF(16);
             }
@@ -606,115 +643,69 @@ void MinerGUI::paintMissionsDb(Gdiplus::Graphics& g, int cw, int ch) {
         openBody = (std::max)(cardLeft(e, dbOpen_, 0.0f, false), briefH);
     }
     // A row just opened that would not fit under the rows above it comes up
-    // to the top; one taller than the list is cut at the rule over the foot.
+    // to the top; one taller than the list is cut at the panel's end.
     // Scrolled afterwards, the list goes where the wheel takes it.
     const float listEnd = footY - scaleF(12);
-    const float openHead = std::floor(nameAsc + 0.5f) + scaleF(16) + scaleF(18) + scaleF(4);   // band top to card top
+    const float rowsEnd = listEnd - scaleF(4);        // ...and under the last row the panel's own 4 px
+    const float cardIn = (DB_ROW + 8) * s;            // row top to the open row's card
+    const float openH = cardIn + openBody + scaleF(10);
     if (dbBringOpen_ && openShown && openAt > dbScroll_) {
-        const float openTop = y - scaleF(4) + (float)(openAt - dbScroll_) * (scaleF(40) + scaleF(4));
-        if (openTop + openHead + openBody + scaleF(14) > listEnd) dbScroll_ = openAt;
+        const float openTop = rowsTop + (float)(openAt - dbScroll_) * rowStep;
+        if (openTop + openH > rowsEnd) dbScroll_ = openAt;
     }
     dbBringOpen_ = false;
 
+    // how many rows the panel holds and how far down they reach: an open one
+    // needs room for its head only
     int drawn = 0;
-    for (int k = dbScroll_; k < count; k++) {
+    float rowsBottom = rowsTop;
+    for (int k = dbScroll_; k < count && rowsBottom + rowStep <= rowsEnd; k++, drawn++) {
+        rowsBottom += k == openAt ? (std::min)(openH, rowsEnd - rowsBottom) : rowStep;
+    }
+
+    const Gdiplus::RectF frame(M, panelTop, right - M,
+                               list.empty() ? (K::HEAD_H + 1 + 40) * s : rowsBottom - panelTop + scaleF(4));
+    K::panel(g, s, frame.X, frame.Y, frame.Width, frame.Height);
+    const K::Head head = K::panelHead(g, s, frame.X, frame.Y, frame.Width, K::Icon::Document, tr(L"MISSION"));
+    if (list.empty()) {
+        const std::wstring why = !dbQuery_.empty() ? fill(tr(L"No mission matches \u201C{0}\u201D"), {Chars::toWide(dbQuery_.text())})
+                                                   : std::wstring(tr(L"No mission with these filters"));
+        K::text(g, s, inLeft, head.content + scaleF(25), K::cut(g, s, why, K::Style::Small, inRight - inLeft),
+                K::Style::Small, COL_TEXT_DIM);
+    } else {
+        K::columnLabels(g, s, head.content,
+                        {{inRight - DB_RANK_R * s, tr(L"RANK")},
+                         {inRight - DB_GAIN_R * s, tr(L"STANDING"), K::Align::Right},
+                         {inRight - DB_BLUEPRINTS_R * s, tr(L"BLUEPRINTS"), K::Align::Right},
+                         {inRight, tr(L"WHERE"), K::Align::Right}});
+    }
+
+    float y = rowsTop;
+    for (int k = dbScroll_; k < dbScroll_ + drawn; k++) {
         const int idx = list[(size_t)k];
-        const MissionEntry& e = book[(size_t)idx];
         const bool open = dbOpen_ == idx;
-        const float headBase = std::floor(y + nameAsc + 0.5f);
-        const float subBase = headBase + scaleF(16);
-        const float cardTop = subBase + scaleF(18);
-        // the band begins above the row's head and must end clear of the
-        // rule over the foot
-        const float bandTop = y - scaleF(4);
-        const float rowH = open ? (cardTop - bandTop) + openBody + scaleF(14) : scaleF(40);
-        if (bandTop + (open ? scaleF(40) : rowH) > listEnd) break;
-        const Gdiplus::RectF band(M, bandTop, right - M, (std::min)(rowH, listEnd - bandTop));
+        const float rowH = open ? (std::min)(openH, rowsEnd - y) : rowStep;
+        const Gdiplus::RectF band(M, y, right - M, rowH);
+        if (k > dbScroll_) K::rowRule(g, s, frame.X, y, frame.Width);
         if (open) {
-            dropShadow(g, band, scaleF(R_CARD), scaleF(10));
-            fillRoundRect(g, band, scaleF(R_CARD), COL_CARD);
-            cardLight(g, band, scaleF(R_CARD), scaleF(44));
-            const float glowH = (std::min)(band.Height, scaleF(64));
-            Gdiplus::LinearGradientBrush glow(Gdiplus::RectF(band.X, band.Y, band.Width, glowH + scaleF(2)),
-                                              tint(COL_TEXT, 12), tint(COL_TEXT, 0), Gdiplus::LinearGradientModeVertical);
-            Gdiplus::GraphicsPath glowPath;
-            addRoundRect(glowPath, Gdiplus::RectF(band.X, band.Y, band.Width, glowH), scaleF(R_CARD));
-            g.FillPath(&glow, &glowPath);
-            strokeRoundRect(g, band, scaleF(R_CARD), tint(COL_ACCENT, 150));
+            // marked on its head, and the mark runs down the card
+            K::rowGround(g, s, frame.X, y, frame.Width, rowStep);
+            if (rowH > rowStep) g.FillRectangle(&accentBrush, frame.X, y + rowStep, scaleF(2), rowH - rowStep);
         } else if (isHot(hoverGrind_, band)) {
-            fillRoundRect(g, band, scaleF(R_CONTROL), COL_CARD);
+            K::rowGround(g, s, frame.X, y, frame.Width, rowStep, K::RowKind::Hovered);
         }
-
-        // the head: the title cut at RANK, and under it the outfit, the tab
-        // and, for an unlawful one, the game's own word for it
-        const std::wstring title = fillSlots(toW(e.title));
-        g.DrawString(title.c_str(), -1, &nameFont,
-                     Gdiplus::RectF(left, headBase - nameAsc, rankX - scaleF(12) - left, scaleF(20)), &leftCut,
-                     open ? &accentBrush : &textBrush);
-        {
-            std::wstring note = toW(e.contractor);
-            if (!e.type.empty()) note += (note.empty() ? L"" : L"  \u00B7  ") + toW(e.type);
-            float nx = left;
-            if (!note.empty()) {
-                g.DrawString(note.c_str(), -1, &subFont, Gdiplus::PointF(nx, subBase - subAsc), &dimBrush);
-                nx += lineWidth(g, note, subFont);
-            }
-            if (e.legal & 2) {
-                const std::wstring word = e.legal == 3 ? tr(L"Partly unverified") : tr(L"Unverified");
-                g.DrawString(((nx > left ? L"  \u00B7  " : L"") + word).c_str(), -1, &subFont,
-                             Gdiplus::PointF(nx, subBase - subAsc), &redBrush);
-            }
-        }
-        // RANK
-        {
-            const std::wstring rank = toW(MissionBook::rankName(e.lowest));
-            g.DrawString(rank.empty() ? tr(L"Any") : rank.c_str(), -1, &valueFont,
-                         Gdiplus::RectF(rankX, headBase - valueAsc, gainRight - scaleF(58) - rankX, scaleF(18)), &leftCut,
-                         rank.empty() ? &dimBrush : &textBrush);
-        }
-        // STANDING: what one run adds on its ladder, other ladders under it
-        if (e.gainLadder >= 0) {
-            figure(gainText(e.gainLow, e.gainHigh), L"", gainRight, headBase + scaleF(1));
-            std::wstring more;
-            const std::wstring ladder = ladderWord(e.gainLadder);
-            if (ladder != L"Standing") more = ladder;
-            for (const auto& o : e.others) {
-                if (o.ladder < 0 || o.ladder >= REP_LADDER_COUNT || o.high <= 0) continue;
-                if (!more.empty()) more += L"  \u00B7  ";
-                more += gainText(o.low, o.high) + L" " + ladderWord(o.ladder);
-            }
-            if (!more.empty()) {
-                g.DrawString(more.c_str(), -1, &subFont,
-                             Gdiplus::RectF(gainRight - scaleF(160), subBase - subAsc, scaleF(160), scaleF(16)), &rightCut,
-                             &faintBrush);
-            }
-        }
-        // BLUEPRINTS
-        if (e.recipes > 0) {
-            figure(std::to_wstring(e.recipes), e.recipes == 1 ? tr(L" recipe") : tr(L" recipes"), bpRight, headBase + scaleF(1));
-        } else {
-            g.DrawString(tr(L"None"), -1, &valueFont, Gdiplus::RectF(bpRight - scaleF(80), headBase - valueAsc, scaleF(80), scaleF(18)),
-                         &rightAlign, &faintBrush);
-        }
-        // WHERE: the systems, and Pyro's regions under them
-        if (!e.where.empty()) {
-            g.DrawString(toW(e.where).c_str(), -1, &valueFont,
-                         Gdiplus::RectF(edge - whereW, headBase - valueAsc, whereW, scaleF(18)), &rightCut, &dimBrush);
-        }
-        if (!e.regions.empty()) {
-            g.DrawString((tr(L"in ") + toW(e.regions)).c_str(), -1, &subFont,
-                         Gdiplus::RectF(edge - whereW, subBase - subAsc, whereW, scaleF(16)), &rightCut, &accentBrush);
-        }
+        drawDbRow(g, s, book[(size_t)idx], inLeft, inRight, y, open);
 
         if (open) {
-            // (a card taller than the list is cut at the rule over the foot)
-            g.SetClip(Gdiplus::RectF(0, 0, (float)cw, listEnd));
-            cardLeft(e, idx, cardTop, true);
+            const float cardTop = y + cardIn;
+            // (a card taller than the list is cut at the panel's end)
+            g.SetClip(Gdiplus::RectF(0, 0, (float)cw, y + rowH));
+            cardLeft(book[(size_t)idx], idx, cardTop, true);
             if (!briefLines.empty()) {
-                g.DrawString(tr(L"BRIEFING"), -1, &headFont, Gdiplus::PointF(briefX, cardTop + scaleF(2)), &faintBrush);
+                K::groupLabel(g, s, briefX, cardTop + scaleF(12), tr(L"BRIEFING"));
                 // as many lines as the card holds; the last of a cut one ends in "..."
                 const float firstY = cardTop + scaleF(20);
-                const int room = (int)std::floor((band.GetBottom() - scaleF(8) - firstY) / briefLineH);
+                const int room = (int)std::floor((y + rowH - scaleF(4) - firstY) / briefLineH);
                 const int shown = (std::min)((int)briefLines.size(), (std::max)(0, room));
                 Gdiplus::StringFormat plain;
                 plain.SetTrimming(Gdiplus::StringTrimmingNone);
@@ -729,12 +720,14 @@ void MinerGUI::paintMissionsDb(Gdiplus::Graphics& g, int cw, int ch) {
             g.ResetClip();
         }
         grindHits_.push_back({band, 29, idx});
-        y += rowH + scaleF(4);
-        drawn++;
+        y += rowH;
     }
+    if (!list.empty()) closeListPanel(g, s, frame);
 
     // ---- the foot ----
     hairline(g, M, footY - scaleF(6), right);
+    Gdiplus::StringFormat rightAlign;
+    rightAlign.SetAlignment(Gdiplus::StringAlignmentFar);
     {
         std::wstring keys = tr(L"Click a row for its briefing  \u00B7  Scroll with mouse wheel  \u00B7  Esc: Close");
         if (drawn < count) {
