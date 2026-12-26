@@ -516,9 +516,10 @@ void MinerGUI::drawNoteTrash(Gdiplus::Graphics& g, float y, float h, const Gdipl
         K::Button look;
         look.hover = hoverNotes_;
         const Gdiplus::RectF restore =
-            K::button(g, px, x + w - scaleF(12), ry + NOTE_ROW / 2 * px, tr(L"Restore"), look);
+            K::button(g, px, x + w - scaleF(12), ry + scaleF(15), tr(L"Restore"), look);
         noteHit(inView(restore, view), 11, i);
-        const float right = restore.X - scaleF(8);
+        // beside the button for the name; the line under it has the row's whole width (German "Zurückholen")
+        const float right = restore.X - scaleF(8), end = x + w - scaleF(12);
         K::text(g, px, left, ry + scaleF(18), K::cut(g, px, toW(t.name), K::Style::Strong, right - left),
                 K::Style::Strong, COL_TEXT_DIM);
         const float after =
@@ -530,7 +531,7 @@ void MinerGUI::drawNoteTrash(Gdiplus::Graphics& g, float y, float h, const Gdipl
         } else if (!t.folder.empty()) {
             what = noteBare(tr(L"  ·  from ")) + L" " + toW(t.folder);
         }
-        K::text(g, px, after, ry + scaleF(35), K::cut(g, px, what, K::Style::Small, right - after), K::Style::Small,
+        K::text(g, px, after, ry + scaleF(35), K::cut(g, px, what, K::Style::Small, end - after), K::Style::Small,
                 COL_TEXT_FAINT);
     }
 }
