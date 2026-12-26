@@ -333,6 +333,7 @@ void checkShownSignature(bool& allPassed);
 // the pace of the signature scan and the panel search by ship (ScanPace.h)
 void checkScanPace(bool& allPassed);
 void checkReportAndWhereToFind(bool& allPassed, SCMiner::SignatureAnalyzer& analyzer);
+void checkOreFinderPage(bool& allPassed);
 void checkRefineryTables(bool& allPassed);
 void checkPhone(bool& allPassed);
 void checkHdrToneCurve(bool& allPassed);

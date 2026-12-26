@@ -87,20 +87,19 @@ void checkRockContents(bool& allPassed) {
             for (double o : SCMiner::MinerGUI::qualityOdds(*p)) sum += o;
             oddsWhole &= std::abs(sum - 1.0) < 1e-6;
         }
+        // (low, high, mostly, or mostly)
+        auto said = [](const SCMiner::RockPart* p) {
+            if (!p) return std::string("-");
+            const SCMiner::MinerGUI::PartQuality q = SCMiner::MinerGUI::rockPartQuality(*p);
+            return std::to_string(q.low) + "-" + std::to_string(q.high) + " " + std::to_string(q.mostly) + "/" +
+                   std::to_string(q.mostlyOr);
+        };
         allPassed &= check(oddsWhole && SCMiner::lowestQualityBand(*small) == 1 && SCMiner::lowestQualityBand(*bulk) == 0 &&
-                               SCMiner::MinerGUI::rockPartQuality(*small) ==
-                                   L"553–1000 · Mostly 553 or 644" &&
-                               SCMiner::MinerGUI::rockPartQuality(*bulk) == L"Quality 264, rarely 553" &&
-                               SCMiner::MinerGUI::rockPartQuality(*borase) == L"Mostly 584 · 359–743",
+                               said(small) == "553-1000 553/644" && said(bulk) == "264-553 264/0" &&
+                               said(borase) == "359-743 584/0",
                            "a rock's little part of its ore is 501 and up, its bulk nearly always the lowest band - "
                            "the Ore Finder says so of a Gold rock (got " +
-                               [](std::wstring w) {
-                                   std::string s;
-                                   for (wchar_t c : w) s += c < 128 ? (char)c : c == 0x2013 ? '-' : c == 0xB7 ? '.' : '?';
-                                   return s;
-                               }((small ? SCMiner::MinerGUI::rockPartQuality(*small) : L"-") + L" | " +
-                                 (bulk ? SCMiner::MinerGUI::rockPartQuality(*bulk) : L"-") + L" | " +
-                                 (borase ? SCMiner::MinerGUI::rockPartQuality(*borase) : L"-")) + ")");
+                               said(small) + " | " + said(bulk) + " | " + said(borase) + ")");
     }
 }
 

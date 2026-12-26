@@ -1546,6 +1546,49 @@ void checkReportAndWhereToFind(bool& allPassed, SCMiner::SignatureAnalyzer& anal
     }
 }
 
+void checkOreFinderPage(bool& allPassed) {
+    // --- The Ore Finder's page: its own rules ---
+    {
+        const auto gui = std::make_unique<SCMiner::MinerGUI>();
+        const std::vector<std::string> byPrice = gui->marketSortHitsForCheck(false),
+                                       byRecent = gui->marketSortHitsForCheck(true);
+        auto all = [](const std::vector<std::string>& hits, const char* value) {
+            return !hits.empty() && std::all_of(hits.begin(), hits.end(), [&](const std::string& h) { return h == value; });
+        };
+        allPassed &= check(all(byPrice, "newest") && all(byRecent, "price"),
+                           "the Ore Finder's market: the order not in use is the one a click chooses, Newest and back "
+                           "to Price (got " + (byPrice.empty() ? std::string("-") : byPrice.front()) + ", " +
+                               (byRecent.empty() ? std::string("-") : byRecent.front()) + ")");
+    }
+    {
+        const int design = SCMiner::MinerGUI::oreFinderPageHeight(880, 856.0f, 24.0f),
+                  grown = SCMiner::MinerGUI::oreFinderPageHeight(880, 1200.4f, 24.0f),
+                  bare = SCMiner::MinerGUI::oreFinderPageHeight(880, 0.0f, 24.0f);
+        allPassed &= check(design == 880 && bare == 880 && grown == 1225,
+                           "the Ore Finder's page is as tall as its panels and the footer's room, never shorter than "
+                           "its window (got " + std::to_string(design) + ", " + std::to_string(bare) + ", " +
+                               std::to_string(grown) + ")");
+        // the sheet's columns (360 wide); a long name moves the share and narrows the bar; a longer one drops it
+        const auto sheet = SCMiner::MinerGUI::oreFinderRockColumns(360, 55, 60, 58, 62),
+                   longName = SCMiner::MinerGUI::oreFinderRockColumns(360, 90, 60, 58, 62),
+                   longer = SCMiner::MinerGUI::oreFinderRockColumns(360, 110, 60, 58, 62);
+        allPassed &= check(sheet.shareX == 70 && sheet.barX == 143 && sheet.barW == 48 && sheet.rangeR == 256 &&
+                               sheet.end == 328 && longName.shareX == 98 && longName.barW == 21 && longer.barW == 0 &&
+                               longer.rangeR == 256,
+                           "the Ore Finder's rock table: the sheet's columns, the bar narrowing and then left out "
+                           "for a long name, the names and figures never cut (bar " +
+                               std::to_string((int)sheet.barW) + ", " + std::to_string((int)longName.barW) + ", " +
+                               std::to_string((int)longer.barW) + ")");
+        allPassed &= check(SCMiner::MinerGUI::oreFinderGroundNote("semi-arid ground") &&
+                               SCMiner::MinerGUI::oreFinderGroundNote("caves") &&
+                               SCMiner::MinerGUI::oreFinderGroundNote("loose rock") &&
+                               !SCMiner::MinerGUI::oreFinderGroundNote("HUR-L1, HUR-L4") &&
+                               !SCMiner::MinerGUI::oreFinderGroundNote(""),
+                           "the Ore Finder marks a place's ground with the terrain icon, the places a name stands "
+                           "for with a pin");
+    }
+}
+
 void checkHdrToneCurve(bool& allPassed) {
 #ifdef _WIN32
     // --- HDR tone curve ---

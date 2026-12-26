@@ -1,32 +1,115 @@
 // The Ore Finder's page: pick the ore first, then see where its rocks are
 // (paintPlanner).
-#include "GuiInternal.h"
 #include "Lang.h"
+#include "OreFinderWords.h"
 
 namespace SCMiner {
 
+namespace K = cockpit;
+using namespace orefinder;
+
+namespace {
+
+// The page's grid in px at 100 %, from the approved sheet (dichte/orefinder_cockpit.png, 620 x 880)
+constexpr float BODY_TOP = 96;       // the panels' top, under the system tabs
+constexpr float FOOT_ROOM = 24;      // the footer's line under them
+constexpr float LEFT_W = 216;        // the list of ores or places
+constexpr float GUTTER = 12;         // ...and the gap to the column beside it
+constexpr float ROW_H = 22;          // an ore's or a place's row
+constexpr float ORE_HEAD = 17;       // a rarity's word over its ores
+constexpr float PLACE_HEAD = 20;     // a kind's heading over its places
+constexpr float PANEL_GAP = 10;      // between two panels of the right column
+constexpr float SNAP = 12;           // a last panel this near the left one's bottom reaches down to it
+constexpr float COL2 = 202;          // a place's system, an outpost's region, from the panel's left
+constexpr float FIND_ROW = 22;       // a place's row ...
+constexpr float MORE_LINE = 12;      // ... and what its second line adds
+constexpr float ROCK_ROW = 21;       // a part of a rock
+constexpr float SHARE_AT = 70;       // the rock table's columns from the names: the share, ...
+constexpr float BAR_AT = 143;        // ... its bar ...
+constexpr float BAR_W = 48;          // ... of this width, ...
+constexpr float BAR_LEAST = 20;      // ... not drawn narrower than this, ...
+constexpr float RANGE_END = 72;      // ... the quality range ending this far before the mostly column's end
+constexpr float SELL_ROW = 34;       // a terminal's two lines ...
+constexpr float SELL_LINE = 14;      // ... and a third
+constexpr float DEAL_ROW = 34;       // a deal's two lines
+constexpr float BETWEEN = 14;        // between two facts on a line
+constexpr int PAGE_ROOM = 2000;      // px of page under the window to draw on: the tallest (15 places, rock,
+                                     // prices, trades) is about 1450
+
+// A colour between two roles: the sheet's unpicked names, between the text and the dim
+Gdiplus::Color between(const Gdiplus::Color& a, const Gdiplus::Color& b, float share) {
+    auto one = [share](int from, int to) { return (BYTE)std::lround((float)from + (float)(to - from) * share); };
+    return Gdiplus::Color(255, one(a.GetR(), b.GetR()), one(a.GetG(), b.GetG()), one(a.GetB(), b.GetB()));
+}
+
+}  // namespace
+
 void MinerGUI::paintPlanner(HDC hdc) {
-    const PageView paged = pageView(planner_);
-    const int cw = paged.width, ch = paged.pageH;
+    const std::string shown = (plannerPlace_.empty() ? "ore " + plannerMineral_ + " " + plannerPickedGem()
+                                                     : "at " + plannerPlace_) +
+                              " in " + plannerSystem_ + (plannerUex_ ? " market" : "");
+    if (shown != plannerScrollList_) {
+        plannerScrollList_ = shown;
+        if (ToolPage* page = toolPageOf(planner_)) page->top = 0;
+    }
+    drawPlannerPage(hdc);
+}
+
+std::string MinerGUI::plannerPickedGem() const {
+    const bool roc = plannerMineral_ == "ROC deposits", fps = plannerMineral_ == "Hand minables";
+    if ((!roc && !fps) || !plannerPlace_.empty() || plannerGem_.empty()) return std::string();
+    for (const auto& gem : gemsIn(roc ? MiningFamily::ROC : MiningFamily::FPS, plannerSystem_)) {
+        if (gem.first == plannerGem_) return plannerGem_;
+    }
+    return std::string();
+}
+
+int MinerGUI::oreFinderPageHeight(int designH, float contentBottom, float footRoom) {
+    return (std::max)(designH, (int)std::ceil(contentBottom + footRoom));
+}
+
+MinerGUI::RockColumns MinerGUI::oreFinderRockColumns(float w, float nameW, float shareW, float rangeW,
+                                                     float mostlyW) {
+    RockColumns c;
+    c.end = w - 2 * K::PANEL_PAD;
+    c.shareX = (std::max)(SHARE_AT, nameW + 8);
+    c.rangeR = c.end - (std::max)(RANGE_END, mostlyW + 10);
+    c.barX = (std::max)(c.shareX + BAR_AT - SHARE_AT, c.shareX + shareW + 8);
+    c.barW = (std::min)(BAR_W, c.rangeR - rangeW - 6 - c.barX);
+    if (c.barW < BAR_LEAST) c.barW = 0;
+    return c;
+}
+
+bool MinerGUI::oreFinderGroundNote(const std::string& note) {
+    auto ends = [&](const char* with) {
+        const size_t n = std::strlen(with);
+        return note.size() >= n && note.compare(note.size() - n, n, with) == 0;
+    };
+    return note == "caves" || note == "loose rock" || ends(" ground");
+}
+
+// The right column first, on a bitmap with room below the window: its panels set how tall the page is, and
+// the left panel, the footer and the lists go down with it
+void MinerGUI::drawPlannerPage(HDC hdc) {
+    const PageView window = pageView(planner_);
+    const int cw = window.width, designH = scale(PLANNER_HEIGHT);
+    // (the market fits the window: it is set for the design's height, or the window's where that is taller)
+    const int marketH = (std::max)(window.viewH, designH);
 
     HDC memDC = CreateCompatibleDC(hdc);
-    HBITMAP memBitmap = CreateCompatibleBitmap(hdc, cw, ch);
+    HBITMAP memBitmap = CreateCompatibleBitmap(hdc, cw, window.viewH + scale(PAGE_ROOM));
     HBITMAP oldBitmap = (HBITMAP)SelectObject(memDC, memBitmap);
+    float contentBottom = 0;   // the right column's panels end here
     {
         Gdiplus::Graphics g(memDC);
         prepareGraphics(g);
         Gdiplus::SolidBrush bgBrush(COL_BG);
-        g.FillRectangle(&bgBrush, 0, 0, cw, ch);
+        g.FillRectangle(&bgBrush, 0, 0, cw, window.viewH + scale(PAGE_ROOM));
         planHits_.clear();
 
         Gdiplus::Font markFont(&markFamily(), scaleF(Type::TITLE), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-        Gdiplus::Font smallFont(&textFamily(), scaleF(Type::LABEL), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
         Gdiplus::Font subFont(&textFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-        Gdiplus::Font rowFont(&textFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-        Gdiplus::Font numFont(&numeralFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-        Gdiplus::Font pctFont(&numeralFamily(), scaleF(Type::NUMBER), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
         Gdiplus::Font tabFont(&markFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-        Gdiplus::Font placeFont(&markFamily(), scaleF(Type::STRONG), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
         Gdiplus::SolidBrush dimBrush(COL_TEXT_DIM);
         Gdiplus::SolidBrush faintBrush(COL_TEXT_FAINT);
         Gdiplus::SolidBrush textBrush(COL_TEXT);
@@ -107,1049 +190,27 @@ void MinerGUI::paintPlanner(HDC hdc) {
         // one window would each say the card is about them.
         const bool byPlace = !plannerPlace_.empty();
 
-        // Left column: the ship ores by rarity, then the ground families -
-        // or the places. Two tabs over it, as the Blueprints window has
-        // them over its two lists: the words alone, the chosen one in full
-        // ink on a short amber rule, both on one hairline.
-        const float listTop = (float)scale(108);
-        const float leftW = scaleF(214);
-        const float rowH = scaleF(21), groupH = scaleF(20);
-        {
-            const wchar_t* lists[2] = {tr(L"By ore"), tr(L"By place")};
-            hairline(g, M, listTop + scaleF(17), M + leftW);
-            float tx = M;
-            for (int i = 0; i < 2; i++) {
-                const bool on = plannerByPlace_ == (i == 1);
-                Gdiplus::RectF tab(tx, listTop - scaleF(4), leftW / 2 - scaleF(2), scaleF(22));
-                const bool hot = isHot(hoverPlan_, tab);
-                g.DrawString(lists[i], -1, &tabFont, tab, &centered, (on || hot) ? &textBrush : &dimBrush);
-                if (on) {
-                    Gdiplus::RectF w;
-                    g.MeasureString(lists[i], -1, &tabFont, Gdiplus::PointF(0, 0), &w);
-                    const float lineW = w.Width - scaleF(2);
-                    fillRoundRect(g, Gdiplus::RectF(tab.X + (tab.Width - lineW) / 2, tab.GetBottom() - scaleF(2),
-                                                    lineW, scaleF(2)),
-                                  scaleF(1), COL_ACCENT);
-                }
-                planHits_.push_back({tab, 18, i == 1 ? "place" : "ore"});
-                tx += leftW / 2 + scaleF(4);
-            }
-        }
-        float y = listTop + scaleF(26);
-        plannerPlaceList_ = Gdiplus::RectF();
-        bool placesScroll = false;   // (the footer says how to see the rest)
-        const Rarity order[5] = {Rarity::Legendary, Rarity::Epic, Rarity::Rare, Rarity::Uncommon, Rarity::Common};
-        auto oreRow = [&](const std::string& name, const Gdiplus::Color& chipColor, const std::wstring& right,
-                          int kind, bool chosen) {
-            Gdiplus::RectF row(M, y, leftW, rowH);
-            if (!chosen && isHot(hoverPlan_, row)) fillRoundRect(g, row, scaleF(R_CONTROL), COL_CARD_HI);
-            if (chosen) selectionFrame(g, row, scaleF(R_CONTROL));
-            // A tick box in front of every ore puts it on the list: ticked, a
-            // marker that says this ore blinks red in the reader. The box takes
-            // the click; the rest of the row still picks the ore.
-            const bool watched = lookingForOre(watchName(name));
-            Gdiplus::RectF box(M + scaleF(8), y + rowH / 2 - scaleF(6), scaleF(12), scaleF(12));
-            if (watched) {
-                fillRoundRect(g, box, scaleF(2), COL_WANTED);
-                Gdiplus::Pen tick(inkOn(COL_WANTED), scaleF(1.8f));
-                g.DrawLine(&tick, box.X + scaleF(2.5f), box.Y + scaleF(6), box.X + scaleF(5), box.Y + scaleF(8.5f));
-                g.DrawLine(&tick, box.X + scaleF(5), box.Y + scaleF(8.5f), box.X + scaleF(9.5f), box.Y + scaleF(3.5f));
-            } else {
-                fillRoundRect(g, box, scaleF(2), COL_CARD);
-                strokeRoundRect(g, box, scaleF(2), isHot(hoverPlan_, row) ? COL_TEXT_FAINT : COL_BORDER);
-            }
-            Gdiplus::SolidBrush chip(chipColor);
-            g.FillEllipse(&chip, M + scaleF(26), y + rowH / 2 - scaleF(3), scaleF(6), scaleF(6));
-            g.DrawString(groupNameW(name).c_str(), -1, &rowFont, Gdiplus::PointF(M + scaleF(38), y + scaleF(2)),
-                         chosen ? &textBrush : &dimBrush);
-            // A ground family's arrow at the row's end opens the list of its
-            // gems over the ores; the figure moves in for it
-            const bool family = kind == 2;
-            Gdiplus::RectF sig(M, y + scaleF(4), leftW - scaleF(family ? 24 : 8), rowH);
-            g.DrawString(right.c_str(), -1, &numFont, sig, &rightAlign, &faintBrush);
-            planHits_.push_back({box, 3, name});   // before the row, so the box wins the click
-            if (family) {
-                const bool open = gemMenu_ == name;
-                // the whole end of the row takes the click; its face sits
-                // inside the row's frame
-                const Gdiplus::RectF arrow(M + leftW - scaleF(22), y, scaleF(22), rowH);
-                const Gdiplus::RectF face(arrow.X + scaleF(2), y + scaleF(3), arrow.Width - scaleF(5), rowH - scaleF(6));
-                const bool arrowHot = isHot(hoverPlan_, arrow);
-                if (arrowHot || open) fillRoundRect(g, face, scaleF(4), COL_HOVER);
-                drawChevron(g, face.X + face.Width / 2, y + rowH / 2, scaleF(1), open,
-                            (arrowHot || open) ? COL_TEXT : COL_TEXT_DIM);
-                planHits_.push_back({arrow, 13, name});   // ...and the arrow too
-                if (open) gemMenuAnchor_ = row;
-            }
-            planHits_.push_back({row, kind, name});
-            y += rowH;
-        };
-        for (Rarity rarity : order) {
-            if (plannerByPlace_) break;
-            // Counted first: a heading with nothing under it reads worse than
-            // no heading at all, and with a system picked most groups lose
-            // members - Stanton has no Legendary ore of its own.
-            int inGroup = 0;
-            for (const auto& m : MINERAL_SIGNATURES) {
-                if (m.rarity == rarity && oreInSystem(m.name, plannerSystem_)) inGroup++;
-            }
-            if (!inGroup) continue;
-            std::wstring head = shownW(rarityName(rarity));
-            std::transform(head.begin(), head.end(), head.begin(), ::towupper);
-            Gdiplus::SolidBrush headBrush(getRarityColor(rarity));
-            g.DrawString(head.c_str(), -1, &smallFont, Gdiplus::PointF(M, y + scaleF(4)), &headBrush);
-            y += groupH;
-            for (const auto& m : MINERAL_SIGNATURES) {
-                if (m.rarity != rarity) continue;
-                if (!oreInSystem(m.name, plannerSystem_)) continue;
-                oreRow(m.name, getMineralColor(m.name), formatNumber(m.baseSignature), 0,
-                       !byPlace && plannerMineral_ == m.name);
-            }
-        }
-        const bool anyRoc = familyInSystem((int)MiningFamily::ROC, plannerSystem_);
-        const bool anyFps = familyInSystem((int)MiningFamily::FPS, plannerSystem_);
-        gemMenuAnchor_ = Gdiplus::RectF();
-        if ((anyRoc || anyFps) && !plannerByPlace_) {
-            y += scaleF(4);
-            g.DrawString(tr(L"GROUND"), -1, &smallFont, Gdiplus::PointF(M, y + scaleF(4)), &faintBrush);
-            y += groupH;
-            if (anyRoc) {
-                oreRow(TR_NOOP("ROC deposits"), COL_ACCENT, tr(L"4,000 / node"), 2,
-                       !byPlace && plannerMineral_ == "ROC deposits");
-            }
-            if (anyFps) {
-                oreRow(TR_NOOP("Hand minables"), COL_GREEN, tr(L"3,000 / node"), 2,
-                       !byPlace && plannerMineral_ == "Hand minables");
-            }
-        }
-        if (plannerByPlace_) {
-            // The places in the system on the tabs, each kind under its
-            // heading (OrePlaces.h), the figure how many ores the card lists
-            // for it. Over all systems the list is longer than the column:
-            // the wheel walks it, a group's heading staying on top while its
-            // rows go by, and a bar at the column's side shows where in it
-            // the view is. A heading counts as a row.
-            struct PlaceItem { std::wstring heading; std::string place; int group; };
-            std::vector<PlaceItem> items;
-            int pickAt = -1;
-            for (const PlaceGroup& group : placeGroups(plannerSystem_)) {
-                std::wstring head = shownW(group.kind);
-                if (!group.system.empty()) head = toW(group.system) + L"  \u00B7  " + head;
-                std::transform(head.begin(), head.end(), head.begin(), ::towupper);
-                const int at = (int)items.size();
-                items.push_back({head, "", at});
-                for (const std::string& place : group.places) {
-                    if (place == plannerPlace_) pickAt = (int)items.size();
-                    items.push_back({L"", place, at});
-                }
-            }
-            const float top = y;
-            const float room = (float)ch - scaleF(28) - top;   // down to the footer
-            auto itemH = [&](int i) { return items[(size_t)i].heading.empty() ? rowH : groupH; };
-            // how many fit from `first` on, under its group's heading kept on
-            // top - and no heading last with none of its rows under it
-            auto fitFrom = [&](int first) {
-                float h = items[(size_t)first].heading.empty() ? groupH : 0.0f;
-                int n = 0;
-                for (int i = first; i < (int)items.size() && h + itemH(i) <= room; i++, n++) h += itemH(i);
-                if (n > 1 && !items[(size_t)(first + n - 1)].heading.empty()) n--;
-                return n;
-            };
-            int lastFirst = 0;   // the first row in view with the list's end in view
-            while (lastFirst < (int)items.size() && lastFirst + fitFrom(lastFirst) < (int)items.size()) lastFirst++;
-            plannerPlaceScroll_ = std::clamp(plannerPlaceScroll_, 0, lastFirst);
-            if (plannerRevealPlace_ && pickAt >= 0 &&
-                (pickAt < plannerPlaceScroll_ || pickAt >= plannerPlaceScroll_ + fitFrom(plannerPlaceScroll_))) {
-                // the pick out of view: its group from the top
-                plannerPlaceScroll_ = (std::min)(items[(size_t)pickAt].group, lastFirst);
-            }
-            plannerRevealPlace_ = false;
-            const int first = plannerPlaceScroll_;
-            const int shown = items.empty() ? 0 : fitFrom(first);
-            plannerPlaceList_ = Gdiplus::RectF(0, top, M + leftW + M / 2, room);
-            placesScroll = lastFirst > 0;
-            auto heading = [&](const std::wstring& words) {
-                g.DrawString(words.c_str(), -1, &smallFont, Gdiplus::PointF(M, y + scaleF(4)), &faintBrush);
-                y += groupH;
-            };
-            Gdiplus::StringFormat trimmed;   // (no name is too long today, at any scale)
-            trimmed.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-            trimmed.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
-            if (shown > 0 && items[(size_t)first].heading.empty()) heading(items[(size_t)items[(size_t)first].group].heading);
-            for (int i = first; i < first + shown; i++) {
-                const PlaceItem& item = items[(size_t)i];
-                if (!item.heading.empty()) {
-                    heading(item.heading);
-                    continue;
-                }
-                Gdiplus::RectF row(M, y, leftW, rowH);
-                const bool chosen = item.place == plannerPlace_;
-                if (chosen) selectionFrame(g, row, scaleF(R_CONTROL));
-                else if (isHot(hoverPlan_, row)) fillRoundRect(g, row, scaleF(R_CONTROL), COL_CARD_HI);
-                const std::wstring count = std::to_wstring(oresAtCount(item.place));
-                g.DrawString(count.c_str(), -1, &numFont, Gdiplus::RectF(M, y + scaleF(4), leftW - scaleF(8), rowH),
-                             &rightAlign, &faintBrush);
-                // a place has neither box nor dot: its name further left than
-                // an ore's, where the Blueprints window's lists have theirs
-                const float nx = M + scaleF(22);
-                const float nameW = M + leftW - scaleF(8) - lineWidth(g, count, numFont) - scaleF(6) - nx;
-                g.DrawString(toW(item.place).c_str(), -1, &rowFont, Gdiplus::RectF(nx, y + scaleF(2), nameW, rowH),
-                             &trimmed, chosen ? &textBrush : &dimBrush);
-                planHits_.push_back({row, 17, item.place});
-                y += rowH;
-            }
-            if (placesScroll) {
-                // as the What's new card has it: the track only just there,
-                // the part in view clearly on it
-                const float thumb = (std::max)(scaleF(28), room * (float)shown / (float)items.size());
-                const float at = (room - thumb) * (float)first / (float)lastFirst;
-                const float bx = M + leftW + scaleF(4);
-                fillRoundRect(g, Gdiplus::RectF(bx, top, scaleF(3), room), scaleF(1.5f), tint(COL_TEXT, 18));
-                fillRoundRect(g, Gdiplus::RectF(bx, top + at, scaleF(3), thumb), scaleF(1.5f), tint(COL_TEXT, 80));
-            }
-        }
-        // a list whose family is not in the system on the tabs goes with it
-        if (gemMenuAnchor_.Width <= 0) gemMenu_.clear();
-
         haloMenuAnchor_ = Gdiplus::RectF();   // (the Aaron Halo's fields set it while one's list is open)
         // The UEX tab puts the marketplace where the places are
         if (plannerUex_) {
-            paintMarketColumn(g, cw, ch, M + leftW + M, listTop);
+            paintMarketColumn(g, cw, marketH, M + scaleF(LEFT_W + GUTTER), scaleF(BODY_TOP));
         } else {
-            // Right column: where the picked ore is, on a card of its own - the
-            // answer to the pick on the left, and as tall as the answer is. The
-            // gutter to it is the window's margin, as in the Refinery.
-            const float cardX = M + leftW + M;
-            const float pad = scaleF(14);
-            const float rx = cardX + pad;
-            const float rw = (float)cw - M - pad - rx;
-
-            const bool roc = (plannerMineral_ == "ROC deposits");
-            const bool fps = (plannerMineral_ == "Hand minables");
-            // For the ground's two families, the gem picked in their list on
-            // the left, if the system on the tabs has it; else all of them,
-            // each place by its likeliest gem
-            std::string pickedGem;
-            if ((roc || fps) && !byPlace && !plannerGem_.empty()) {
-                for (const auto& gem : gemsIn(roc ? MiningFamily::ROC : MiningFamily::FPS, plannerSystem_)) {
-                    if (gem.first == plannerGem_) pickedGem = plannerGem_;
-                }
+            const float x = M + scaleF(LEFT_W + GUTTER), w = (float)cw - M - x;
+            const std::string gem = plannerPickedGem();
+            float y = paintFindPanel(g, x, scaleF(BODY_TOP), w, byPlace, gem);
+            if (!byPlace) {
+                y = paintRockPanel(g, x, y, w);
+                y = paintSellPanel(g, x, y, w, gem);
+                y = paintTradesPanel(g, x, y, w);
             }
-            std::vector<OreLocation> rows = byPlace ? minedAt(plannerPlace_)
-                                          : !pickedGem.empty()
-                                              ? locationsFor(pickedGem, roc ? MiningFamily::ROC : MiningFamily::FPS)
-                                          : roc ? bestOfFamily(MiningFamily::ROC)
-                                          : fps ? bestOfFamily(MiningFamily::FPS)
-                                                : locationsFor(plannerMineral_, MiningFamily::Ship);
-            if (plannerSystem_ != "ALL") {
-                rows.erase(std::remove_if(rows.begin(), rows.end(), [&](const OreLocation& o) {
-                               return _stricmp(o.system, plannerSystem_.c_str()) != 0;
-                           }), rows.end());
-            }
-            // A planet whose rocks spawn by the ground (Nyx I) is no place to
-            // set a course for: under the places, the outposts to quantum to
-            // around which the ore is most of the rocks (GROUND_PLACES); for
-            // a hand gem of its caves, those with a cave nearest them
-            // (CAVE_PLACES)
-            struct OutpostRow {
-                std::string name, region;
-                std::wstring figure;
-            };
-            std::vector<OutpostRow> outposts;
-            std::wstring outpostsHead, outpostsGround, outpostsFigures;
-            if (!byPlace && !roc) {
-                for (const OreLocation& row : rows) {
-                    if (!fps) {
-                        for (const GroundPlace& place : groundPlacesFor(plannerMineral_, row.location)) {
-                            std::wstringstream pct;
-                            pct << std::fixed << std::setprecision(1) << place.share << L" %";
-                            outposts.push_back({place.name, place.region, pct.str()});
-                        }
-                        outpostsFigures = tr(L"Share within 20 km");
-                    } else if (std::strcmp(row.note, "caves") == 0) {
-                        for (const CavePlace& place : cavePlacesFor(row.location)) {
-                            std::wstringstream km;
-                            km << std::fixed << std::setprecision(1) << place.caveKm << tr(L" km");
-                            outposts.push_back({place.name, place.region, km.str()});
-                        }
-                        outpostsFigures = tr(L"Nearest cave");
-                    }
-                    if (outposts.empty()) continue;
-                    outpostsHead = toW(row.location) + tr(L" outposts  \u00B7");
-                    outpostsGround = toW(row.note);
-                    std::transform(outpostsHead.begin(), outpostsHead.end(), outpostsHead.begin(), ::towupper);
-                    std::transform(outpostsGround.begin(), outpostsGround.end(), outpostsGround.begin(), ::towupper);
-                    break;
-                }
-            }
-
-            // The heading names what is asked about in the bright ink, after
-            // the quiet words that say which way round the list runs; on the
-            // right, the system and how many. Those go on a line under the
-            // heading where a long place's name would run into them (Breaker
-            // Stations Large Geode), as the market's count does.
-            const std::wstring label = byPlace ? tr(L"MINED AT  \u00B7") : tr(L"WHERE TO FIND  \u00B7");
-            std::wstring subject = byPlace ? toW(plannerPlace_) : groupNameW(!pickedGem.empty() ? pickedGem : plannerMineral_);
-            std::transform(subject.begin(), subject.end(), subject.begin(), ::towupper);
-            const size_t count = rows.size();
-            std::wstring scope = (plannerSystem_ == "ALL") ? tr(L"All systems") : toW(plannerSystem_);
-            scope += L"  \u00B7  " + std::to_wstring(count) +
-                     (byPlace ? (count == 1 ? tr(L" ore") : tr(L" ores")) : (count == 1 ? tr(L" place") : tr(L" places")));
-            Gdiplus::RectF labelW;
-            g.MeasureString(label.c_str(), -1, &smallFont, Gdiplus::PointF(0, 0), &labelW);
-            const bool scopeUnder =
-                labelW.Width + scaleF(3) + lineWidth(g, subject, smallFont) + scaleF(8) + lineWidth(g, scope, subFont) > rw;
-            const float scopeDown = scopeUnder ? scaleF(16) : 0.0f;
-            // A place whose surface asks for a suit names it on a line of
-            // its own under the heading; the rows go down by that line
-            const SuitWords placeSuit = byPlace ? suitWordsAt(plannerPlace_) : SuitWords();
-            const float suitDown = placeSuit.state.empty() ? 0.0f : scaleF(16);
-            Gdiplus::SolidBrush cautionBrush(COL_YELLOW);
-
-            float ry = listTop + scaleF(28) + scopeDown + suitDown;
-            const float prowH = scaleF(27);
-            // Each row's words: the name, and after it in the small face what
-            // kind of place it is, which ones a generic name stands for, the
-            // system and, in the Caution colour, the suit where the surface asks
-            // for one. Where the two do not fit beside the figure, the small
-            // words take a second line under the name (Lagrange C names five
-            // points, the Pyro belt a sentence). A place's gems follow its ship's
-            // ores, each family under its name and signature as on the left.
-            struct PlaceWords { std::wstring name, sub, suit; bool twoLines = false, headed = false; };
-            std::vector<PlaceWords> words;
-            const float lineH = scaleF(14);   // the second line
-            const float headH = scaleF(26);   // a family's heading over its first gem
-            {
-                Gdiplus::RectF pctW;
-                g.MeasureString(L"100.0 %", -1, &pctFont, Gdiplus::PointF(0, 0), &pctW);
-                const float room = rw - pctW.Width - scaleF(10);
-                MiningFamily before = MiningFamily::Ship;
-                // A note the same on every row of a place's card is the place's
-                // own (Lagrange A's points) and says nothing about the ore; Nyx
-                // I's says the ground each ore spawns on
-                const bool notesDiffer = std::any_of(rows.begin(), rows.end(), [&](const OreLocation& o) {
-                    return std::strcmp(o.note, rows.front().note) != 0;
-                });
-                for (const OreLocation& row : rows) {
-                    PlaceWords w;
-                    w.name = byPlace ? toW(row.mineral) : toW(row.location);
-                    if (!byPlace && (roc || fps) && pickedGem.empty()) w.name += L"  ·  " + toW(row.mineral);
-                    w.sub = toW(row.kind);
-                    if (row.note[0]) w.sub += L"  ·  " + toW(row.note);
-                    if (plannerSystem_ == "ALL") w.sub += L"  ·  " + toW(row.system);
-                    if (byPlace) w.sub = toW(row.system) + L"  ·  " + toW(row.kind);
-                    if (byPlace && notesDiffer && row.note[0]) w.sub += L"  ·  " + toW(row.note);
-                    if (!byPlace) w.suit = suitWordsAt(row.location).row;
-                    if (!w.suit.empty()) w.sub += L"  \u00B7  ";
-                    w.headed = byPlace && row.family != before;
-                    before = row.family;
-                    Gdiplus::RectF nameW, subW;
-                    g.MeasureString(w.name.c_str(), -1, &placeFont, Gdiplus::PointF(0, 0), &nameW);
-                    g.MeasureString((w.sub + w.suit).c_str(), -1, &subFont, Gdiplus::PointF(0, 0), &subW);
-                    w.twoLines = nameW.Width + subW.Width > room;
-                    words.push_back(std::move(w));
-                }
-            }
-            // ...the outposts' rows as the places' rows, under a heading as a
-            // family's over its gems: the planet and the ground, and on the
-            // right what the figures are
-            std::vector<PlaceWords> outpostWords;
-            bool figuresUnder = false;
-            float outpostsH = 0;
-            if (!outposts.empty()) {
-                Gdiplus::RectF pctW;
-                g.MeasureString(L"100.0 %", -1, &pctFont, Gdiplus::PointF(0, 0), &pctW);
-                const float room = rw - pctW.Width - scaleF(10);
-                for (const OutpostRow& place : outposts) {
-                    PlaceWords w;
-                    w.name = toW(place.name);
-                    w.sub = toW(place.region);
-                    w.twoLines = lineWidth(g, w.name, placeFont) + lineWidth(g, w.sub, subFont) > room;
-                    outpostsH += prowH + (w.twoLines ? lineH : 0.0f);
-                    outpostWords.push_back(std::move(w));
-                }
-                figuresUnder = lineWidth(g, outpostsHead, smallFont) + scaleF(3) + lineWidth(g, outpostsGround, smallFont) +
-                                   scaleF(8) + lineWidth(g, outpostsFigures, subFont) >
-                               rw;
-                outpostsH += headH + (figuresUnder ? scaleF(16) : 0.0f);
-            }
-            // Under the places, for a ship's ore: what a rock of it is made of,
-            // part by part, and at what quality each part comes (ROCK_PARTS) -
-            // why the scan panel lists the same ore twice, and where the quality
-            // a recipe asks for is to be had. Worked out first: the list above
-            // gives way to it.
-            struct PartLine { std::wstring name, share, quality; };
-            std::vector<PartLine> partLines;
-            std::wstring sideNote;
-            if (!byPlace && !roc && !fps) {
-                auto shareOf = [](float low, float high) {
-                    auto one = [](float v) {
-                        wchar_t text[16];
-                        std::swprintf(text, 16, L"%.1f", v);
-                        std::wstring s = text;
-                        if (s.size() > 2 && s.compare(s.size() - 2, 2, L".0") == 0) s.resize(s.size() - 2);
-                        return s;
-                    };
-                    return one(low) + L"\u2013" + one(high) + L" %";
-                };
-                // the rocks this ore is a side ore of, by its share of them
-                std::vector<std::pair<std::wstring, std::vector<std::wstring>>> hosts;
-                const RockPart* sidePart = nullptr;
-                // (each part's quality at the values of the rocks of the system asked about, oreFinderRockSystem)
-                const std::string rockSystem = oreFinderRockSystem(plannerSystem_, currentSystem_);
-                for (int i = 0; i < ROCK_PART_COUNT; i++) {
-                    const RockPart& part = ROCK_PARTS[i];
-                    if (_stricmp(part.rock, plannerMineral_.c_str()) == 0) {
-                        partLines.push_back(
-                            {toW(part.ore), shareOf(part.least, part.most), rockPartQuality(part, rockSystem)});
-                    } else if (_stricmp(part.ore, plannerMineral_.c_str()) == 0) {
-                        const std::wstring share = shareOf(part.least, part.most);
-                        sidePart = &part;
-                        auto at = std::find_if(hosts.begin(), hosts.end(), [&](const auto& h) { return h.first == share; });
-                        if (at == hosts.end()) {
-                            hosts.push_back({share, {}});
-                            at = hosts.end() - 1;
-                        }
-                        const std::wstring rock = toW(part.rock);
-                        if (std::find(at->second.begin(), at->second.end(), rock) == at->second.end()) at->second.push_back(rock);
-                    }
-                }
-                if (!partLines.empty() && !hosts.empty()) {
-                    sideNote = tr(L"Also secondary ore: ");
-                    for (size_t h = 0; h < hosts.size(); h++) {
-                        if (h) sideNote += L", ";
-                        const auto& rocks = hosts[h].second;
-                        // "of an Ouratite rock", "of a Gold rock", "of Gold and Beryl rocks"
-                        if (rocks.size() == 1) {
-                            const wchar_t first = rocks[0].empty() ? L'x' : (wchar_t)::towlower(rocks[0][0]);
-                            sideNote += fill(std::wstring(L"aeiou").find(first) != std::wstring::npos ? tr(L"{0} of an {1} rock")
-                                                                                                     : tr(L"{0} of a {1} rock"),
-                                             {hosts[h].first, rocks[0]});
-                        } else {
-                            std::wstring names;
-                            for (size_t k = 0; k < rocks.size(); k++) {
-                                if (k) names += k + 1 == rocks.size() ? tr(L" and ") : L", ";
-                                names += rocks[k];
-                            }
-                            sideNote += fill(tr(L"{0} of {1} rocks"), {hosts[h].first, names});
-                        }
-                    }
-                    // (the quality in one piece, "Mostly 511 · 318–783": the
-                    // line breaks before it, not at its dot)
-                    if (sidePart) {
-                        std::wstring quality = rockPartQuality(*sidePart, rockSystem);
-                        std::replace(quality.begin(), quality.end(), L' ', L'\u00A0');
-                        sideNote += L" \u2014 " + quality + L".";
-                    }
-                }
-            }
-            const float partH = scaleF(20);
-            float sideH = 0;
-            if (!sideNote.empty()) {
-                Gdiplus::RectF measured;
-                g.MeasureString(sideNote.c_str(), -1, &subFont, Gdiplus::RectF(0, 0, rw, scaleF(200)), nullptr, &measured);
-                sideH = measured.Height + scaleF(6);
-            }
-            const float rockCardH =
-                partLines.empty() ? 0.0f : scaleF(34) + partH * (float)partLines.size() + sideH + scaleF(8);
-            // ...and where the ore sells best once refined: the five terminals
-            // paying most for a SCU of it, out of every system, as players report
-            // them to uexcorp.space, each with how old its report is. Under the
-            // five, where none of them is in the system the player is in, the best
-            // buyer there - the best price is often a jump away. A terminal whose
-            // stock of it is high says it is nearly full: it may not take a whole
-            // hold. For the ground's two families, a line a gem instead: the
-            // terminal paying most for it.
-            struct SellLine {
-                std::wstring terminal, sub, price;
-                bool twoLines = false;
-                bool nearlyFull = false;
-                bool home = false;   // the best in the player's own system, under the five
-            };
-            std::vector<SellLine> sellLines;
-            std::wstring sellNote;   // in place of the lines: still asking, could not ask, nobody buys it
-            std::wstring sellTail;   // under them: the gems no price was reported for
-            const bool sellCard = uexEnabled_ && !byPlace && !plannerMineral_.empty();
-            const long long nowUtc = (long long)std::time(nullptr);
-            const std::wstring fullTag = tr(L"  \u00B7  Nearly full");
-            if (sellCard) {
-                if (!uexPrices_) {
-                    sellNote = uexNote_.empty() ? tr(L"Loading prices from uexcorp.space\u2026")
-                                                : tr(L"Prices could not be loaded from uexcorp.space (") + shownW(uexNote_) +
-                                                      tr(L") - Retrying in a few minutes");
-                } else {
-                    Gdiplus::RectF priceW, fullW;
-                    g.MeasureString((roc || fps) ? L"0,000,000" : L"000,000", -1, &pctFont, Gdiplus::PointF(0, 0), &priceW);
-                    g.MeasureString(fullTag.c_str(), -1, &subFont, Gdiplus::PointF(0, 0), &fullW);
-                    const float room = rw - priceW.Width - scaleF(10);
-                    // `lead` stands in the small words before the place: the
-                    // terminal, where the line is named after a gem
-                    auto lineOf = [&](const std::wstring& name, const UexOffer& offer, const std::wstring& lead) {
-                        SellLine line;
-                        line.terminal = name;
-                        line.sub = lead + toW(offer.place);
-                        // a price is as good as how lately someone saw it
-                        if (offer.reported > 0) {
-                            line.sub += (line.sub.empty() ? L"" : L"  \u00B7  ") + reportAge(offer.reported, nowUtc);
-                        }
-                        line.price = formatNumber((int)(offer.price + 0.5));
-                        line.nearlyFull = offer.nearlyFull();
-                        Gdiplus::RectF nameW, subW;
-                        g.MeasureString(line.terminal.c_str(), -1, &placeFont, Gdiplus::PointF(0, 0), &nameW);
-                        g.MeasureString(line.sub.c_str(), -1, &subFont, Gdiplus::PointF(0, 0), &subW);
-                        line.twoLines = nameW.Width + subW.Width + (line.nearlyFull ? fullW.Width : 0.0f) > room;
-                        return line;
-                    };
-                    if (roc || fps) {
-                        // the family's gems, each by the terminal paying most for
-                        // it, the dearest first - or the one gem picked. UEX knows
-                        // a few only as ore: Saldynium is "Saldynium (Ore)" there
-                        const MiningFamily family = roc ? MiningFamily::ROC : MiningFamily::FPS;
-                        std::vector<std::pair<std::string, const UexOffer*>> gems;
-                        std::vector<std::string> unpriced;
-                        for (const auto& place : ORE_LOCATIONS) {
-                            if (place.family != family) continue;
-                            const std::string gem = place.mineral;
-                            if (!pickedGem.empty() && gem != pickedGem) continue;
-                            const bool seen = std::any_of(gems.begin(), gems.end(), [&](const auto& g2) { return g2.first == gem; }) ||
-                                              std::find(unpriced.begin(), unpriced.end(), gem) != unpriced.end();
-                            if (seen) continue;
-                            const UexOffer* best = nullptr;
-                            for (const char* suffix : {"", " (Ore)", " (Raw)"}) {
-                                const auto& offers = uexPrices_->offersFor(gem + suffix);
-                                if (!offers.empty()) {
-                                    best = &offers.front();
-                                    break;
-                                }
-                            }
-                            if (best) gems.push_back({gem, best});
-                            else unpriced.push_back(gem);
-                        }
-                        std::sort(gems.begin(), gems.end(), [](const auto& a, const auto& b) { return a.second->price > b.second->price; });
-                        for (const auto& gem : gems) {
-                            sellLines.push_back(lineOf(toW(gem.first), *gem.second, toW(gem.second->terminal) + L"  \u00B7  "));
-                        }
-                        if (gems.empty()) {
-                            sellNote = pickedGem.empty()
-                                           ? std::wstring(tr(L"No terminal reported buying any of these in the last 30 days"))
-                                           : tr(L"No terminal reported buying ") + toW(pickedGem) + tr(L" in the last 30 days");
-                        }
-                        if (!unpriced.empty() && pickedGem.empty()) {
-                            sellTail = tr(L"No prices reported for ");
-                            for (size_t i = 0; i < unpriced.size(); i++) {
-                                if (i) sellTail += i + 1 == unpriced.size() ? tr(L" and ") : L", ";
-                                sellTail += toW(unpriced[i]);
-                            }
-                            sellTail += L".";
-                        }
-                    } else {
-                        const auto& offers = uexPrices_->offersFor(plannerMineral_);
-                        if (offers.empty()) {
-                            sellNote = tr(L"No terminal reported buying refined ") + toW(plannerMineral_) +
-                                       tr(L" in the last 30 days");
-                        }
-                        bool homeListed = false;
-                        for (const UexOffer& offer : offers) {
-                            sellLines.push_back(lineOf(toW(offer.terminal), offer, L""));
-                            if (!currentSystem_.empty() && _stricmp(offer.system.c_str(), currentSystem_.c_str()) == 0) {
-                                homeListed = true;
-                            }
-                        }
-                        if (!offers.empty() && !homeListed) {
-                            if (const UexOffer* home = uexPrices_->bestIn(plannerMineral_, currentSystem_)) {
-                                SellLine line = lineOf(toW(home->terminal), *home, tr(L"Best in your system  \u00B7  "));
-                                line.home = true;
-                                sellLines.push_back(std::move(line));
-                            }
-                        }
-                    }
-                }
-            }
-            const float sellRowH = scaleF(22);
-            const float homeGap = scaleF(7);   // the rule over the player's own system's line
-            float sellTailH = 0;
-            if (!sellTail.empty()) {
-                Gdiplus::RectF measured;
-                g.MeasureString(sellTail.c_str(), -1, &subFont, Gdiplus::RectF(0, 0, rw, scaleF(200)), nullptr, &measured);
-                sellTailH = measured.Height + scaleF(4);
-            }
-            float sellCardH = 0;
-            if (sellCard) {
-                float lines = 0;
-                for (const SellLine& line : sellLines) {
-                    lines += sellRowH + (line.twoLines ? lineH : 0.0f) + (line.home ? homeGap : 0.0f);
-                }
-                if (sellLines.empty()) {
-                    Gdiplus::RectF measured;
-                    g.MeasureString(sellNote.c_str(), -1, &subFont, Gdiplus::RectF(0, 0, rw, scaleF(200)), nullptr,
-                                    &measured);
-                    lines = measured.Height + scaleF(6);
-                }
-                sellCardH = scaleF(34) + lines + sellTailH + (uexPrices_ ? scaleF(22) : scaleF(6));   // the source under them
-            }
-            // ...and under that what the player bought and sold of the ore at
-            // the terminals, the newest deal first - the refined material or the
-            // ore as it came out of the rock, whichever the terminal took. A
-            // request the shop refused is no deal.
-            std::vector<const Trade*> deals;
-            if (!byPlace && !roc && !fps && !plannerMineral_.empty()) {
-                for (auto deal = trades_.rbegin(); deal != trades_.rend(); ++deal) {
-                    if (deal->refused) continue;
-                    std::string name = TradeBook::nameOf(deal->resource);
-                    // a commodity the tables do not know - one a later patch
-                    // brought - has no name, and no name is no ore's
-                    if (name.empty()) continue;
-                    const size_t bracket = name.find(" (");
-                    if (bracket != std::string::npos) name.resize(bracket);
-                    bool same = _stricmp(name.c_str(), plannerMineral_.c_str()) == 0;
-                    // the recipes' spelling against the tables': Aluminum, Aluminium
-                    for (int m = 0; !same && m < CRAFT_MATERIAL_COUNT; m++) {
-                        same = _stricmp(CRAFT_MATERIALS[m].name, name.c_str()) == 0 &&
-                               _stricmp(CRAFT_MATERIALS[m].locationName, plannerMineral_.c_str()) == 0;
-                    }
-                    if (same) deals.push_back(&*deal);
-                }
-            }
-            // Each deal's words, and how they lie - worked out once for the
-            // card's height and again to draw it
-            struct DealWords {
-                std::wstring verb, price, day, sub, market;
-                bool marketFirst = false;   // after the price, on the first line
-                float subRoom = 0;
-                Fitted subLines;            // what, how much and where, broken where its parts meet
-            };
-            auto dealWords = [&](const Trade& deal) {
-                static const wchar_t* const MONTHS[] = {TR_NOOP(L"Jan"), TR_NOOP(L"Feb"), TR_NOOP(L"Mar"), TR_NOOP(L"Apr"), TR_NOOP(L"May"), TR_NOOP(L"Jun"),
-                                                        TR_NOOP(L"Jul"), TR_NOOP(L"Aug"), TR_NOOP(L"Sep"), TR_NOOP(L"Oct"), TR_NOOP(L"Nov"), TR_NOOP(L"Dec")};
-                DealWords w;
-                w.verb = deal.sold ? tr(L"Sold") : tr(L"Bought");
-                w.price = formatNumber((int)(deal.perScu() + 0.5)) + tr(L" aUEC / SCU");
-                // the player's own day: the log's stamp is UTC, and an evening's deal
-                // in America or a morning's in Australia would stand a day off
-                if (const long long utc = Reputation::epochOf(deal.stamp); utc > 0) {
-                    const std::time_t t = (std::time_t)utc;
-                    std::tm local{};
-                    if (localtime_s(&local, &t) == 0 && local.tm_mon >= 0 && local.tm_mon < 12) {
-                        w.day = std::to_wstring(local.tm_mday) + L" " + tr(MONTHS[local.tm_mon]) + L" " +
-                                std::to_wstring(local.tm_year + 1900);
-                    }
-                } else if (deal.stamp.size() >= 10) {
-                    const int month = std::atoi(deal.stamp.substr(5, 2).c_str());
-                    const int dayOfMonth = std::atoi(deal.stamp.substr(8, 2).c_str());
-                    if (month >= 1 && month <= 12 && dayOfMonth >= 1) {
-                        w.day = std::to_wstring(dayOfMonth) + L" " + tr(MONTHS[month - 1]) + L" " + toW(deal.stamp.substr(0, 4));
-                    }
-                }
-                // "50 SCU", "12.40 SCU": whole where it is whole
-                wchar_t amount[48];
-                printInto(amount, 48, std::abs(deal.scu - std::round(deal.scu)) < 0.005 ? tr(L"%.0f SCU") : tr(L"%.2f SCU"),
-                              deal.scu);
-                std::wstring where = toW(deal.place);
-                if (where.empty()) {
-                    // the shop as the game names it, without the prefix every one of them has
-                    std::string shop = deal.shop;
-                    if (shop.rfind("SCShop_", 0) == 0) shop = shop.substr(7);
-                    std::replace(shop.begin(), shop.end(), '_', ' ');
-                    where = toW(shop);
-                }
-                w.sub = toW(TradeBook::nameOf(deal.resource)) + L"  \u00B7  " + amount + L"  \u00B7  " + where;
-                // ...and beside it what the market says now: for a sale what
-                // the best buyer pays, for a purchase what the cheapest seller
-                // asks. The refined material only: UEX has next to no prices for
-                // ore as it came out of the rock.
-                if (uexEnabled_ && uexPrices_) {
-                    const std::string traded = TradeBook::nameOf(deal.resource);
-                    if (!traded.empty() && traded.find(" (") == std::string::npos) {
-                        if (deal.sold) {
-                            const double best = uexPrices_->bestPrice(traded);
-                            if (best > 0) w.market = tr(L"Currently up to ") + formatNumber((int)(best + 0.5));
-                        } else if (const UexOffer* cheapest = uexPrices_->cheapestBuy(traded)) {
-                            w.market = tr(L"Currently from ") + formatNumber((int)(cheapest->price + 0.5));
-                        }
-                    }
-                }
-                // On the first line, right after the player's own price, where
-                // there is room between it and the day; else on the second, at
-                // its end, and the words before it go on to a third line where
-                // the two do not fit side by side
-                float marketW = 0;
-                if (!w.market.empty()) {
-                    Gdiplus::RectF marketR, priceR, dayR;
-                    g.MeasureString(w.market.c_str(), -1, &subFont, Gdiplus::PointF(0, 0), &marketR);
-                    g.MeasureString(w.price.c_str(), -1, &placeFont, Gdiplus::PointF(0, 0), &priceR);
-                    g.MeasureString(w.day.c_str(), -1, &subFont, Gdiplus::PointF(0, 0), &dayR);
-                    const float at = rx + scaleF(48) + priceR.Width + scaleF(4);
-                    w.marketFirst = at + marketR.Width + scaleF(8) <= rx + rw - dayR.Width;
-                    if (!w.marketFirst) marketW = marketR.Width + scaleF(8);
-                }
-                w.subRoom = rw - scaleF(48) - marketW;
-                w.subLines = fitLines(g, w.sub, subFont, w.subRoom);
-                return w;
-            };
-            const int dealsShown = (std::min)((int)deals.size(), 4);
-            const float dealH = scaleF(34);
-            float dealsH = 0;
-            for (int i = 0; i < dealsShown; i++) dealsH += dealH + dealWords(*deals[(size_t)i]).subLines.more;
-            const float dealCardH = deals.empty() ? 0.0f
-                                                  : scaleF(34) + dealsH +
-                                                        ((int)deals.size() > dealsShown ? scaleF(14) : 0.0f) + scaleF(4);
-            // For the Aaron Halo, the way into it under its ores, on the same
-            // card: the list above gives way to it
-            const bool haloPlace = byPlace && plannerPlace_ == "Aaron Halo";
-            HaloPlan halo;
-            float haloH = 0;
-            if (haloPlace) {
-                halo = haloPlan();
-                haloH = drawHaloCard(g, rx, 0, rw, halo, false);
-            }
-            const float roomDown = (float)ch - scaleF(64) - ry - (rockCardH > 0 ? rockCardH + scaleF(10) : 0.0f) -
-                                   (sellCardH > 0 ? sellCardH + scaleF(10) : 0.0f) -
-                                   (dealCardH > 0 ? dealCardH + scaleF(10) : 0.0f) - haloH - outpostsH;
-            // More rows than the card has room for and the wheel walks them;
-            // a list of another ore, place or system starts at its top
-            const std::string listKey = (byPlace ? "at " + plannerPlace_ : "ore " + plannerMineral_ + " " + pickedGem) +
-                                        " in " + plannerSystem_;
-            if (listKey != plannerScrollList_) {
-                plannerScrollList_ = listKey;
-                plannerScroll_ = 0;
-            }
-            auto rowHeight = [&](int i) {
-                return prowH + (words[i].twoLines ? lineH : 0.0f) + (words[i].headed ? headH : 0.0f);
-            };
-            // the furthest it goes: its last rows filling the room (and, with
-            // not even the last row fitting, nowhere)
-            int lastFirst = (int)words.size();
-            for (float h = 0; lastFirst > 0 && h + rowHeight(lastFirst - 1) <= roomDown;) h += rowHeight(--lastFirst);
-            plannerScroll_ = std::clamp(plannerScroll_, 0, lastFirst < (int)words.size() ? lastFirst : 0);
-            const int first = plannerScroll_;
-            int shown = 0;
-            float rowsH = 0;
-            for (int i = first; i < (int)words.size(); i++) {
-                const float h = rowHeight(i);
-                if (rowsH + h > roomDown) break;
-                rowsH += h;
-                shown++;
-            }
-            // ...in a card as tall as at the top of the list, so the cards
-            // under it stay where they are while it scrolls
-            float topH = 0;
-            for (int i = 0; i < (int)words.size() && topH + rowHeight(i) <= roomDown; i++) topH += rowHeight(i);
-            const bool more = first > 0 || first + shown < (int)rows.size();
-            const float listH = more ? (std::max)(rowsH, topH) : rowsH;
-            const float cardBottom = ry + listH + (rows.empty() ? scaleF(22) : 0.0f) +
-                                     (more ? scaleF(14) : 0.0f) + haloH + outpostsH + scaleF(8);
-            const Gdiplus::RectF card(cardX, listTop - scaleF(6), (float)cw - M - cardX, cardBottom - (listTop - scaleF(6)));
-            fillRoundRect(g, card, scaleF(R_CARD), COL_CARD);
-            cardLight(g, card, scaleF(R_CARD), scaleF(44));
-            cardEdge(g, card, scaleF(R_CARD));
-
-            g.DrawString(label.c_str(), -1, &smallFont, Gdiplus::PointF(rx, listTop + scaleF(4)), &faintBrush);
-            g.DrawString(subject.c_str(), -1, &smallFont,
-                         Gdiplus::PointF(rx + labelW.Width + scaleF(3), listTop + scaleF(4)), &textBrush);
-            Gdiplus::RectF scopeRect(rx, listTop + scaleF(5) + scopeDown, rw, scaleF(14));
-            g.DrawString(scope.c_str(), -1, &subFont, scopeRect, &rightAlign, &faintBrush);
-            if (!placeSuit.state.empty()) {
-                const Gdiplus::PointF at(rx, listTop + scaleF(5) + scopeDown + scaleF(16));
-                g.DrawString(placeSuit.state.c_str(), -1, &subFont, at, &cautionBrush);
-                g.DrawString(placeSuit.rest.c_str(), -1, &subFont,
-                             Gdiplus::PointF(at.X + tailOffset(g, placeSuit.state, placeSuit.rest, subFont), at.Y),
-                             &dimBrush);
-            }
-
-            if (rows.empty()) {
-                g.DrawString(tr(L"No known locations for this ore"), -1, &subFont, Gdiplus::PointF(rx, ry + scaleF(4)), &dimBrush);
-            }
-            Gdiplus::StringFormat trimmed;   // a line longer than the card itself, still
-            trimmed.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-            trimmed.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
-            const float rowsTop = ry;
-            for (int i = first; i < first + shown; i++) {
-                const OreLocation& row = rows[i];
-                const PlaceWords& w = words[i];
-                if (w.headed) {
-                    // a ground family's first gem at the place: the family's
-                    // name and signature over it, as on the left, on one baseline
-                    const bool rocGems = row.family == MiningFamily::ROC;
-                    std::wstring head = shownW(rocGems ? TR_NOOP("ROC deposits") : TR_NOOP("Hand minables"));
-                    std::transform(head.begin(), head.end(), head.begin(), ::towupper);
-                    const float headY = ry + scaleF(10);
-                    const float sigY = headY + fontAscent(smallFont) - fontAscent(numFont);
-                    g.DrawString(head.c_str(), -1, &smallFont, Gdiplus::PointF(rx, headY), &faintBrush);
-                    g.DrawString(rocGems ? tr(L"4,000 / node") : tr(L"3,000 / node"), -1, &numFont,
-                                 Gdiplus::RectF(rx, sigY, rw, scaleF(14)), &rightAlign, &faintBrush);
-                    ry += headH;
-                }
-                const float rowH = prowH + (w.twoLines ? lineH : 0.0f);
-                // the row the pointer is on, so the name and its figure stay
-                // on one line for the eye. A click turns the list round: a
-                // place opens what is mined there, an ore of a place its
-                // places, a gem the places of that gem.
-                const Gdiplus::RectF band(rx - scaleF(8), ry, rw + scaleF(16), rowH);
-                const bool hot = isHot(hoverPlan_, band);
-                if (hot) fillRoundRect(g, band, scaleF(R_CONTROL), COL_HOVER);
-                if (!byPlace) planHits_.push_back({band, 10, row.location});
-                else if (row.family == MiningFamily::Ship) planHits_.push_back({band, 0, row.mineral});
-                else planHits_.push_back({band, row.family == MiningFamily::ROC ? 11 : 12, row.mineral});
-                g.DrawString(w.name.c_str(), -1, &placeFont, Gdiplus::PointF(rx, ry + scaleF(3)),
-                             hot ? &accentBrush : &textBrush);
-                Gdiplus::PointF subAt(rx, ry + scaleF(22));
-                if (w.twoLines) {
-                    g.DrawString(w.sub.c_str(), -1, &subFont, Gdiplus::RectF(subAt.X, subAt.Y, rw, lineH),
-                                 &trimmed, &dimBrush);
-                } else {
-                    Gdiplus::RectF measured;
-                    g.MeasureString(w.name.c_str(), -1, &placeFont, Gdiplus::PointF(0, 0), &measured);
-                    subAt = Gdiplus::PointF(rx + measured.Width, ry + scaleF(6));
-                    g.DrawString(w.sub.c_str(), -1, &subFont, subAt, &dimBrush);
-                }
-                if (!w.suit.empty()) {
-                    const float sx = subAt.X + tailOffset(g, w.sub, w.suit, subFont);
-                    if (!w.twoLines) {
-                        g.DrawString(w.suit.c_str(), -1, &subFont, Gdiplus::PointF(sx, subAt.Y), &cautionBrush);
-                    } else if (sx < rx + rw) {
-                        g.DrawString(w.suit.c_str(), -1, &subFont, Gdiplus::RectF(sx, subAt.Y, rx + rw - sx, lineH),
-                                     &trimmed, &cautionBrush);
-                    }
-                }
-                // (a rock on loose rock has no share to show: SHARE_UNKNOWN)
-                if (shareKnown(row)) {
-                    std::wstringstream pct;
-                    pct << std::fixed << std::setprecision(1) << row.chance << L" %";
-                    Gdiplus::RectF pctRect(rx, ry + scaleF(3), rw, prowH);
-                    g.DrawString(pct.str().c_str(), -1, &pctFont, pctRect, &rightAlign, &textBrush);
-                }
-                // No rule under the row: the figure on the right says the same thing,
-                // and a stack of part-width lines reads as a fence. The row under the
-                // pointer lifts instead.
-                ry += rowH;
-            }
-            if (more && shown > 0) {
-                // The way the Blueprints list says it
-                std::wstring moreText = tr(L"Showing ") + std::to_wstring(first + 1) + L"\u2013" +
-                                        std::to_wstring(first + shown) + tr(L"  \u00B7  Scroll with mouse wheel");
-                // (as tall as the line: the descenders of "Showing" hang below 12 px)
-                Gdiplus::RectF r(rx, rowsTop + listH, rw, scaleF(15));
-                g.DrawString(moreText.c_str(), -1, &subFont, r, &rightAlign, &faintBrush);
-            } else if (more) {
-                // no room for a single row under the cards below it
-                std::wstring moreText = L"+" + std::to_wstring((int)rows.size() - first) + tr(L" more");
-                Gdiplus::RectF r(rx, rowsTop, rw, scaleF(12));
-                g.DrawString(moreText.c_str(), -1, &subFont, r, &rightAlign, &faintBrush);
-            }
-            if (!outposts.empty()) {
-                float oy = rowsTop + listH + (rows.empty() ? scaleF(22) : 0.0f) + (more ? scaleF(14) : 0.0f);
-                const float headY = oy + scaleF(10);
-                g.DrawString(outpostsHead.c_str(), -1, &smallFont, Gdiplus::PointF(rx, headY), &faintBrush);
-                Gdiplus::RectF headW;
-                g.MeasureString(outpostsHead.c_str(), -1, &smallFont, Gdiplus::PointF(0, 0), &headW);
-                g.DrawString(outpostsGround.c_str(), -1, &smallFont,
-                             Gdiplus::PointF(rx + headW.Width + scaleF(3), headY), &textBrush);
-                const float figuresY = figuresUnder ? headY + scaleF(16) : headY + scaleF(1);
-                g.DrawString(outpostsFigures.c_str(), -1, &subFont, Gdiplus::RectF(rx, figuresY, rw, scaleF(14)),
-                             &rightAlign, &faintBrush);
-                oy += headH + (figuresUnder ? scaleF(16) : 0.0f);
-                for (size_t i = 0; i < outposts.size(); i++) {
-                    const PlaceWords& w = outpostWords[i];
-                    g.DrawString(w.name.c_str(), -1, &placeFont, Gdiplus::PointF(rx, oy + scaleF(3)), &textBrush);
-                    if (w.twoLines) {
-                        g.DrawString(w.sub.c_str(), -1, &subFont, Gdiplus::RectF(rx, oy + scaleF(22), rw, lineH),
-                                     &trimmed, &dimBrush);
-                    } else {
-                        Gdiplus::RectF measured;
-                        g.MeasureString(w.name.c_str(), -1, &placeFont, Gdiplus::PointF(0, 0), &measured);
-                        g.DrawString(w.sub.c_str(), -1, &subFont, Gdiplus::PointF(rx + measured.Width, oy + scaleF(6)),
-                                     &dimBrush);
-                    }
-                    g.DrawString(outposts[i].figure.c_str(), -1, &pctFont, Gdiplus::RectF(rx, oy + scaleF(3), rw, prowH),
-                                 &rightAlign, &textBrush);
-                    oy += prowH + (w.twoLines ? lineH : 0.0f);
-                }
-            }
-            if (haloPlace) {
-                drawHaloCard(g, rx, rowsTop + listH + (rows.empty() ? scaleF(22) : 0.0f) + (more ? scaleF(14) : 0.0f), rw,
-                             halo, true);
-            }
-
-            // ...and what a rock of the ore holds, on a card of its own
-            if (rockCardH > 0) {
-                const Gdiplus::RectF rockCard(cardX, cardBottom + scaleF(10), (float)cw - M - cardX, rockCardH);
-                fillRoundRect(g, rockCard, scaleF(R_CARD), COL_CARD);
-                cardLight(g, rockCard, scaleF(R_CARD), scaleF(44));
-                cardEdge(g, rockCard, scaleF(R_CARD));
-                float py = rockCard.Y + scaleF(10);
-                const std::wstring label2 = tr(L"ROCK COMPOSITION  \u00B7");
-                std::wstring ore = groupNameW(plannerMineral_);
-                std::transform(ore.begin(), ore.end(), ore.begin(), ::towupper);
-                g.DrawString(label2.c_str(), -1, &smallFont, Gdiplus::PointF(rx, py), &faintBrush);
-                {
-                    Gdiplus::RectF measured;
-                    g.MeasureString(label2.c_str(), -1, &smallFont, Gdiplus::PointF(0, 0), &measured);
-                    g.DrawString(ore.c_str(), -1, &smallFont, Gdiplus::PointF(rx + measured.Width + scaleF(3), py),
-                                 &textBrush);
-                }
-                g.DrawString(tr(L"Share of rock  \u00B7  Quality"), -1, &subFont,
-                             Gdiplus::RectF(rx, py + scaleF(1), rw, scaleF(14)), &rightAlign, &faintBrush);
-                py += scaleF(24);
-                // the share after the longest name, the quality right of it
-                // in what is left of the line
-                float nameW = 0;
-                for (const PartLine& part : partLines) {
-                    Gdiplus::RectF m;
-                    g.MeasureString(part.name.c_str(), -1, &placeFont, Gdiplus::PointF(0, 0), &m);
-                    nameW = (std::max)(nameW, m.Width);
-                }
-                const float shareX = rx + (std::min)(scaleF(128), nameW + scaleF(12));
-                Gdiplus::StringFormat qualityLine;
-                qualityLine.SetAlignment(Gdiplus::StringAlignmentFar);
-                qualityLine.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-                qualityLine.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
-                for (const PartLine& part : partLines) {
-                    g.DrawString(part.name.c_str(), -1, &placeFont, Gdiplus::PointF(rx, py), &textBrush);
-                    g.DrawString(part.share.c_str(), -1, &subFont, Gdiplus::PointF(shareX, py + scaleF(3)), &dimBrush);
-                    Gdiplus::RectF shareW;
-                    g.MeasureString(part.share.c_str(), -1, &subFont, Gdiplus::PointF(0, 0), &shareW);
-                    const float qx = shareX + shareW.Width + scaleF(8);
-                    g.DrawString(part.quality.c_str(), -1, &subFont,
-                                 Gdiplus::RectF(qx, py + scaleF(3), (std::max)(scaleF(20), rx + rw - qx), scaleF(16)),
-                                 &qualityLine, &dimBrush);
-                    py += partH;
-                }
-                if (!sideNote.empty()) {
-                    g.DrawString(sideNote.c_str(), -1, &subFont,
-                                 Gdiplus::RectF(rx, py + scaleF(4), rw, sideH), nullptr, &faintBrush);
-                }
-            }
-
-            // ...and where it sells best, on a card of its own
-            const float sellTop = cardBottom + scaleF(10) + (rockCardH > 0 ? rockCardH + scaleF(10) : 0.0f);
-            if (sellCardH > 0) {
-                const Gdiplus::RectF sellCardR(cardX, sellTop, (float)cw - M - cardX, sellCardH);
-                fillRoundRect(g, sellCardR, scaleF(R_CARD), COL_CARD);
-                cardLight(g, sellCardR, scaleF(R_CARD), scaleF(44));
-                cardEdge(g, sellCardR, scaleF(R_CARD));
-                float sy = sellCardR.Y + scaleF(10);
-                const std::wstring label4 = tr(L"WHERE TO SELL  \u00B7");
-                std::wstring ore = groupNameW(pickedGem.empty() ? plannerMineral_ : pickedGem);
-                std::transform(ore.begin(), ore.end(), ore.begin(), ::towupper);
-                g.DrawString(label4.c_str(), -1, &smallFont, Gdiplus::PointF(rx, sy), &faintBrush);
-                {
-                    Gdiplus::RectF measured;
-                    g.MeasureString(label4.c_str(), -1, &smallFont, Gdiplus::PointF(0, 0), &measured);
-                    g.DrawString(ore.c_str(), -1, &smallFont, Gdiplus::PointF(rx + measured.Width + scaleF(3), sy),
-                                 &textBrush);
-                }
-                g.DrawString((roc || fps) ? tr(L"Best terminal  \u00B7  aUEC per SCU") : tr(L"Refined  \u00B7  aUEC per SCU"), -1,
-                             &subFont, Gdiplus::RectF(rx, sy + scaleF(1), rw, scaleF(14)), &rightAlign, &faintBrush);
-                sy += scaleF(24);
-                if (sellLines.empty()) {
-                    g.DrawString(sellNote.c_str(), -1, &subFont, Gdiplus::RectF(rx, sy + scaleF(2), rw, scaleF(200)), nullptr,
-                                 &dimBrush);
-                }
-                Gdiplus::SolidBrush fullBrush(COL_ACCENT);
-                for (const SellLine& line : sellLines) {
-                    if (line.home) {
-                        // set off from the five: it is not one of them
-                        hairline(g, rx, sy + scaleF(1), rx + rw);
-                        sy += homeGap;
-                    }
-                    const float tall = sellRowH + (line.twoLines ? lineH : 0.0f);
-                    {
-                        Gdiplus::RectF band(rx - scaleF(8), sy - scaleF(2), rw + scaleF(16), tall);
-                        if (isHot(hoverPlan_, band)) fillRoundRect(g, band, scaleF(R_CONTROL), COL_HOVER);
-                    }
-                    g.DrawString(line.terminal.c_str(), -1, &placeFont, Gdiplus::PointF(rx, sy), &textBrush);
-                    // the small words, and after them in amber when the terminal
-                    // is nearly full
-                    Gdiplus::PointF subAt;
-                    if (line.twoLines) {
-                        subAt = Gdiplus::PointF(rx, sy + scaleF(19));
-                        g.DrawString(line.sub.c_str(), -1, &subFont, Gdiplus::RectF(rx, subAt.Y, rw, lineH), &trimmed, &dimBrush);
-                    } else {
-                        Gdiplus::RectF measured;
-                        g.MeasureString(line.terminal.c_str(), -1, &placeFont, Gdiplus::PointF(0, 0), &measured);
-                        subAt = Gdiplus::PointF(rx + measured.Width, sy + scaleF(3));
-                        g.DrawString(line.sub.c_str(), -1, &subFont, subAt, &dimBrush);
-                    }
-                    if (line.nearlyFull) {
-                        Gdiplus::RectF subW;
-                        g.MeasureString(line.sub.c_str(), -1, &subFont, Gdiplus::PointF(0, 0), &subW);
-                        g.DrawString(fullTag.c_str(), -1, &subFont, Gdiplus::PointF(subAt.X + subW.Width, subAt.Y), &fullBrush);
-                    }
-                    g.DrawString(line.price.c_str(), -1, &pctFont, Gdiplus::RectF(rx, sy, rw, sellRowH), &rightAlign,
-                                 &textBrush);
-                    sy += tall;
-                }
-                if (!sellTail.empty()) {
-                    g.DrawString(sellTail.c_str(), -1, &subFont, Gdiplus::RectF(rx, sy + scaleF(2), rw, sellTailH), nullptr,
-                                 &faintBrush);
-                }
-                // whose prices they are, and how old the list is
-                if (uexPrices_) {
-                    std::wstring source = tr(L"Prices reported by players on uexcorp.space");
-                    if (uexFetchedAt_ > 0) {
-                        source += tr(L"  \u00B7  As of ") + clockOf(uexFetchedAt_, nowUtc);
-                        if (!uexNote_.empty()) source += tr(L" (update failed since)");
-                    }
-                    g.DrawString(source.c_str(), -1, &subFont,
-                                 Gdiplus::RectF(rx, sellCardR.Y + sellCardH - scaleF(21), rw, scaleF(14)), &rightAlign,
-                                 &faintBrush);
-                }
-            }
-
-            // ...and the deals, on the last card
-            if (dealCardH > 0) {
-                const float dealTop = sellTop + (sellCardH > 0 ? sellCardH + scaleF(10) : 0.0f);
-                const Gdiplus::RectF dealCard(cardX, dealTop, (float)cw - M - cardX, dealCardH);
-                fillRoundRect(g, dealCard, scaleF(R_CARD), COL_CARD);
-                cardLight(g, dealCard, scaleF(R_CARD), scaleF(44));
-                cardEdge(g, dealCard, scaleF(R_CARD));
-                float dy = dealCard.Y + scaleF(10);
-                const std::wstring label3 = tr(L"YOUR TRADES  \u00B7");
-                std::wstring ore = groupNameW(plannerMineral_);
-                std::transform(ore.begin(), ore.end(), ore.begin(), ::towupper);
-                g.DrawString(label3.c_str(), -1, &smallFont, Gdiplus::PointF(rx, dy), &faintBrush);
-                {
-                    Gdiplus::RectF measured;
-                    g.MeasureString(label3.c_str(), -1, &smallFont, Gdiplus::PointF(0, 0), &measured);
-                    g.DrawString(ore.c_str(), -1, &smallFont, Gdiplus::PointF(rx + measured.Width + scaleF(3), dy),
-                                 &textBrush);
-                }
-                g.DrawString(tr(L"From game log"), -1, &subFont,
-                             Gdiplus::RectF(rx, dy + scaleF(1), rw, scaleF(14)), &rightAlign, &faintBrush);
-                dy += scaleF(24);
-                Gdiplus::StringFormat lines;
-                lines.SetTrimming(Gdiplus::StringTrimmingNone);
-                for (int i = 0; i < dealsShown; i++) {
-                    const DealWords w = dealWords(*deals[(size_t)i]);
-                    // "sold  15,960 aUEC / SCU" and on the right the day; under it
-                    // what exactly, how much, and where
-                    g.DrawString(w.verb.c_str(), -1, &subFont, Gdiplus::PointF(rx, dy + scaleF(3)), &dimBrush);
-                    g.DrawString(w.price.c_str(), -1, &placeFont, Gdiplus::PointF(rx + scaleF(48), dy), &textBrush);
-                    g.DrawString(w.day.c_str(), -1, &subFont, Gdiplus::RectF(rx, dy + scaleF(3), rw, scaleF(14)), &rightAlign,
-                                 &dimBrush);
-                    if (!w.market.empty()) {
-                        if (w.marketFirst) {
-                            Gdiplus::RectF priceR;
-                            g.MeasureString(w.price.c_str(), -1, &placeFont, Gdiplus::PointF(0, 0), &priceR);
-                            g.DrawString(w.market.c_str(), -1, &subFont,
-                                         Gdiplus::PointF(rx + scaleF(48) + priceR.Width + scaleF(4), dy + scaleF(3)), &dimBrush);
-                        } else {
-                            g.DrawString(w.market.c_str(), -1, &subFont, Gdiplus::RectF(rx, dy + scaleF(17), rw, scaleF(14)),
-                                         &rightAlign, &dimBrush);
-                        }
-                    }
-                    g.DrawString(w.subLines.text.c_str(), -1, &subFont,
-                                 Gdiplus::RectF(rx + scaleF(48), dy + scaleF(17), w.subRoom, scaleF(15) + w.subLines.more),
-                                 &lines, &faintBrush);
-                    dy += dealH + w.subLines.more;
-                }
-                if ((int)deals.size() > dealsShown) {
-                    const std::wstring more = L"+" + std::to_wstring((int)deals.size() - dealsShown) + tr(L" earlier");
-                    g.DrawString(more.c_str(), -1, &subFont, Gdiplus::RectF(rx, dy, rw, scaleF(12)), &rightAlign, &faintBrush);
-                }
-            }
-
+            contentBottom = y - scaleF(PANEL_GAP);
         }
+        plannerPageH_ = oreFinderPageHeight(designH, contentBottom, scaleF(FOOT_ROOM));
+        const PageView paged = pageView(planner_);
+        const int ch = paged.pageH, inView = paged.top + paged.viewH;   // the page's end, and the window's
+        const bool placesScroll = paintLeftPanel(g, ch, byPlace);   // (the footer says how to see the rest)
+        // a list whose family is not in the system on the tabs goes with it
+        if (gemMenuAnchor_.Width <= 0) gemMenu_.clear();
 
         // Footer, without a rule over it, as the Refinery has it: the list
         // and the card end the page on their own
@@ -1181,17 +242,877 @@ void MinerGUI::paintPlanner(HDC hdc) {
         g.DrawString(footer.c_str(), -1, &subFont, Gdiplus::PointF(M, fy), &faintBrush);
         // a family's list of gems over all of it but the UEX card, and the
         // Aaron Halo's list of places
-        paintGemMenu(g, ch);
+        paintGemMenu(g, inView);
         if (haloMenuAnchor_.Width <= 0) haloMenu_ = 0;
-        paintHaloMenu(g, ch);
+        paintHaloMenu(g, inView);
         // Report to UEX, over everything else
-        if (uexCard_.step) drawUexCard(g, cw, ch, uexCard_, hoverPlan_);
+        if (uexCard_.step) {
+            // over the part of the page in view; its hits as the page's
+            g.TranslateTransform(0, (float)paged.top);
+            drawUexCard(g, cw, paged.viewH, uexCard_,
+                        {hoverPlan_.x, hoverPlan_.x < 0 ? hoverPlan_.y : hoverPlan_.y - paged.top});
+            g.ResetTransform();
+            uexCard_.rect.Y += (float)paged.top;
+            for (auto& hit : uexCard_.hits) hit.rect.Y += (float)paged.top;
+        }
         else uexCard_.hits.clear();
     }
-    showPage(hdc, memDC, paged);
+    showPage(hdc, memDC, pageView(planner_));
     SelectObject(memDC, oldBitmap);
     DeleteObject(memBitmap);
     DeleteDC(memDC);
+}
+
+// The left panel: its two tabs, and under them the ores or the places. True where the places run past it.
+bool MinerGUI::paintLeftPanel(Gdiplus::Graphics& g, int ch, bool byPlace) {
+    const float px = scaleF(1.0f);
+    const float x = (float)scale(MARGIN), w = scaleF(LEFT_W), top = scaleF(BODY_TOP);
+    const float bottom = (float)ch - scaleF(FOOT_ROOM);
+    plannerPlaceList_ = Gdiplus::RectF();
+    gemMenuAnchor_ = Gdiplus::RectF();
+    K::panel(g, px, x, top, w, bottom - top);
+    const K::TabPlaces tabs = K::headTabs(g, px, x, top, w, {tr(L"By ore"), tr(L"By place")},
+                                          plannerByPlace_ ? 1 : 0, hoverPlan_);
+    planHits_.push_back({tabs.tabs[0], 18, "ore"});
+    planHits_.push_back({tabs.tabs[1], 18, "place"});
+    if (plannerByPlace_) return paintPlaceList(g, x, tabs.content + px, w, bottom);
+    paintOreList(g, x, tabs.content + px, w, byPlace);
+    return false;
+}
+
+// The ship ores of the system on the tabs by rarity, then the two ground families
+void MinerGUI::paintOreList(Gdiplus::Graphics& g, float x, float y, float w, bool byPlace) {
+    const float px = scaleF(1.0f);
+    const Gdiplus::Color plain = between(COL_TEXT, COL_TEXT_DIM, 0.54f);
+    bool first = true;
+    // `value` is the row's figure; a ground family's also says what it is per, and ends in its arrow
+    auto oreRow = [&](const std::string& name, const Gdiplus::Color& dot, const std::wstring& value, int kind) {
+        const bool chosen = !byPlace && plannerMineral_ == name;
+        const Gdiplus::RectF row(x, y, w, ROW_H * px);
+        const bool hot = isHot(hoverPlan_, row);
+        if (chosen || hot) {
+            K::rowGround(g, px, x, y + px, w, 20 * px, chosen ? K::RowKind::Selected : K::RowKind::Hovered);
+        }
+        // A tick box in front of every ore puts it on the list: ticked, a marker that says this ore
+        // blinks red in the reader. The box takes the click; the rest of the row still picks the ore.
+        const Gdiplus::RectF box = K::checkbox(g, px, x + 12 * px, y + 5 * px, lookingForOre(watchName(name)),
+                                               COL_WANTED, {.hover = hot});
+        Gdiplus::SolidBrush dotBrush(dot);
+        g.FillEllipse(&dotBrush, x + 31 * px, y + 8 * px, 6 * px, 6 * px);
+        const float base = y + 15 * px;
+        float left = x + w - 10 * px;   // where the figure begins
+        const bool family = kind == 2;
+        if (family) {
+            const bool open = gemMenu_ == name;
+            // the whole end of the row takes the click
+            const Gdiplus::RectF arrow(x + w - 24 * px, y, 24 * px, ROW_H * px);
+            const bool arrowHot = isHot(hoverPlan_, arrow);
+            if (arrowHot || open) {
+                fillRoundRect(g, Gdiplus::RectF(arrow.X + 2 * px, y + 3 * px, 19 * px, 16 * px), 4 * px, COL_HOVER);
+            }
+            K::chevron(g, px, x + w - 13 * px, y + 11 * px, open ? K::Direction::Up : K::Direction::Down,
+                       (arrowHot || open) ? COL_TEXT : COL_TEXT_DIM);
+            planHits_.push_back({arrow, 13, name});   // before the row, so the arrow wins the click
+            if (open) gemMenuAnchor_ = Gdiplus::RectF(x + 4 * px, y, w - 8 * px, ROW_H * px);
+            const size_t per = value.find(L" / ");   // "4,000 / node": the figure, then what it is per
+            const std::wstring figure = per == std::wstring::npos ? value : value.substr(0, per);
+            left = x + w - 22 * px;
+            if (per != std::wstring::npos) {
+                left = K::text(g, px, left, base, value.substr(per), K::Style::Small, COL_TEXT_FAINT, K::Align::Right);
+            }
+            left = K::text(g, px, left, base, figure, K::Style::Count, COL_TEXT_DIM, K::Align::Right);
+        } else {
+            left = K::text(g, px, left, base, value, K::Style::Count, COL_TEXT_DIM, K::Align::Right);
+        }
+        K::text(g, px, x + 44 * px, base,
+                K::cut(g, px, groupNameW(name), K::Style::Body, left - 4 * px - (x + 44 * px)), K::Style::Body,
+                chosen ? COL_TEXT : plain);
+        planHits_.push_back({box, 3, name});   // before the row, so the box wins the click
+        planHits_.push_back({row, kind, name});
+        y += ROW_H * px;
+    };
+    // a heading over its rows; the first says what the figures are
+    auto heading = [&](const std::wstring& word, const Gdiplus::Color& colour) {
+        K::text(g, px, x + 12 * px, y + 13 * px, K::caps(word), K::Style::Label, colour);
+        if (first) K::columnLabels(g, px, y - 2 * px, {{x + w - 10 * px, tr(L"Signature"), K::Align::Right}});
+        first = false;
+        y += ORE_HEAD * px;
+    };
+    for (const Rarity rarity : {Rarity::Legendary, Rarity::Epic, Rarity::Rare, Rarity::Uncommon, Rarity::Common}) {
+        // Counted first: a heading with nothing under it reads worse than no heading at all, and with a
+        // system picked most groups lose members - Stanton has no Legendary ore of its own.
+        const bool any = std::any_of(std::begin(MINERAL_SIGNATURES), std::end(MINERAL_SIGNATURES), [&](const auto& m) {
+            return m.rarity == rarity && oreInSystem(m.name, plannerSystem_);
+        });
+        if (!any) continue;
+        heading(shownW(rarityName(rarity)), getRarityColor(rarity));
+        for (const auto& m : MINERAL_SIGNATURES) {
+            if (m.rarity != rarity || !oreInSystem(m.name, plannerSystem_)) continue;
+            oreRow(m.name, getMineralColor(m.name), formatNumber(m.baseSignature), 0);
+        }
+    }
+    const bool anyRoc = familyInSystem((int)MiningFamily::ROC, plannerSystem_);
+    const bool anyFps = familyInSystem((int)MiningFamily::FPS, plannerSystem_);
+    if (anyRoc || anyFps) {
+        heading(tr(L"GROUND"), COL_TEXT_DIM);
+        if (anyRoc) oreRow(TR_NOOP("ROC deposits"), COL_ACCENT, tr(L"4,000 / node"), 2);
+        if (anyFps) oreRow(TR_NOOP("Hand minables"), COL_GREEN, tr(L"3,000 / node"), 2);
+    }
+}
+
+// The places in the system on the tabs, each kind under its heading (OrePlaces.h), the figure how many
+// ores the card lists for it. Over all systems the list is longer than the panel: the wheel walks it, a
+// group's heading staying on top while its rows go by, and a bar at the panel's side shows where in it
+// the view is. A heading counts as a row. True where it scrolls.
+bool MinerGUI::paintPlaceList(Gdiplus::Graphics& g, float x, float top, float w, float bottom) {
+    const float px = scaleF(1.0f);
+    struct PlaceItem { std::wstring heading; std::string place; int group; };
+    std::vector<PlaceItem> items;
+    int pickAt = -1;
+    for (const PlaceGroup& group : placeGroups(plannerSystem_)) {
+        std::wstring head = shownW(group.kind);
+        if (!group.system.empty()) head = toW(group.system) + L"  \u00B7  " + head;
+        const int at = (int)items.size();
+        items.push_back({head, "", at});
+        for (const std::string& place : group.places) {
+            if (place == plannerPlace_) pickAt = (int)items.size();
+            items.push_back({L"", place, at});
+        }
+    }
+    const float rowH = ROW_H * px, headH = PLACE_HEAD * px;
+    const float room = bottom - 4 * px - top;
+    auto itemH = [&](int i) { return items[(size_t)i].heading.empty() ? rowH : headH; };
+    // how many fit from `first` on, under its group's heading kept on top - and no heading last with
+    // none of its rows under it
+    auto fitFrom = [&](int first) {
+        float h = items[(size_t)first].heading.empty() ? headH : 0.0f;
+        int n = 0;
+        for (int i = first; i < (int)items.size() && h + itemH(i) <= room; i++, n++) h += itemH(i);
+        if (n > 1 && !items[(size_t)(first + n - 1)].heading.empty()) n--;
+        return n;
+    };
+    int lastFirst = 0;   // the first row in view with the list's end in view
+    while (lastFirst < (int)items.size() && lastFirst + fitFrom(lastFirst) < (int)items.size()) lastFirst++;
+    plannerPlaceScroll_ = std::clamp(plannerPlaceScroll_, 0, lastFirst);
+    if (plannerRevealPlace_ && pickAt >= 0 &&
+        (pickAt < plannerPlaceScroll_ || pickAt >= plannerPlaceScroll_ + fitFrom(plannerPlaceScroll_))) {
+        // the pick out of view: its group from the top
+        plannerPlaceScroll_ = (std::min)(items[(size_t)pickAt].group, lastFirst);
+    }
+    plannerRevealPlace_ = false;
+    const int first = plannerPlaceScroll_;
+    const int shown = items.empty() ? 0 : fitFrom(first);
+    const bool scrolls = lastFirst > 0;
+    plannerPlaceList_ = Gdiplus::RectF(0, top, x + w + GUTTER / 2 * px, room);
+    float y = top;
+    auto heading = [&](const std::wstring& words) {
+        K::text(g, px, x + 12 * px, y + 14 * px, K::caps(words), K::Style::Label, COL_TEXT_FAINT);
+        y += headH;
+    };
+    if (shown > 0 && items[(size_t)first].heading.empty()) heading(items[(size_t)items[(size_t)first].group].heading);
+    const Gdiplus::Color plain = between(COL_TEXT, COL_TEXT_DIM, 0.54f);
+    for (int i = first; i < first + shown; i++) {
+        const PlaceItem& item = items[(size_t)i];
+        if (!item.heading.empty()) {
+            heading(item.heading);
+            continue;
+        }
+        const Gdiplus::RectF row(x, y, w, rowH);
+        const bool chosen = item.place == plannerPlace_;
+        if (chosen || isHot(hoverPlan_, row)) {
+            K::rowGround(g, px, x, y + px, w, 20 * px, chosen ? K::RowKind::Selected : K::RowKind::Hovered);
+        }
+        const float base = y + 15 * px;
+        const float left = K::text(g, px, x + w - 12 * px, base, std::to_wstring(oresAtCount(item.place)),
+                                   K::Style::Count, COL_TEXT_DIM, K::Align::Right);
+        // a place has neither box nor dot: its name further left than an ore's
+        const float nx = x + 22 * px;
+        K::text(g, px, nx, base, K::cut(g, px, toW(item.place), K::Style::Body, left - 6 * px - nx), K::Style::Body,
+                chosen ? COL_TEXT : plain);
+        planHits_.push_back({row, 17, item.place});
+        y += rowH;
+    }
+    if (scrolls) {
+        const float thumb = (std::max)(scaleF(28), room * (float)shown / (float)items.size());
+        const float at = (room - thumb) * (float)first / (float)lastFirst;
+        const float bx = x + w - 6 * px;
+        fillRoundRect(g, Gdiplus::RectF(bx, top, 3 * px, room), 1.5f * px, tint(COL_TEXT, 18));
+        fillRoundRect(g, Gdiplus::RectF(bx, top + at, 3 * px, thumb), 1.5f * px, tint(COL_TEXT, 80));
+    }
+    return scrolls;
+}
+
+// Where the picked ore is mined - or what is mined at the picked place - on the first panel of the right
+// column; under the places, the outposts of a planet whose rocks spawn by the ground, or the Aaron Halo's
+// way in
+float MinerGUI::paintFindPanel(Gdiplus::Graphics& g, float x, float y, float w, bool byPlace,
+                               const std::string& gem) {
+    const float px = scaleF(1.0f);
+    const float nameX = x + K::PANEL_PAD * px, end = x + w - K::PANEL_PAD * px;
+    const bool roc = plannerMineral_ == "ROC deposits", fps = plannerMineral_ == "Hand minables";
+    const bool all = plannerSystem_ == "ALL";
+    std::vector<OreLocation> rows = byPlace        ? minedAt(plannerPlace_)
+                                    : !gem.empty() ? locationsFor(gem, roc ? MiningFamily::ROC : MiningFamily::FPS)
+                                    : roc          ? bestOfFamily(MiningFamily::ROC)
+                                    : fps          ? bestOfFamily(MiningFamily::FPS)
+                                                   : locationsFor(plannerMineral_, MiningFamily::Ship);
+    if (!all) {
+        rows.erase(std::remove_if(rows.begin(), rows.end(), [&](const OreLocation& o) {
+                       return _stricmp(o.system, plannerSystem_.c_str()) != 0;
+                   }), rows.end());
+    }
+    // A planet whose rocks spawn by the ground (Nyx I) is no place to set a course for: under the places,
+    // the outposts to quantum to around which the ore is most of the rocks (GROUND_PLACES); for a hand
+    // gem of its caves, those with a cave nearest them (CAVE_PLACES)
+    struct OutpostRow {
+        std::wstring name, region, figure;
+        bool down = false;   // the region on a line of its own
+    };
+    std::vector<OutpostRow> outposts;
+    std::wstring outpostsHead, outpostsGround, outpostsFigures;
+    if (!byPlace && !roc) {
+        for (const OreLocation& row : rows) {
+            if (!fps) {
+                for (const GroundPlace& place : groundPlacesFor(plannerMineral_, row.location)) {
+                    std::wstringstream pct;
+                    pct << std::fixed << std::setprecision(1) << place.share << L" %";
+                    outposts.push_back({toW(place.name), toW(place.region), pct.str()});
+                }
+                outpostsFigures = tr(L"Share within 20 km");
+            } else if (std::strcmp(row.note, "caves") == 0) {
+                for (const CavePlace& place : cavePlacesFor(row.location)) {
+                    std::wstringstream km;
+                    km << std::fixed << std::setprecision(1) << place.caveKm << tr(L" km");
+                    outposts.push_back({toW(place.name), toW(place.region), km.str()});
+                }
+                outpostsFigures = tr(L"Nearest cave");
+            }
+            if (outposts.empty()) continue;
+            outpostsHead = toW(row.location) + L" " + unjoined(tr(L" outposts  \u00B7"));
+            outpostsGround = toW(row.note);
+            break;
+        }
+    }
+
+    // Each row's words: the name, after it what kind of place it is, its system in a column, and on a
+    // second line which places a generic name stands for, the ground it spawns on, or the suit its
+    // surface asks for. A name too long for its column sends the kind, then the system, down as well.
+    struct Row {
+        std::wstring name, kind, system;
+        std::vector<std::wstring> more;   // the note, in its lines
+        bool ground = false;
+        std::wstring suit, kindDown, systemDown;
+        std::wstring headed;              // a ground family's heading over its first gem of a place
+        float below = 0;                  // what the lines under the first add
+    };
+    const float big = px * 15 / 13;       // a place's name stays 15 px
+    const float shareW = K::textWidth(g, px, L"100.0 %", K::Style::Number);
+    const float room = end - x - K::PANEL_PAD * px;
+    std::vector<Row> words;
+    {
+        MiningFamily before = MiningFamily::Ship;
+        // A note the same on every row of a place's card is the place's own (Lagrange A's points) and
+        // says nothing about the ore; Nyx I's says the ground each ore spawns on
+        const bool notesDiffer = std::any_of(rows.begin(), rows.end(), [&](const OreLocation& o) {
+            return std::strcmp(o.note, rows.front().note) != 0;
+        });
+        for (const OreLocation& row : rows) {
+            Row r;
+            r.name = byPlace ? toW(row.mineral) : toW(row.location);
+            if (!byPlace && (roc || fps) && gem.empty()) r.name += L"  \u00B7  " + toW(row.mineral);
+            if (!byPlace) r.kind = toW(row.kind);
+            if (all) r.system = toW(row.system);
+            const std::wstring note = !byPlace || notesDiffer ? toW(row.note) : std::wstring();
+            r.ground = oreFinderGroundNote(row.note);
+            if (!note.empty()) r.more = wrapped(g, px, note, K::Style::Small, room - K::iconValueWidth(g, px, L""));
+            if (!byPlace) r.suit = suitWordsAt(row.location).row;
+            if (byPlace && row.family != before) {
+                r.headed = shownW(row.family == MiningFamily::ROC ? TR_NOOP("ROC deposits")
+                                                                  : TR_NOOP("Hand minables"));
+            }
+            before = row.family;
+            const float nameW = K::textWidth(g, big, r.name, K::Style::Strong);
+            const float column = r.system.empty() ? end - shareW - 8 * px : x + COL2 * px - 6 * px;
+            const float kindW = r.kind.empty() ? 0.0f : 6 * px + K::textWidth(g, px, r.kind, K::Style::Small);
+            if (nameX + nameW + kindW > column) r.kindDown.swap(r.kind);
+            if (nameX + nameW > column) r.systemDown.swap(r.system);
+            const bool first = !r.kindDown.empty() || !r.systemDown.empty() || !r.suit.empty();
+            const size_t lines = r.more.size() + (first && r.more.empty() ? 1 : 0);
+            r.below = (float)lines * MORE_LINE * px;
+            words.push_back(std::move(r));
+        }
+    }
+
+    const std::wstring title = unjoined(byPlace ? tr(L"MINED AT  \u00B7") : tr(L"WHERE TO FIND  \u00B7"));
+    const std::wstring subject = byPlace ? toW(plannerPlace_) : groupNameW(!gem.empty() ? gem : plannerMineral_);
+    const size_t count = rows.size();
+    const std::wstring counted = std::to_wstring(count) + (byPlace ? (count == 1 ? tr(L" ore") : tr(L" ores"))
+                                                                   : (count == 1 ? tr(L" place") : tr(L" places")));
+    // the count on a line of its own where a long place's name would run into it (Breaker Stations Large Geode)
+    const float headW = (K::PANEL_PAD * 2 + 22 + 10 + 10) * px +
+                        K::textWidth(g, px, K::caps(title), K::Style::Head) +
+                        K::textWidth(g, px, K::caps(subject), K::Style::Head) +
+                        K::textWidth(g, px, counted, K::Style::Value);
+    const bool countUnder = headW > w;
+    const SuitWords placeSuit = byPlace ? suitWordsAt(plannerPlace_) : SuitWords();
+
+    // ...measured, then drawn
+    const float content = y + (K::HEAD_H + 1) * px;
+    const float labels = content + (countUnder ? 18 * px : 0.0f) + (placeSuit.state.empty() ? 0.0f : 18 * px);
+    float next = labels + 34 * px;   // the next row's baseline
+    for (const Row& r : words) next += FIND_ROW * px + r.below + (r.headed.empty() ? 0.0f : FIND_ROW * px);
+    if (words.empty()) next += FIND_ROW * px;
+    const float rowsEnd = next - 9 * px;
+    bool figuresUnder = false;
+    float bottom = rowsEnd;
+    const float groundW = outposts.empty() ? 0.0f : K::chipWidth(g, px, outpostsGround);
+    if (!outposts.empty()) {
+        figuresUnder = K::textWidth(g, px, K::caps(outpostsHead), K::Style::Label) + 8 * px + groundW + 8 * px +
+                           K::textWidth(g, px, K::caps(outpostsFigures), K::Style::Label) > end - nameX;
+        bottom = rowsEnd - 3 * px + (37 + 13) * px + (figuresUnder ? 16 * px : 0.0f);
+        for (size_t i = 0; i < outposts.size(); i++) {
+            OutpostRow& place = outposts[i];
+            place.down = nameX + K::textWidth(g, big, place.name, K::Style::Strong) > x + (COL2 - 6) * px ||
+                         x + COL2 * px + K::textWidth(g, px, place.region, K::Style::Small) + 6 * px >
+                             end - K::textWidth(g, px, place.figure, K::Style::Number);
+            bottom += (i ? FIND_ROW * px : 0.0f) + (place.down ? MORE_LINE * px : 0.0f);
+        }
+    }
+    const bool haloPlace = byPlace && plannerPlace_ == "Aaron Halo";
+    HaloPlan halo;
+    if (haloPlace) {
+        halo = haloPlan();
+        bottom += drawHaloCard(g, nameX, rowsEnd, end - nameX, halo, false) + 8 * px;
+    }
+
+    K::panel(g, px, x, y, w, bottom - y);
+    K::panelHead(g, px, x, y, w, K::Icon::Pin, title, {.sub = subject, .right = countUnder ? L"" : counted});
+    if (countUnder) K::text(g, px, end, content + 14 * px, counted, K::Style::Value, COL_TEXT, K::Align::Right);
+    if (!placeSuit.state.empty()) {
+        const float base = content + (countUnder ? 18 * px : 0.0f) + 15 * px;
+        const float at = K::text(g, px, nameX, base, placeSuit.state, K::Style::Small, COL_YELLOW);
+        K::text(g, px, at, base, placeSuit.rest, K::Style::Small, COL_TEXT_DIM);
+    }
+    if (!rows.empty()) {
+        std::vector<K::Column> columns = {{nameX, byPlace ? tr(L"Ore") : tr(L"Place")}};
+        if (all) columns.push_back({x + COL2 * px, tr(L"System")});
+        columns.push_back({end, tr(L"Chance"), K::Align::Right});
+        K::columnLabels(g, px, labels - px, columns);
+    }
+
+    float base = labels + 34 * px;
+    if (rows.empty()) {
+        K::text(g, px, nameX, base - 12 * px, tr(L"No known locations for this ore"), K::Style::Small, COL_TEXT_DIM);
+    }
+    for (size_t i = 0; i < rows.size(); i++) {
+        const OreLocation& row = rows[i];
+        const Row& r = words[i];
+        if (!r.headed.empty()) {
+            // a ground family's first gem at the place: the family's name and signature over it
+            K::groupLabel(g, px, nameX, base, r.headed);
+            K::text(g, px, end, base, row.family == MiningFamily::ROC ? tr(L"4,000 / node") : tr(L"3,000 / node"),
+                    K::Style::Small, COL_TEXT_FAINT, K::Align::Right);
+            base += FIND_ROW * px;
+        }
+        // the row the pointer is on, so the name and its figure stay on one line for the eye. A click
+        // turns the list round: a place opens what is mined there, an ore of a place its places, a gem
+        // the places of that gem.
+        const Gdiplus::RectF band(x, base - 16 * px, w, FIND_ROW * px + r.below);
+        const bool hot = isHot(hoverPlan_, band);
+        if (hot) K::rowGround(g, px, band.X, band.Y, band.Width, band.Height, K::RowKind::Hovered);
+        if (!byPlace) planHits_.push_back({band, 10, row.location});
+        else if (row.family == MiningFamily::Ship) planHits_.push_back({band, 0, row.mineral});
+        else planHits_.push_back({band, row.family == MiningFamily::ROC ? 11 : 12, row.mineral});
+        const float after = K::text(g, big, nameX, base, r.name, K::Style::Strong, hot ? COL_ACCENT : COL_TEXT);
+        if (!r.kind.empty()) K::text(g, px, after + 6 * px, base, r.kind, K::Style::Small, COL_TEXT_FAINT);
+        if (!r.system.empty()) K::text(g, px, x + COL2 * px, base, r.system, K::Style::Small, COL_TEXT_DIM);
+        // (a rock on loose rock has no share to show: SHARE_UNKNOWN)
+        if (shareKnown(row)) {
+            std::wstringstream pct;
+            pct << std::fixed << std::setprecision(1) << row.chance << L" %";
+            K::text(g, px, end, base, pct.str(), K::Style::Number, COL_TEXT, K::Align::Right);
+        }
+        float under = base + 15 * px, at = nameX;
+        for (size_t k = 0; k < r.more.size(); k++) {
+            at = K::iconValue(g, px, nameX, under + (float)k * MORE_LINE * px,
+                              k ? K::Sign() : K::Sign(r.ground ? K::Icon::Terrain : K::Icon::Pin), r.more[k]) +
+                 BETWEEN * px;
+        }
+        if (!r.more.empty()) under += (float)(r.more.size() - 1) * MORE_LINE * px;
+        for (const auto& [text, colour] : {std::pair(r.kindDown, COL_TEXT_FAINT), std::pair(r.systemDown, COL_TEXT_DIM),
+                                           std::pair(r.suit, COL_YELLOW)}) {
+            if (!text.empty()) at = K::text(g, px, at, under, text, K::Style::Small, colour) + BETWEEN * px;
+        }
+        base += FIND_ROW * px + r.below;
+    }
+
+    if (!outposts.empty()) {
+        const float top = rowsEnd - 3 * px;
+        K::rowRule(g, px, x, top, w);
+        const float after = K::groupLabel(g, px, nameX, top + 17 * px, outpostsHead);
+        K::chip(g, px, after + 8 * px, top + 17 * px, outpostsGround);
+        K::columnLabels(g, px, top + (figuresUnder ? 18 : 2) * px, {{end, outpostsFigures, K::Align::Right}});
+        float at = top + (figuresUnder ? 53 : 37) * px;
+        for (const OutpostRow& place : outposts) {
+            K::text(g, big, nameX, at, place.name, K::Style::Strong);
+            K::text(g, px, place.down ? nameX : x + COL2 * px, place.down ? at + 15 * px : at, place.region,
+                    K::Style::Small, COL_TEXT_FAINT);
+            K::text(g, px, end, at, place.figure, K::Style::Number, COL_TEXT, K::Align::Right);
+            at += FIND_ROW * px + (place.down ? MORE_LINE * px : 0.0f);
+        }
+    }
+    if (haloPlace) drawHaloCard(g, nameX, rowsEnd, end - nameX, halo, true);
+    return bottom + PANEL_GAP * px;
+}
+
+// For a ship's ore: what a rock of it is made of, part by part, and at what quality each part comes
+// (ROCK_PARTS) - why the scan panel lists the same ore twice, and where the quality a recipe asks for is
+// to be had - and in which other rocks the ore is a side ore
+float MinerGUI::paintRockPanel(Gdiplus::Graphics& g, float x, float y, float w) {
+    if (plannerMineral_ == "ROC deposits" || plannerMineral_ == "Hand minables") return y;
+    const float px = scaleF(1.0f);
+    struct Line {
+        std::wstring name, share, range, mostly, whole;
+        float from = 0, to = 0;
+    };
+    // (each part's quality at the values of the rocks of the system asked about, oreFinderRockSystem)
+    const std::string rockSystem = oreFinderRockSystem(plannerSystem_, currentSystem_);
+    auto lineOf = [&](const RockPart& part) {
+        auto one = [](float v) {
+            wchar_t text[16];
+            std::swprintf(text, 16, L"%.1f", v);
+            std::wstring s = text;
+            if (s.size() > 2 && s.compare(s.size() - 2, 2, L".0") == 0) s.resize(s.size() - 2);
+            return s;
+        };
+        Line line;
+        line.name = toW(part.ore);
+        line.share = one(part.least) + L"\u2013" + one(part.most) + L" %";
+        line.from = part.least;
+        line.to = part.most;
+        const PartQuality q = rockPartQuality(part, rockSystem);
+        if (!q.known) {
+            line.whole = q.anyQuality ? tr(L"Any quality") : tr(L"Lower qualities only");
+            return line;
+        }
+        line.range = std::to_wstring(q.low);
+        if (q.high != q.low) line.range += L"\u2013" + std::to_wstring(q.high);
+        if (q.mostly) line.mostly = std::to_wstring(q.mostly);
+        if (q.mostlyOr) line.mostly += tr(L" or ") + std::to_wstring(q.mostlyOr);
+        return line;
+    };
+    std::vector<Line> parts;
+    // the rocks this ore is a side ore of, by its share of them
+    struct Side {
+        Line line;
+        std::vector<std::wstring> rocks;
+    };
+    std::vector<Side> sides;
+    for (int i = 0; i < ROCK_PART_COUNT; i++) {
+        const RockPart& part = ROCK_PARTS[i];
+        if (_stricmp(part.rock, plannerMineral_.c_str()) == 0) {
+            parts.push_back(lineOf(part));
+        } else if (_stricmp(part.ore, plannerMineral_.c_str()) == 0) {
+            const Line line = lineOf(part);
+            auto at = std::find_if(sides.begin(), sides.end(), [&](const Side& s) { return s.line.share == line.share; });
+            if (at == sides.end()) at = sides.insert(sides.end(), {line, {}});
+            at->line = line;
+            const std::wstring rock = toW(part.rock);
+            if (std::find(at->rocks.begin(), at->rocks.end(), rock) == at->rocks.end()) at->rocks.push_back(rock);
+        }
+    }
+    if (parts.empty()) return y;
+
+    const float nameX = x + K::PANEL_PAD * px, end = x + w - K::PANEL_PAD * px;
+    float nameW = 0, shareW = 0, rangeW = 0, mostlyW = 0;
+    auto measure = [&](const Line& line) {
+        nameW = (std::max)(nameW, K::textWidth(g, px, line.name, K::Style::Strong));
+        shareW = (std::max)(shareW, K::textWidth(g, px, line.share, K::Style::Small));
+        rangeW = (std::max)(rangeW, K::textWidth(g, px, line.range, K::Style::Value));
+        mostlyW = (std::max)(mostlyW, K::textWidth(g, px, line.mostly, K::Style::Value));
+    };
+    for (const Line& line : parts) measure(line);
+    std::vector<std::vector<std::wstring>> sideHeads;
+    for (const Side& side : sides) {
+        measure(side.line);
+        std::wstring names;
+        for (size_t k = 0; k < side.rocks.size(); k++) {
+            if (k) names += k + 1 == side.rocks.size() ? tr(L" and ") : L", ";
+            names += side.rocks[k];
+        }
+        sideHeads.push_back(wrapped(g, px, K::caps(fill(tr(L"Also secondary ore in {0} rocks"), {names})),
+                                    K::Style::Label, end - nameX));
+    }
+    const RockColumns c = oreFinderRockColumns(w / px, nameW / px, shareW / px, rangeW / px, mostlyW / px);
+
+    const float content = y + (K::HEAD_H + 1) * px;
+    float bottom = content + 34 * px + (float)(parts.size() - 1) * ROCK_ROW * px;
+    // each side share: its heading (10 px over it and under it, 13 a line) and its row
+    for (const auto& head : sideHeads) bottom += (10 + 13 * (float)head.size() + ROCK_ROW) * px;
+    bottom += 12 * px;
+    K::panel(g, px, x, y, w, bottom - y);
+    K::panelHead(g, px, x, y, w, K::Icon::Rock, unjoined(tr(L"ROCK COMPOSITION  \u00B7")),
+                 {.sub = groupNameW(plannerMineral_)});
+    const auto [shareLabel, qualityLabel] = halves(tr(L"Share of rock  \u00B7  Quality"));
+    K::columnLabels(g, px, content - px,
+                    {{nameX, tr(L"Ore")},
+                     {nameX + c.shareX * px, shareLabel},
+                     {nameX + c.rangeR * px, qualityLabel, K::Align::Right},
+                     {end, unjoined(tr(L"Mostly ")), K::Align::Right}});
+    auto row = [&](float base, const Line& line) {
+        K::text(g, px, nameX, base, line.name, K::Style::Strong);
+        K::text(g, px, nameX + c.shareX * px, base, line.share, K::Style::Small, COL_TEXT_DIM);
+        if (c.barW > 0) {
+            K::rangeBar(g, px, nameX + c.barX * px, base - 8 * px, c.barW * px, line.from, line.to, 100.0,
+                        {.h = 8, .gap = 1});
+        }
+        if (!line.whole.empty()) {
+            K::text(g, px, end, base, line.whole, K::Style::Value, COL_TEXT_DIM, K::Align::Right);
+            return;
+        }
+        K::text(g, px, nameX + c.rangeR * px, base, line.range, K::Style::Value, COL_TEXT_DIM, K::Align::Right);
+        K::text(g, px, end, base, line.mostly, K::Style::Value, COL_TEXT, K::Align::Right);
+    };
+    float base = content + 34 * px;
+    for (const Line& line : parts) {
+        row(base, line);
+        base += ROCK_ROW * px;
+    }
+    for (size_t i = 0; i < sides.size(); i++) {
+        K::rowRule(g, px, x, base - 13 * px, w);
+        float at = base + 4 * px;
+        for (const std::wstring& line : sideHeads[i]) {
+            K::text(g, px, nameX, at, line, K::Style::Label, COL_TEXT_DIM);
+            at += 13 * px;
+        }
+        base = at + 6 * px;
+        row(base, sides[i].line);
+        base += ROCK_ROW * px;
+    }
+    return bottom + PANEL_GAP * px;
+}
+
+// Where the ore sells best once refined: the five terminals paying most for a SCU of it, out of every
+// system, as players report them to uexcorp.space, each with how old its report is. Under the five, where
+// none of them is in the system the player is in, the best buyer there - the best price is often a jump
+// away. A terminal whose stock of it is high says it is nearly full: it may not take a whole hold. For the
+// ground's two families, a row a gem instead: the terminal paying most for it.
+float MinerGUI::paintSellPanel(Gdiplus::Graphics& g, float x, float y, float w, const std::string& gem) {
+    if (!uexEnabled_ || plannerMineral_.empty()) return y;
+    const float px = scaleF(1.0f);
+    const float nameX = x + K::PANEL_PAD * px, end = x + w - K::PANEL_PAD * px;
+    const bool roc = plannerMineral_ == "ROC deposits", fps = plannerMineral_ == "Hand minables";
+    const long long nowUtc = (long long)std::time(nullptr);
+    struct SellLine {
+        std::wstring name, price;
+        double value = 0;
+        std::vector<Fact> facts;
+        bool home = false;   // the best in the player's own system, under the five
+    };
+    std::vector<SellLine> lines;
+    std::wstring none;   // in place of the rows: still asking, could not ask, nobody buys it
+    std::wstring tail;   // under them: the gems no price was reported for
+    // the facts under a terminal's (or a gem's) name; `lead` the terminal where the row is a gem's
+    auto lineOf = [&](const std::wstring& name, const UexOffer& offer, const std::wstring& lead) {
+        SellLine line;
+        line.name = name;
+        line.value = offer.price;
+        line.price = formatNumber((int)(offer.price + 0.5));
+        if (!lead.empty()) line.facts.push_back({{}, lead, COL_TEXT_DIM});
+        // "Stanton  ·  Crusader": the system, then the body it is on or by
+        const std::wstring place = toW(offer.place);
+        const size_t dot = place.find(L"  \u00B7  ");
+        if (!place.empty()) line.facts.push_back({{}, place.substr(0, dot), COL_TEXT_FAINT});
+        if (dot != std::wstring::npos) line.facts.push_back({K::Icon::Pin, place.substr(dot + 5), COL_TEXT_DIM});
+        // a price is as good as how lately someone saw it
+        if (offer.reported > 0) line.facts.push_back({K::Icon::Clock, reportAge(offer.reported, nowUtc), COL_TEXT_DIM});
+        if (offer.nearlyFull()) line.facts.push_back({{}, unjoined(tr(L"  \u00B7  Nearly full")), COL_ACCENT});
+        return line;
+    };
+    if (!uexPrices_) {
+        none = uexNote_.empty() ? std::wstring(tr(L"Loading prices from uexcorp.space\u2026"))
+                                : tr(L"Prices could not be loaded from uexcorp.space (") + shownW(uexNote_) +
+                                      tr(L") - Retrying in a few minutes");
+    } else if (roc || fps) {
+        // the family's gems, each by the terminal paying most for it, the dearest first - or the one gem
+        // picked. UEX knows a few only as ore: Saldynium is "Saldynium (Ore)" there
+        const MiningFamily family = roc ? MiningFamily::ROC : MiningFamily::FPS;
+        std::vector<std::pair<std::string, const UexOffer*>> gems;
+        std::vector<std::string> unpriced;
+        for (const auto& place : ORE_LOCATIONS) {
+            if (place.family != family) continue;
+            const std::string one = place.mineral;
+            if (!gem.empty() && one != gem) continue;
+            const bool seen = std::any_of(gems.begin(), gems.end(), [&](const auto& g2) { return g2.first == one; }) ||
+                              std::find(unpriced.begin(), unpriced.end(), one) != unpriced.end();
+            if (seen) continue;
+            const UexOffer* best = nullptr;
+            for (const char* suffix : {"", " (Ore)", " (Raw)"}) {
+                const auto& offers = uexPrices_->offersFor(one + suffix);
+                if (!offers.empty()) {
+                    best = &offers.front();
+                    break;
+                }
+            }
+            if (best) gems.push_back({one, best});
+            else unpriced.push_back(one);
+        }
+        std::sort(gems.begin(), gems.end(), [](const auto& a, const auto& b) { return a.second->price > b.second->price; });
+        for (const auto& one : gems) lines.push_back(lineOf(toW(one.first), *one.second, toW(one.second->terminal)));
+        if (gems.empty()) {
+            none = gem.empty() ? std::wstring(tr(L"No terminal reported buying any of these in the last 30 days"))
+                               : tr(L"No terminal reported buying ") + toW(gem) + tr(L" in the last 30 days");
+        }
+        if (!unpriced.empty() && gem.empty()) {
+            tail = tr(L"No prices reported for ");
+            for (size_t i = 0; i < unpriced.size(); i++) {
+                if (i) tail += i + 1 == unpriced.size() ? tr(L" and ") : L", ";
+                tail += toW(unpriced[i]);
+            }
+            tail += L".";
+        }
+    } else {
+        const auto& offers = uexPrices_->offersFor(plannerMineral_);
+        if (offers.empty()) {
+            none = tr(L"No terminal reported buying refined ") + toW(plannerMineral_) + tr(L" in the last 30 days");
+        }
+        bool homeListed = false;
+        for (const UexOffer& offer : offers) {
+            lines.push_back(lineOf(toW(offer.terminal), offer, L""));
+            if (!currentSystem_.empty() && _stricmp(offer.system.c_str(), currentSystem_.c_str()) == 0) homeListed = true;
+        }
+        if (!offers.empty() && !homeListed) {
+            if (const UexOffer* home = uexPrices_->bestIn(plannerMineral_, currentSystem_)) {
+                SellLine line = lineOf(toW(home->terminal), *home, L"");
+                line.home = true;
+                lines.push_back(std::move(line));
+            }
+        }
+    }
+    // the one value of the panel: the best price, where no other is as high
+    const bool keyed = !lines.empty() && (lines.size() == 1 || lines[0].value > lines[1].value);
+    std::vector<std::vector<std::vector<Fact>>> facts;
+    std::vector<float> priceWs;
+    for (size_t i = 0; i < lines.size(); i++) {
+        priceWs.push_back(K::textWidth(g, px, lines[i].price, keyed && i == 0 ? K::Style::Key : K::Style::Number));
+        facts.push_back(flow(g, px, lines[i].facts, end - nameX - priceWs[i] - 8 * px, end - nameX, BETWEEN * px));
+    }
+    const std::vector<std::wstring> noneLines = wrapped(g, px, none, K::Style::Small, end - nameX);
+    const std::vector<std::wstring> tailLines = wrapped(g, px, tail, K::Style::Small, end - nameX);
+    // whose prices they are, and how old the list is
+    std::wstring source, asOf;
+    if (uexPrices_) {
+        source = tr(L"Prices reported by players on uexcorp.space");
+        if (uexFetchedAt_ > 0) {
+            asOf = unjoined(tr(L"  \u00B7  As of ")) + L" " + clockOf(uexFetchedAt_, nowUtc);
+            if (!uexNote_.empty()) asOf += tr(L" (update failed since)");
+        }
+    }
+    const bool footTwo = !asOf.empty() && K::textWidth(g, px, source, K::Style::Small) + 12 * px +
+                                                  K::iconValueWidth(g, px, asOf) > end - nameX;
+
+    const float content = y + (K::HEAD_H + 1) * px;
+    const float first = content + 35 * px;
+    float last = first;   // the lowest baseline
+    {
+        float base = first;
+        for (size_t i = 0; i < lines.size(); i++) {
+            if (lines[i].home) base += FIND_ROW * px;
+            last = base + (14 + SELL_LINE * (float)(facts[i].size() - 1)) * px;
+            base += (SELL_ROW + SELL_LINE * (float)(facts[i].size() - 1)) * px;
+        }
+    }
+    if (lines.empty()) last = content + (20 + 14 * (float)(noneLines.size() - 1)) * px;
+    last += 14 * px * (float)tailLines.size();
+    float foot = last + 20 * px + (footTwo ? 14 * px : 0.0f);
+    float bottom = uexPrices_ ? foot + 10 * px : last + 12 * px;
+    // a panel ending just short of the left one reaches down to it
+    const float designBottom = (float)scale(PLANNER_HEIGHT) - FOOT_ROOM * px;
+    if (bottom <= designBottom && designBottom - bottom <= SNAP * px) {
+        foot += designBottom - bottom;
+        bottom = designBottom;
+    }
+
+    K::panel(g, px, x, y, w, bottom - y);
+    const auto [refined, perScu] = halves(tr(L"Refined  \u00B7  aUEC per SCU"));
+    const auto [bestTerminal, perScuGem] = halves(tr(L"Best terminal  \u00B7  aUEC per SCU"));
+    K::panelHead(g, px, x, y, w, K::Icon::Coin, unjoined(tr(L"WHERE TO SELL  \u00B7")),
+                 {.sub = groupNameW(gem.empty() ? plannerMineral_ : gem)});
+    if (!roc && !fps) K::chip(g, px, end, y + 21 * px, refined, {.align = K::Align::Right});
+    if (!lines.empty()) {
+        K::columnLabels(g, px, content - px,
+                        {{nameX, roc || fps ? bestTerminal : std::wstring(tr(L"Terminal"))},
+                         {end, roc || fps ? perScuGem : perScu, K::Align::Right}});
+    }
+    for (size_t i = 0; i < noneLines.size(); i++) {
+        K::text(g, px, nameX, content + (20 + 14 * (float)i) * px, noneLines[i], K::Style::Small, COL_TEXT_DIM);
+    }
+    float base = first;
+    for (size_t i = 0; i < lines.size(); i++) {
+        const SellLine& line = lines[i];
+        if (line.home) {
+            // set off from the five: it is not one of them
+            K::rowRule(g, px, x, base - 15 * px, w);
+            K::groupLabel(g, px, nameX, base + 2 * px, unjoined(tr(L"Best in your system  \u00B7  ")));
+            base += FIND_ROW * px;
+        }
+        const float tall = (SELL_ROW + SELL_LINE * (float)(facts[i].size() - 1)) * px;
+        const Gdiplus::RectF band(x, base - 14 * px, w, tall - 2 * px);
+        if (isHot(hoverPlan_, band)) K::rowGround(g, px, band.X, band.Y, band.Width, band.Height, K::RowKind::Hovered);
+        K::text(g, px, nameX, base, K::cut(g, px, line.name, K::Style::Strong, end - nameX - priceWs[i] - 8 * px),
+                K::Style::Strong);
+        for (size_t k = 0; k < facts[i].size(); k++) {
+            drawFacts(g, px, nameX, base + (14 + SELL_LINE * (float)k) * px, facts[i][k], BETWEEN * px, end);
+        }
+        if (keyed && i == 0) {
+            K::text(g, px, end, base + 9 * px, line.price, K::Style::Key, COL_ACCENT, K::Align::Right);
+        } else {
+            K::text(g, px, end, base + px, line.price, K::Style::Number, COL_TEXT, K::Align::Right);
+        }
+        base += tall;
+        if (i + 1 < lines.size() && !lines[i + 1].home) K::rowRule(g, px, x, base - 15 * px, w);
+    }
+    for (size_t i = 0; i < tailLines.size(); i++) {
+        K::text(g, px, nameX, last - 14 * px * (float)(tailLines.size() - 1 - i), tailLines[i], K::Style::Small,
+                COL_TEXT_FAINT);
+    }
+    if (uexPrices_) {
+        K::text(g, px, nameX, footTwo ? foot - 14 * px : foot, source, K::Style::Small, COL_TEXT_FAINT);
+        if (!asOf.empty()) {
+            K::iconValue(g, px, end - K::iconValueWidth(g, px, asOf), foot, K::Icon::Clock, asOf, COL_TEXT_FAINT);
+        }
+    }
+    return bottom + PANEL_GAP * px;
+}
+
+// What the player bought and sold of the ore at the terminals, the newest deal first - the refined
+// material or the ore as it came out of the rock, whichever the terminal took. A request the shop refused
+// is no deal.
+float MinerGUI::paintTradesPanel(Gdiplus::Graphics& g, float x, float y, float w) {
+    if (plannerMineral_.empty() || plannerMineral_ == "ROC deposits" || plannerMineral_ == "Hand minables") return y;
+    std::vector<const Trade*> deals;
+    for (auto deal = trades_.rbegin(); deal != trades_.rend(); ++deal) {
+        if (deal->refused) continue;
+        std::string name = TradeBook::nameOf(deal->resource);
+        // a commodity the tables do not know - one a later patch brought - has no name, and no name is
+        // no ore's
+        if (name.empty()) continue;
+        const size_t bracket = name.find(" (");
+        if (bracket != std::string::npos) name.resize(bracket);
+        bool same = _stricmp(name.c_str(), plannerMineral_.c_str()) == 0;
+        // the recipes' spelling against the tables': Aluminum, Aluminium
+        for (int m = 0; !same && m < CRAFT_MATERIAL_COUNT; m++) {
+            same = _stricmp(CRAFT_MATERIALS[m].name, name.c_str()) == 0 &&
+                   _stricmp(CRAFT_MATERIALS[m].locationName, plannerMineral_.c_str()) == 0;
+        }
+        if (same) deals.push_back(&*deal);
+    }
+    if (deals.empty()) return y;
+    const float px = scaleF(1.0f);
+    const float nameX = x + K::PANEL_PAD * px, end = x + w - K::PANEL_PAD * px, wordsX = nameX + 48 * px;
+    const Gdiplus::Font subFont = K::font(K::Style::Small, px);
+    struct DealWords {
+        std::wstring verb, price, day, market;
+        bool marketFirst = false;            // after the price, on the first line
+        std::vector<std::wstring> sub;       // what, how much and where, broken where its parts meet
+    };
+    auto dealWords = [&](const Trade& deal) {
+        static const wchar_t* const MONTHS[] = {TR_NOOP(L"Jan"), TR_NOOP(L"Feb"), TR_NOOP(L"Mar"), TR_NOOP(L"Apr"), TR_NOOP(L"May"), TR_NOOP(L"Jun"),
+                                                TR_NOOP(L"Jul"), TR_NOOP(L"Aug"), TR_NOOP(L"Sep"), TR_NOOP(L"Oct"), TR_NOOP(L"Nov"), TR_NOOP(L"Dec")};
+        DealWords d;
+        d.verb = deal.sold ? tr(L"Sold") : tr(L"Bought");
+        d.price = formatNumber((int)(deal.perScu() + 0.5)) + tr(L" aUEC / SCU");
+        // the player's own day: the log's stamp is UTC, and an evening's deal in America or a morning's
+        // in Australia would stand a day off
+        if (const long long utc = Reputation::epochOf(deal.stamp); utc > 0) {
+            const std::time_t t = (std::time_t)utc;
+            std::tm local{};
+            if (localtime_s(&local, &t) == 0 && local.tm_mon >= 0 && local.tm_mon < 12) {
+                d.day = std::to_wstring(local.tm_mday) + L" " + tr(MONTHS[local.tm_mon]) + L" " +
+                        std::to_wstring(local.tm_year + 1900);
+            }
+        } else if (deal.stamp.size() >= 10) {
+            const int month = std::atoi(deal.stamp.substr(5, 2).c_str());
+            const int dayOfMonth = std::atoi(deal.stamp.substr(8, 2).c_str());
+            if (month >= 1 && month <= 12 && dayOfMonth >= 1) {
+                d.day = std::to_wstring(dayOfMonth) + L" " + tr(MONTHS[month - 1]) + L" " + toW(deal.stamp.substr(0, 4));
+            }
+        }
+        // "50 SCU", "12.40 SCU": whole where it is whole
+        wchar_t amount[48];
+        printInto(amount, 48, std::abs(deal.scu - std::round(deal.scu)) < 0.005 ? tr(L"%.0f SCU") : tr(L"%.2f SCU"),
+                  deal.scu);
+        std::wstring where = toW(deal.place);
+        if (where.empty()) {
+            // the shop as the game names it, without the prefix every one of them has
+            std::string shop = deal.shop;
+            if (shop.rfind("SCShop_", 0) == 0) shop = shop.substr(7);
+            std::replace(shop.begin(), shop.end(), '_', ' ');
+            where = toW(shop);
+        }
+        const std::wstring sub = toW(TradeBook::nameOf(deal.resource)) + L"  \u00B7  " + amount + L"  \u00B7  " + where;
+        // ...and beside it what the market says now: for a sale what the best buyer pays, for a purchase
+        // what the cheapest seller asks. The refined material only: UEX has next to no prices for ore as
+        // it came out of the rock.
+        if (uexEnabled_ && uexPrices_) {
+            const std::string traded = TradeBook::nameOf(deal.resource);
+            if (!traded.empty() && traded.find(" (") == std::string::npos) {
+                if (deal.sold) {
+                    const double best = uexPrices_->bestPrice(traded);
+                    if (best > 0) d.market = tr(L"Currently up to ") + formatNumber((int)(best + 0.5));
+                } else if (const UexOffer* cheapest = uexPrices_->cheapestBuy(traded)) {
+                    d.market = tr(L"Currently from ") + formatNumber((int)(cheapest->price + 0.5));
+                }
+            }
+        }
+        // On the first line, right after the player's own price, where there is room between it and the
+        // day; else on the second, at its end, and the words before it go on to a third line
+        float marketW = 0;
+        if (!d.market.empty()) {
+            const float wide = K::textWidth(g, px, d.market, K::Style::Small);
+            d.marketFirst = wordsX + K::textWidth(g, px, d.price, K::Style::Strong) + 6 * px + wide + 8 * px <=
+                            end - K::textWidth(g, px, d.day, K::Style::Small);
+            if (!d.marketFirst) marketW = wide + 8 * px;
+        }
+        d.sub = fittedRows(fitLines(g, sub, subFont, end - wordsX - marketW));
+        return d;
+    };
+    const int shown = (std::min)((int)deals.size(), 4);
+    std::vector<DealWords> words;
+    float tall = 0;
+    for (int i = 0; i < shown; i++) {
+        words.push_back(dealWords(*deals[(size_t)i]));
+        tall += (DEAL_ROW + 14 * (float)(words.back().sub.size() - 1)) * px;
+    }
+    const float content = y + (K::HEAD_H + 1) * px;
+    const bool earlier = (int)deals.size() > shown;
+    const float bottom = content + 20 * px + tall - (DEAL_ROW - 28) * px + (earlier ? 16 * px : 0.0f);
+    K::panel(g, px, x, y, w, bottom - y);
+    K::panelHead(g, px, x, y, w, K::Icon::Clock, unjoined(tr(L"YOUR TRADES  \u00B7")),
+                 {.sub = groupNameW(plannerMineral_), .right = tr(L"From game log"), .rightStyle = K::Style::Small,
+                  .rightColour = COL_TEXT_FAINT});
+    float base = content + 20 * px;
+    for (size_t i = 0; i < words.size(); i++) {
+        const DealWords& d = words[i];
+        // "sold  15,960 aUEC / SCU" and on the right the day; under it what exactly, how much, and where
+        if (i) K::rowRule(g, px, x, base - 15 * px, w);
+        K::text(g, px, nameX, base, d.verb, K::Style::Small, COL_TEXT_DIM);
+        const float after = K::text(g, px, wordsX, base, d.price, K::Style::Strong);
+        K::text(g, px, end, base, d.day, K::Style::Small, COL_TEXT_DIM, K::Align::Right);
+        if (!d.market.empty()) {
+            K::text(g, px, d.marketFirst ? after + 6 * px : end, d.marketFirst ? base : base + 15 * px, d.market,
+                    K::Style::Small, COL_TEXT_DIM, d.marketFirst ? K::Align::Left : K::Align::Right);
+        }
+        for (size_t k = 0; k < d.sub.size(); k++) {
+            K::text(g, px, wordsX, base + (15 + 14 * (float)k) * px, d.sub[k], K::Style::Small, COL_TEXT_FAINT);
+        }
+        base += (DEAL_ROW + 14 * (float)(d.sub.size() - 1)) * px;
+    }
+    if (earlier) {
+        K::text(g, px, end, base - 3 * px, L"+" + std::to_wstring((int)deals.size() - shown) + tr(L" earlier"),
+                K::Style::Small, COL_TEXT_FAINT, K::Align::Right);
+    }
+    return bottom + PANEL_GAP * px;
 }
 
 }  // namespace SCMiner

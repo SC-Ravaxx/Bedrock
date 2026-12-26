@@ -62,17 +62,26 @@ std::array<double, 8> MinerGUI::qualityOdds(const RockPart& part) {
     return odds;
 }
 
-// The quality a part of a rock comes in, as the Ore Finder says it: from the
-// lowest band its roll reaches to the highest, and the ones it mostly comes
-// out of. The roll is 501 and up, not 0 (crafting/qualitydistribution). The
-// values are those of the ore's row for the rocks of that system (oreBandsIn:
-// Beryl's own in Stanton and Pyro, Aslarite's in Nyx).
-std::wstring MinerGUI::rockPartQuality(const RockPart& part, const std::string& system) {
+// The quality a part of a rock comes in: from the lowest band its roll reaches to the highest, and the
+// values it mostly comes out at - one where that band takes 85 % of the rolls or more, else the two
+// likeliest. The roll is 501 and up, not 0 (crafting/qualitydistribution). The values are those of the
+// ore's row for the rocks of that system (oreBandsIn: Beryl's own in Stanton and Pyro, Aslarite's in Nyx).
+MinerGUI::PartQuality MinerGUI::rockPartQuality(const RockPart& part, const std::string& system) {
     const OreBands* bands = oreBandsIn(part.ore, system);
     const int low = lowestQualityBand(part), top = topQualityBand(part.qualityScale);
-    if (!bands) return top >= 7 ? tr(L"Any quality") : tr(L"Lower qualities only");
-    auto value = [&](int b) { return std::to_wstring(bands->bands[b]); };
-    if (low >= top) return tr(L"Quality ") + value(top);
+    PartQuality q;
+    if (!bands) {
+        q.anyQuality = top >= 7;
+        return q;
+    }
+    q.known = true;
+    auto value = [&](int b) { return (int)bands->bands[b]; };
+    q.high = value(top);
+    if (low >= top) {
+        q.low = q.high;
+        return q;
+    }
+    q.low = value(low);
     const std::array<double, 8> odds = qualityOdds(part);
     int first = low, second = -1;
     for (int b = low; b <= top; b++) {
@@ -81,13 +90,13 @@ std::wstring MinerGUI::rockPartQuality(const RockPart& part, const std::string& 
     for (int b = low; b <= top; b++) {
         if (b != first && (second < 0 || odds[(size_t)b] > odds[(size_t)second])) second = b;
     }
-    // "264, rarely 553": two bands, one of them nearly always
     if (odds[(size_t)first] >= 0.85) {
-        if (top - low == 1) return tr(L"Quality ") + value(first) + tr(L", rarely ") + value(second);
-        return tr(L"Mostly ") + value(first) + L" \u00B7 " + value(low) + L"\u2013" + value(top);
+        q.mostly = value(first);
+        return q;
     }
-    const int a = (std::min)(first, second), b = (std::max)(first, second);
-    return value(low) + L"\u2013" + value(top) + tr(L" \u00B7 Mostly ") + value(a) + tr(L" or ") + value(b);
+    q.mostly = value((std::min)(first, second));
+    q.mostlyOr = value((std::max)(first, second));
+    return q;
 }
 
 std::string MinerGUI::oreFinderRockSystem(const std::string& filter, const std::string& playerSystem) {

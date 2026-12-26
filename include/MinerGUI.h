@@ -1447,6 +1447,17 @@ public:
     // ...and the wheel turned over the list of places (or over the card),
     // the way a real wheel's message comes: false where none is drawn
     bool wheelPlannerForShot(bool places, int notches);
+    // What a click on the market's sort words would choose, the column painted unseen (the self-test)
+    std::vector<std::string> marketSortHitsForCheck(bool byRecent);
+    // The Ore Finder's page as tall as its panels ask, never shorter than its window's design (px of the
+    // window): their bottom and the footer's room
+    static int oreFinderPageHeight(int designH, float contentBottom, float footRoom);
+    // Where the rock table's columns stand in a panel `w` wide, from the names' left edge (px at 100 %):
+    // the sheet's places while the words fit them, else the bar narrows, then goes (barW 0)
+    struct RockColumns { float shareX = 0, barX = 0, barW = 0, rangeR = 0, end = 0; };
+    static RockColumns oreFinderRockColumns(float w, float nameW, float shareW, float rangeW, float mostlyW);
+    // A place's note is a ground it lies on (its icon the terrain), else names what is meant (a pin)
+    static bool oreFinderGroundNote(const std::string& note);
     int plannerPlaceScrollForShot() const { return plannerPlaceScroll_; }
     const std::string& plannerPlaceForShot() const { return plannerPlace_; }
     const std::string& plannerSystemForShot() const { return plannerSystem_; }
@@ -2299,11 +2310,10 @@ private:
     std::string plannerSystem_ = "ALL";           // ALL / STANTON / PYRO / NYX
     // Set from a [[place]] link: the finder then lists what is mined HERE
     std::string plannerPlace_;
-    // The first row of that list in view, when it is longer than its card
-    // (the wheel walks it), and which list it was: another ore, place or
-    // system starts at the top again
-    int plannerScroll_ = 0;
+    // What the page shows: another ore, place or system starts at its top
     std::string plannerScrollList_;
+    // How tall the panels made the page at the last painting: taller than the window, it scrolls
+    int plannerPageH_ = 0;
     void showPlaceFinderFor(const std::string& place);
     void showSystemFinderFor(const std::string& system);
     // The left column's two lists, as the Blueprints window has its two: the
@@ -2347,6 +2357,19 @@ private:
     bool createPlanner();
     void placePlanner();
     void paintPlanner(HDC hdc);
+    // The Ore Finder in the Cockpit look, panel by panel (OreFinderPaint.cpp): the left one's tabs over
+    // the ores or the places (true where the places scroll)
+    bool paintLeftPanel(Gdiplus::Graphics& g, int ch, bool byPlace);
+    void paintOreList(Gdiplus::Graphics& g, float x, float y, float w, bool byPlace);
+    bool paintPlaceList(Gdiplus::Graphics& g, float x, float top, float w, float bottom);
+    void drawPlannerPage(HDC hdc);
+    // The right column, each panel from y down; gives back where the next one begins (y: nothing drawn)
+    float paintFindPanel(Gdiplus::Graphics& g, float x, float y, float w, bool byPlace, const std::string& gem);
+    float paintRockPanel(Gdiplus::Graphics& g, float x, float y, float w);
+    float paintSellPanel(Gdiplus::Graphics& g, float x, float y, float w, const std::string& gem);
+    float paintTradesPanel(Gdiplus::Graphics& g, float x, float y, float w);
+    // the ground's gem picked on the left, "" for all of them or where the system on the tabs lacks it
+    std::string plannerPickedGem() const;
     static constexpr int PLANNER_WIDTH = 620;
     static constexpr int PLANNER_HEIGHT = 880;   // 840 cut the last ground row off
     // UEX's prices (setUexPrices): the WHERE TO SELL card
@@ -3342,12 +3365,17 @@ private:
     // bench refuses anything under it; 0 where none of them asks for one
     int cartQuality(const std::string& mineral) const;
 public:
-    // A part of a rock: how likely each quality band is, and how the Ore
-    // Finder says its quality ("553-1000 · mostly 553 or 644", "quality 264,
-    // rarely 553"). Public for the self-test.
+    // A part of a rock: how likely each quality band is, and the values the Ore Finder shows of it. Public
+    // for the self-test.
     static std::array<double, 8> qualityOdds(const RockPart& part);
+    // from `low` to `high` (the same where it comes at one value), mostly at `mostly` - or at that and
+    // `mostlyOr`; 0 where none is said. `known` false: the ore has no values, any or only lower ones
+    struct PartQuality {
+        bool known = false, anyQuality = false;
+        int low = 0, high = 0, mostly = 0, mostlyOr = 0;
+    };
     // (no system: the old rocks' row - an ore of one row comes at it anywhere)
-    static std::wstring rockPartQuality(const RockPart& part, const std::string& system = std::string());
+    static PartQuality rockPartQuality(const RockPart& part, const std::string& system = std::string());
     // The system whose rocks the Ore Finder's rock card gives the quality of: the one it is filtered to, under All
     // systems the one the player is in (Game.log), "" while that is not known
     static std::string oreFinderRockSystem(const std::string& filter, const std::string& playerSystem);

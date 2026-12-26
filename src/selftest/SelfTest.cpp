@@ -140,6 +140,7 @@ int runSelfTest() {
     checkShownSignature(allPassed);
     checkScanPace(allPassed);
     checkReportAndWhereToFind(allPassed, analyzer);
+    checkOreFinderPage(allPassed);
     checkRefineryTables(allPassed);
     checkPhone(allPassed);
     checkHdrToneCurve(allPassed);
