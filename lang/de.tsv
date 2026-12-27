@@ -1,4 +1,4 @@
-# Date: 2026-12-26 12:01
+# Date: 2026-12-27 11:48
 # German (Deutsch) - a DRAFT for review, not checked by a native speaker yet.
 # Game names, keys and units stay English; the What's New history stays English (empty lines).
 #
@@ -395,6 +395,9 @@ BEST IN {0}	BESTER IN {0}
 
 # src/SaleCheck.cpp  salePillWords
 {0} % UNDER {1}	{0} % UNTER {1}
+
+# src/ShopSearch.cpp  readCategories
+Category list unreadable: {0}	
 
 # src/UexMarket.cpp  readItems; src/app/UexService.cpp  Application::loadUexMarket
 Marketplace items: {0}	Marktplatz-Artikel: {0}
@@ -1891,11 +1894,26 @@ Power	Leistung
 # src/gui/GearPage.cpp  MinerGUI::drawGearPage
 LESS	WENIGER
 
+# src/gui/ShopsPage.cpp  MinerGUI::shopsStatus
+UEX is off	
+
+# src/gui/ShopsPage.cpp  MinerGUI::drawShopsPage
+Search items and ships	
+
+# src/gui/ShopsPage.cpp  MinerGUI::drawShopsPage
+Personal	
+
+# src/gui/ShopsPage.cpp  MinerGUI::drawShopsPage
+Ship parts	
+
 # src/gui/ShopsPage.cpp  MinerGUI::drawShopsPage
 {0} FOUND	{0} GEFUNDEN
 
 # src/gui/ShopsPage.cpp  MinerGUI::drawShopsPage
 {0} ITEMS	{0} ARTIKEL
+
+# src/gui/ShopsPage.cpp  MinerGUI::drawShopsPage
+Blueprint	
 
 # src/gui/GearPage.cpp  MinerGUI::drawGearPage
 %.0f m	
@@ -4341,6 +4359,27 @@ deuteranopia	Deuteranopie
 # src/gui/SettingsWindow.cpp  VISION_WORDS
 tritanopia	Tritanopie
 
+# src/gui/SettingsWindow.cpp  MinerGUI::languageFileLine
+Newer language file from the next start	
+
+# src/gui/SettingsWindow.cpp  MinerGUI::languageFileLine
+Language file of {0}  ·  newer one from the next start	
+
+# src/gui/SettingsWindow.cpp  MinerGUI::languageFileLine
+Language file of {0}	
+
+# src/gui/SettingsWindow.cpp  MinerGUI::languageFailed
+{0}: the downloaded file did not pass the check	
+
+# src/gui/SettingsWindow.cpp  MinerGUI::languageFailed
+{0} could not be saved	
+
+# src/gui/SettingsWindow.cpp  MinerGUI::languageFailed
+{0} could not be downloaded	
+
+# src/gui/SettingsWindow.cpp  MinerGUI::languageChipName
+{0}  ·  loading…	
+
 # src/gui/SettingsWindow.cpp  MinerGUI::createSettings
 Bedrock · Settings	Bedrock · Einstellungen
 
@@ -5002,6 +5041,12 @@ Also secondary ore in {0} rocks	Auch Nebenerz in {0} Brocken
 # src/gui/Wanted.cpp  MinerGUI::contractMoment
 Accepted	Angenommen
 
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+27 December	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+Thanks to Kander16x for the idea of the Shops page!	
+
 # src/gui/Wanted.cpp  MinerGUI::contractMoment
 Available in ~	Verfügbar in ~
 
@@ -5058,6 +5103,84 @@ Happy Luminalia to everyone!
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 TECHNICAL	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+Less processor time	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+Reading signatures now takes about a quarter of the processor time it	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+did, and looking for the scan panel while none is on the screen about	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+a ninth.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+Why: much of that work went into handing small jobs to other threads	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+and into doing the same thing twice.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+What it brings: more of your processor is left for the game. What Bedrock	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+reads stays the same, checked on 8,871 recorded pictures of the scan	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+panel and 2,496 recorded signature scans.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+Bedrock’s scan log, debug\\scan_log.csv, now also notes the processor	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+time of each scan. A log from an older version is kept as scan_log.old.csv.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+Scanning and mining mode	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+With Game Telemetry on, Bedrock reads signatures only while your ship is	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+in scanning mode, and looks for the scan panel only in mining mode. In a	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+MOLE’s turret it always looks for the panel.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+In the main menu and on loading screens it does neither. On foot and	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+without Game Telemetry, nothing changes.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+What it saves, measured in a session in a Prospector: in mining mode, the	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+signature looks had taken 14 % of one processor core; in scanning mode,	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+the panel looks 4 %; in the main menu and on loading screens, both	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+readers 22 %.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+Looking for the game and the launcher	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+Bedrock looks every 2 seconds whether the game runs while its window is	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+not on screen, and for the RSI Launcher while it waits to start with it.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+Each look took 8 ms of processor time and now takes under 0.2 ms; on	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+Windows 10 and older Windows 11, about 5 ms.	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 Reader rebuilt	
@@ -5804,6 +5927,33 @@ doesn’t fit the volume the panel shows.
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 FIXED	
 
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+Ore Finder: Newest	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+In the UEX market, a click on Newest did nothing. It now puts the most	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+recently renewed listings first.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+Grind Planner: the last sets	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+A set opened near the foot of the list vanished when it did not fit under	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+the rows above it. It now comes up to the top.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+Gear: the count of further shops	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+In German and Chinese, the count after an item’s nearest shops (3 more)	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+stayed English. It is translated now.	
+
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 Asteroids beside Nyx I	
 
@@ -6080,6 +6230,57 @@ as you open it.
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 CHANGED	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+Work orders stand under READY and RUNNING, the ready ones first. Each	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+running order shows its time left and a bar from placed to ready; point at	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+a ready one for its method, cost and time.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+ROCK COMPOSITION is a table of each part’s share and quality, and the	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+page scrolls as a whole instead of the list of places inside it.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+In the list, craft time and contracts have columns of their own.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+A recipe shows its quality after the name as a ring with its grade, and	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+RESULT above the slots. A click on the quality explains it, now with each	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+value’s range, base and factor.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+An unverified mission carries a red light. In the Grind Planner, a bar under	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+STILL MISSING shows how much of a set you already own.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+What your ship carries is marked green, and a laser head’s power, range	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+and slots stand in columns of their own.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+The list of folders and notes scrolls with the mouse wheel. After an export	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+or import, a green or red strip at the foot says what happened, to which	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+note and why.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+Your own crew post carries a green mark instead of LISTED.	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 PTU money no longer mixes with LIVE’s: the PTU and the other test	
@@ -6811,6 +7012,33 @@ restore them after a patch resets them.
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 UEX Datarunner	
 
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+The Datarunner is now a page of its own instead of a sheet over the	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+scan page.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+German	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+The new look’s texts are German too.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+Longer translations	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+In What’s new and in Keys, a line that is longer in another language now	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+wraps onto the next.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+Simplified Chinese	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+464 more of Bedrock’s texts are in Chinese. Thanks to Stiyl-Magnus!	
+
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 Send commodity prices to UEX. At a terminal, Bedrock reads the price list	
 
@@ -7530,6 +7758,81 @@ LOOK
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 A new look	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+Every window and page has a new look, except the scan page, the rock	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+view, the overlay and the Plugins pages: each part stands in a panel under	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+its title, and buttons, lists and fields look the same everywhere.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+Explanations that stood on a page now wait behind an i: point at it to	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+read them.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes; src/gui/WindowFrame.cpp  MinerGUI::drawRail; src/gui/WindowFrame.cpp  MinerGUI::drawHeader
+Shops	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+A new page in the sidebar, under Gear: type a name to find any item or	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+ship UEX lists a shop for, with the nearest shops and the price. All,	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+Personal, Ship parts and Ships narrow the search.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+Click an entry for every shop that sells it. Where Bedrock has its blueprint,	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+click Blueprint to open the recipe. Items you can only craft say	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+Craftable only.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+The prices come from UEX. Bedrock asks for them once you open	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+the page.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+Translations without a new version	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+A newer German or Simplified Chinese file now comes from Bedrock’s	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+server: with that language chosen and update checks on, Bedrock fetches	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+it and uses it from the next start. Settings › General shows the date of the	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+file in use.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+With update checks on, Settings › General also lists languages added to	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+Bedrock’s server later: click one, and Bedrock fetches it and uses it from	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+the next start.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+Bedrock reads the server’s file and the one it ships with together: a text	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+the newer one lacks comes from the older. A file of your own in the data	
+
+# src/gui/WhatsNew.cpp  MinerGUI::releaseNotes
+folder’s lang folder always wins over both.	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 Every window has been redesigned with cards and frosted glass.	
