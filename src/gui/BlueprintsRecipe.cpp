@@ -14,9 +14,9 @@ constexpr float RECIPE_TOP = 120.0f;    // the RESULT panel, under the head and 
 constexpr float RESULT_H = 68.0f;       // ...with one row of values
 constexpr float RESULT_ROW = 30.0f;     // ...and each further row
 constexpr float RESULT_GAP = 24.0f;     // between RESULT, the slots and DROPPED BY
-constexpr float SLOT_H = 122.0f;        // a slot that moves one value
+constexpr float SLOT_H = 127.0f;        // a slot that moves one value
 constexpr float VALUE_STEP = 28.0f;     // each further value
-constexpr float SLIDER_MID = 82.0f;     // the slider's middle in a slot of one value
+constexpr float SLIDER_MID = 87.0f;     // the slider's middle in a slot of one value
 constexpr float SLOT_GAP = 12.0f;
 constexpr float DROP_ABOVE = 3.0f;      // DROPPED BY: over its first row ...
 constexpr float DROP_BELOW = 10.0f;     // ...and under its last
@@ -114,7 +114,7 @@ float drawCraftResult(Gdiplus::Graphics& g, float px, float x, float y, float w,
         const ValueChange& change = totals.at(stats[i]);
         const std::wstring off = change.stock() ? MinerGUI::craftWords(tr(L"  stock")) : offStockText(change);
         K::keyValue(g, px, x + 16.0f * px + places[i].first,
-                    y + (55.0f + (float)places[i].second * RESULT_ROW) * px, off, toW(CRAFT_STAT_NAMES[stats[i]]),
+                    y + (K::KEY_LINE + (float)places[i].second * RESULT_ROW) * px, off, toW(CRAFT_STAT_NAMES[stats[i]]),
                     changeColour(change));
     }
     return high;
@@ -663,20 +663,15 @@ Gdiplus::RectF MinerGUI::drawCraftName(Gdiplus::Graphics& g, float headRight) {
     const float px = scaleF(1.0f), M = (float)scale(MARGIN);
     Gdiplus::Font markFont(&markFamily(), scaleF(Type::TITLE), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     Gdiplus::SolidBrush textBrush(COL_TEXT);
-    const float titleEm = scaleF(Type::TITLE), x0 = M + scaleF(84);
-    // How far a text's letters run: GDI+ measures a line 3 % wider than it
-    // draws it, plus a sixth of an em on each side
-    const auto advance = [&](const std::wstring& s) {
-        Gdiplus::RectF box;
-        g.MeasureString(s.c_str(), -1, &markFont, Gdiplus::PointF(0, 0), &box);
-        return std::max(0.0f, (box.Width - titleEm / 3.0f) / 1.03f);
-    };
+    const Gdiplus::PointF at(M + scaleF(84), (float)scale(9));
+    // Where a text's last letter ends as DrawString sets it from `at`: GDI+ measures a line wider than it draws it,
+    // the Linux build as wide (TypedLine.h)
+    const auto inkRight = [&](const std::wstring& s) { return typedCaretX(g, s, s.size(), markFont, at); };
     const int avg = craftAverageQuality(bp, craftQuality_, CRAFT_MAX_SLOTS);
     const std::wstring number = avg >= 0 ? std::to_wstring(avg) : std::wstring(), unit = tr(L"QUALITY");
     const float ringR = scaleF(18), between = scaleF(12), infoS = scaleF(24), infoGap = scaleF(8);
     const float figures = avg >= 0 ? K::keyValueWidth(g, px, number, unit) : 0.0f;
     const float badge = avg >= 0 ? between + 2 * ringR + between + figures + infoGap + infoS : 0.0f;
-    const auto inkRight = [&](const std::wstring& s) { return x0 + titleEm / 6.0f + advance(s); };
     const float nameLimit = headRight - scaleF(12) - badge;
     std::wstring name = toW(bp.name);
     if (inkRight(name) > nameLimit) {
@@ -684,7 +679,7 @@ Gdiplus::RectF MinerGUI::drawCraftName(Gdiplus::Graphics& g, float headRight) {
         while (name.size() > 1 && name.back() == L' ') name.pop_back();
         name += L"\u2026";
     }
-    g.DrawString(name.c_str(), -1, &markFont, Gdiplus::PointF(x0, (float)scale(9)), &textBrush);
+    g.DrawString(name.c_str(), -1, &markFont, at, &textBrush);
     if (avg < 0) return Gdiplus::RectF();
 
     const float cx = std::round(inkRight(name) + between + ringR), cy = scaleF(25);
@@ -747,8 +742,8 @@ void MinerGUI::drawCraftSlot(Gdiplus::Graphics& g, int s, float x, float y, floa
                  slot.slot >= 0 ? toW(CRAFT_SLOT_NAMES[slot.slot]) : std::wstring(tr(L"Slot")),
                  {.right = amount.str()});
 
-    // The material, underlined because it can be clicked: where do I get it
-    const float base = y + scaleF(50);
+    // The material, underlined because it can be clicked: where do I get it. On the line of the slot's first value
+    const float base = y + scaleF(K::KEY_LINE);
     const Gdiplus::Color own = getMineralColor(mat.name);
     Gdiplus::SolidBrush dot(own);
     g.FillEllipse(&dot, x + scaleF(16), base - scaleF(9), scaleF(9), scaleF(9));

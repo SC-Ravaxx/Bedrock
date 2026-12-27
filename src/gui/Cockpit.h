@@ -24,6 +24,8 @@ constexpr float HEAD_H = 32.0f;         // kit: HEAD_H - a panel's head band; a 
 constexpr float LABEL_ROW = 22.0f;      // kit: LABEL_ROW - the column labels' row above a list's first
 constexpr float CONTROL_H = 24.0f;      // kit: button - every control's height
 constexpr float TALL_CONTROL = 32.0f;   // kit: button - from this height on a button's word is a size up
+constexpr float KEY_LINE = 55.0f;       // kit: key_value - the baseline of a panel's first line of key values, from
+                                        // its top: their figures 5 px under the head's rule
 
 // ---- colours -----------------------------------------------------------------------------------------------------
 // The tones of the kit the colour scheme has no role for, made of the ones it has

@@ -369,6 +369,97 @@ std::string wordsCentredOff() {
     return wrong;
 }
 
+// The box round every pixel `over` changes on a picture of the window's ground with `under` on it
+Gdiplus::RectF addedBy(const std::function<void(Gdiplus::Graphics&)>& under,
+                       const std::function<void(Gdiplus::Graphics&)>& over) {
+    constexpr int W = 640, H = 160;
+    Gdiplus::Bitmap before(W, H, PixelFormat32bppPARGB), after(W, H, PixelFormat32bppPARGB);
+    for (Gdiplus::Bitmap* picture : {&before, &after}) {
+        Gdiplus::Graphics g(picture);
+        prepareGraphics(g);
+        g.Clear(COL_BG);
+        under(g);
+        if (picture == &after) over(g);
+    }
+    Gdiplus::BitmapData a = {}, b = {};
+    const Gdiplus::Rect all(0, 0, W, H);
+    if (before.LockBits(&all, Gdiplus::ImageLockModeRead, PixelFormat32bppPARGB, &a) != Gdiplus::Ok) return {};
+    if (after.LockBits(&all, Gdiplus::ImageLockModeRead, PixelFormat32bppPARGB, &b) != Gdiplus::Ok) {
+        before.UnlockBits(&a);
+        return {};
+    }
+    int left = W, top = H, right = 0, bottom = 0;
+    for (int y = 0; y < H; y++) {
+        const uint8_t* p = (const uint8_t*)a.Scan0 + (ptrdiff_t)y * a.Stride;
+        const uint8_t* q = (const uint8_t*)b.Scan0 + (ptrdiff_t)y * b.Stride;
+        for (int x = 0; x < W; x++) {
+            if ((std::max)({std::abs(p[x * 4] - q[x * 4]), std::abs(p[x * 4 + 1] - q[x * 4 + 1]),
+                            std::abs(p[x * 4 + 2] - q[x * 4 + 2])}) < 3) {
+                continue;
+            }
+            left = (std::min)(left, x);
+            right = (std::max)(right, x + 1);
+            top = (std::min)(top, y);
+            bottom = (std::max)(bottom, y + 1);
+        }
+    }
+    before.UnlockBits(&a);
+    after.UnlockBits(&b);
+    if (right <= left) return {};
+    return Gdiplus::RectF((float)left, (float)top, (float)(right - left), (float)(bottom - top));
+}
+
+// A panel's first line of key values leaves 4 px of its ground at least under the head's rule
+std::string keyLineOff() {
+    std::string wrong;
+    for (float s : SCALES) {
+        const float x = 10.3f, y = 4.0f, w = 400.0f;
+        const auto panel = [&](Gdiplus::Graphics& g) { K::panel(g, s, x, y, w, 120.0f * s); };
+        const auto head = [&](Gdiplus::Graphics& g) { K::panelHead(g, s, x, y, w, K::Icon::Cube, L"Frame"); };
+        const Gdiplus::RectF band = addedBy(panel, head);
+        const Gdiplus::RectF value = addedBy(
+            [&](Gdiplus::Graphics& g) {
+                panel(g);
+                head(g);
+            },
+            [&](Gdiplus::Graphics& g) {
+                K::keyValue(g, s, x + K::PANEL_PAD * s, y + K::KEY_LINE * s, L"+18.26 %", L"Impact force", COL_GREEN);
+            });
+        const float clear = value.Y - band.GetBottom();   // (the rule is the band's last row)
+        if (band.Height <= 0 || value.Height <= 0 || clear < 4.0f) {
+            char line[64];
+            std::snprintf(line, sizeof(line), " at %g: %g px;", s, clear);
+            wrong += line;
+        }
+    }
+    return wrong;
+}
+
+// The Blueprints title ends where typedCaretX says, as drawCraftName draws it - from the margin and 84 px in, a whole
+// pixel or not: its quality ring stands 10 px after that, so the letters may not run more than 2 px past it
+std::string titleEndOff() {
+    std::string wrong;
+    const std::wstring title = L"Parallax Energy Assault Rifle";
+    for (float s : SCALES) {
+        const Gdiplus::Font font(&markFamily(), SCMiner::fontPixels(Type::TITLE.px * s), Gdiplus::FontStyleRegular,
+                                 Gdiplus::UnitPixel);
+        const Gdiplus::PointF at(std::round(16.0f * s) + 84.0f * s, std::round(9.0f * s));
+        float said = 0;
+        const Gdiplus::RectF ink = inkOf([&](Gdiplus::Graphics& g) {
+            said = SCMiner::typedCaretX(g, title, title.size(), font, at);
+            const Gdiplus::SolidBrush brush(COL_TEXT);
+            g.DrawString(title.c_str(), -1, &font, at, &brush);
+        });
+        const float past = ink.GetRight() - said;
+        if (ink.Width <= 0 || past > 2.0f || past < -6.0f) {
+            char line[64];
+            std::snprintf(line, sizeof(line), " at %g: %+.1f px;", s, past);
+            wrong += line;
+        }
+    }
+    return wrong;
+}
+
 }  // namespace
 
 void checkCockpitDrawing(bool& allPassed) {
@@ -383,6 +474,14 @@ void checkCockpitDrawing(bool& allPassed) {
     allPassed &= check(centred.empty(), "Cockpit kit: a control's word stands in its middle, the pixels over its "
                                         "capitals and under them one apart at the most, at 100, 110, 125 and 150 %" +
                                             (centred.empty() ? "" : " (" + centred + ")"));
+    const std::string keyLine = keyLineOff();
+    allPassed &= check(keyLine.empty(), "Cockpit kit: a panel's first line of key values stands 4 px or more under the "
+                                        "head's rule" +
+                                            (keyLine.empty() ? "" : " (" + keyLine + ")"));
+    const std::string title = titleEndOff();
+    allPassed &= check(title.empty(), "Blueprints: the title ends where typedCaretX says, 2 px past it at the most - "
+                                      "its quality ring stands after that" +
+                                          (title.empty() ? "" : " (" + title + ")"));
     Gdiplus::Bitmap picture(400, 100, PixelFormat32bppPARGB);
     Gdiplus::Graphics g(&picture);
     prepareGraphics(g);
