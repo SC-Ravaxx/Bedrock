@@ -72,8 +72,11 @@ Getting started
    overlay goes back to it. On Linux the overlay stays over the full-screen
    game, on X11 and on a Wayland desktop alike. In the main window, the
    sidebar on the left opens the Ore Finder, the Blueprints, the Missions,
-   the Refinery and your Notes, and Gear: the laser heads, modules and
-   gadgets your ship takes, with the nearest shops that sell them.
+   the Refinery and your Notes, Gear: the laser heads, modules and gadgets
+   your ship takes, with the nearest shops that sell them, and Shops: type a
+   name to find any item or ship, with the nearest shops that sell it and
+   their prices from UEX. A click on an entry lists every shop, a click on
+   Blueprint opens its recipe.
 7. SHIP, next to LOCATION, holds the ships you mine with and what they carry -
    heads, modules, crafted bonus - which is what the rock view works with.
    You can save several, also more than one of the same type, each under its
@@ -126,7 +129,10 @@ Getting started
     debug folder if you tick "Attach debug folder".
 12. GAME TELEMETRY, in the settings: Star Citizen 5.0 shares live game data
     with apps on your PC, if you let it. Bedrock needs it for the Wallet, and
-    it tells the scan at once which ship and seat you're in. The game has it
+    it tells the scan at once which ship and seat you're in, and in which
+    mode: signatures are read in scanning mode only, the scan panel is looked
+    for in mining mode only (in a MOLE's turret always), and neither in the
+    main menu or on a loading screen. The game has it
     off by default: turn it on under Settings, Star Citizen, and Bedrock sets
     it in the game's settings, after a backup of them. The game asks apps for
     a passphrase; Bedrock reads it from the game's settings. If the game
@@ -151,7 +157,9 @@ Getting started
     days. The sale check and the goal are in LIVE's wallet only. On your
     phone too. Needs Game Telemetry.
 14. LANGUAGES, in the settings: Bedrock in German and Simplified Chinese.
-    The language you choose applies from the next start.
+    The language you choose applies from the next start. Newer translations
+    come from Bedrock's server, without a new version, and so do languages
+    added there later: Settings › General lists them.
 
 Refinery
 --------
@@ -540,6 +548,9 @@ game's language, the copy of a language pack beside it
 (global.ini.before-bedrock) and one line in user.cfg.
 With a language file in the game's folder, also log_words.tsv: what the game's
 log calls your blueprints and contracts in that language.
+With a language other than English chosen, or one picked from the list in
+Settings, also lang\feed\<code>.tsv and .tsv.sig: that language's file from
+Bedrock's server, and its signature.
 
 All of it sits in Bedrock's data folder, %LOCALAPPDATA%\Bedrock - not beside
 Bedrock.exe, so that replacing or deleting the program folder on an update
@@ -562,26 +573,37 @@ desktop lets it bind Ctrl+Alt+S.
 
 What Bedrock sends
 ------------------
-Seven network requests of its own, and three more only if you switch them on:
+Eight network requests of its own, and three more only if you switch them on:
 
 - The update check: one small text file from the-forsaken.org, once at start
   and once an hour. It carries the version, whether it is the Windows or the
   Linux build, and your install's number (see below) - nothing about you,
   your machine or your game. update=0 in region_config.txt turns it off, and
   an update itself is only downloaded when you click it.
+- Language files: with a language other than English chosen, Bedrock asks
+  the-forsaken.org for the list of language files about 10 seconds after
+  start and then once an hour, and downloads a file and its signature only
+  when the list has a newer one for your language. While Settings › General
+  is open it asks for the list too, at most once an hour, to offer its
+  languages there; one you pick is downloaded at once. The request carries
+  Bedrock's version and whether it is the Windows or the Linux build, not
+  your install's number. A file is used only if it is signed by Bedrock, and
+  from the next start. update=0 in region_config.txt turns this off too.
 - Prices from UEX: while the Ore Finder is open, Bedrock downloads the
-  commodity price list from uexcorp.space (at most every 30 minutes) and
-  UEX's lists of terminals, vehicles and commodities (once a week). While
-  Hauling is open, or a sale in LIVE's wallet waits for its check against
-  UEX's prices, it downloads the same. For the Gear page, from the start,
-  it downloads UEX's prices of the laser heads, modules and gadgets (at most
-  every 12 hours). While the Wallet's goal lists ships, it downloads UEX's
-  ship prices (at most every hour). The UEX market tab loads the player
-  listings for the selected ore, and the rock view checks them when a rock
-  contains ore of quality 900 or higher (each ore at most every 10
-  minutes). These requests include Bedrock's version, the platform and
-  Bedrock's UEX app token, which identifies the app, not you. The lists are
-  cached in the uex folder. Set uex=0 in region_config.txt to turn this off.
+  commodity price list from uexcorp.space (at most every 30 minutes) and UEX's
+  lists of terminals, vehicles and commodities (once a week). While Hauling is
+  open, or a sale in LIVE's wallet waits for its check against UEX's prices,
+  it downloads the same. For the Gear page, from the start, it downloads UEX's
+  prices of the laser heads, modules and gadgets (at most every 12 hours).
+  While the Wallet's goal lists ships, it downloads UEX's ship prices (at most
+  every hour). Once you have opened the Shops page, it downloads UEX's prices
+  of all items and ships (at most every 12 hours) and its item categories
+  (once a week). The UEX market tab loads the player listings for the selected
+  ore, and the rock view checks them when a rock contains ore of quality 900
+  or higher (each ore at most every 10 minutes). These requests include
+  Bedrock's version, the platform and Bedrock's UEX app token, which
+  identifies the app, not you. The lists are cached in the uex folder. Set
+  uex=0 in region_config.txt to turn this off.
 - Refinery workloads (on unless you untick "Share refinery workloads" in
   the Refinery window): when you use a refinery terminal on LIVE, Bedrock
   sends Bedrock's server (the-forsaken.org) what it read there: the

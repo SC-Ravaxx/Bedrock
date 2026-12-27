@@ -6,7 +6,7 @@ made of, whether your laser can break it, where an ore is found and where it
 sells best, your refinery work orders, and your blueprints.
 
 It is free, needs no account and no installer, and runs on Windows and on
-Linux (AppImage, also SteamOS). Current version: 3.2.2, for Star Citizen 5.0.
+Linux (AppImage, also SteamOS). Current version: 3.3.0, for Star Citizen 5.0.
 
 **Download:** the [Releases](https://github.com/SC-Ravaxx/Bedrock/releases) page - on Windows,
 unzip it anywhere and start `Bedrock.exe`; on Linux, make the AppImage
@@ -16,6 +16,7 @@ executable and start it. The app tells you when a newer version is out.
 |---|---|
 | ![Signature scan](docs/screenshots/signature_scan.png) | ![Rock view](docs/screenshots/rock_view.png) |
 | ![Ore Finder](docs/screenshots/ore_finder.png) | ![Refinery work orders](docs/screenshots/refinery_orders.png) |
+| ![Shops](docs/screenshots/shops.png) | |
 
 ![Settings: the colours, with a preview of how each kind of colour blindness sees them](docs/screenshots/settings.png)
 
@@ -54,6 +55,10 @@ executable and start it. The app tells you when a newer version is out.
   which distance left to leave quantum travel for each band.
 - **Gear:** the laser heads, modules and gadgets your ship takes, with the
   nearest shops that sell them and their prices from UEX.
+- **Shops:** any item or ship by name, with the nearest shops that sell it and
+  their prices from UEX. All, Personal, Ship parts and Ships narrow the
+  search; a click on an entry lists every shop, a click on Blueprint opens its
+  recipe, and what you can only craft says Craftable only.
 - **Refinery:** reads your work orders off the refinery terminal and shows
   when each one is done, and how busy each station is - shared between
   players, so you can check a station before you fly there.
@@ -83,7 +88,10 @@ executable and start it. The app tells you when a newer version is out.
   phone too. Needs Game Telemetry.
 - **Game Telemetry:** Star Citizen 5.0 shares live game data with apps on
   your PC, if you let it. Bedrock needs it for the Wallet, and it tells the
-  scan at once which ship and seat you're in. The game has it off by
+  scan at once which ship and seat you're in, and in which mode: signatures
+  are read in scanning mode only, the scan panel is looked for in mining mode
+  only (in a MOLE's turret always), and neither in the main menu or on a
+  loading screen. The game has it off by
   default: turn it on under Settings › Star Citizen, and Bedrock sets it in
   the game's settings, after a backup of them. The game asks apps for a
   passphrase; Bedrock reads it from the game's settings. If the game turns
@@ -118,8 +126,9 @@ executable and start it. The app tells you when a newer version is out.
   blindness sees them. The overlay's opacity, text size and size are set
   there too.
 - **Languages:** Bedrock in German and Simplified Chinese: choose the
-  language in Settings, it applies from the next start. Not in your
-  language yet? [Translate Bedrock](#translate-bedrock).
+  language in Settings, it applies from the next start. Newer translations
+  and new languages come from Bedrock's server, without a new version. Not in
+  your language yet? [Translate Bedrock](#translate-bedrock).
 - **Phone or tablet:** with one screen, the overlay or the whole window in
   the browser of a phone or tablet on your network, with nothing to install.
   Switch it on in the settings and scan the code: View is only to look at,
@@ -145,7 +154,13 @@ Network: an update check, the plugin list and the plugins you install
 lists of terminals, vehicles and commodities while the Ore Finder or Hauling
 is open or a sale in LIVE's wallet waits for its check against UEX's prices;
 gear prices from the start, at most every 12 hours; ship prices while the
-Wallet's goal lists ships, at most every hour),
+Wallet's goal lists ships, at most every hour; all item and ship prices once
+the Shops page is opened, at most every 12 hours, and UEX's item categories
+once a week),
+the list of language files on Bedrock's server, with a language other than
+English chosen or while Settings › General is open, and from it a newer file
+for your language or a language you pick there (official builds only, off
+with the update check),
 refinery workloads to and from Bedrock's server and the rocks you scan to it
 (official builds only; untick "Share refinery workloads" in the Refinery
 window or "Share rock scans" in Settings to stop sending - what is sent is
@@ -177,6 +192,11 @@ yours, start from [translations/template.tsv](translations/template.tsv):
    Settings › General, and start Bedrock again.
 3. Send the file as a pull request on GitHub that adds it as
    `lang/<code>.tsv`: fork Bedrock, add the file, open the pull request.
+
+Your file reaches players from Bedrock's server, without waiting for a
+release: changes to a language Bedrock ships as a newer file, a new language
+in the list under Settings › General. A file of your own in the data
+folder's `lang` folder always wins over both, so remove it when you are done.
 
 The steps in full: [translations/README.md](translations/README.md).
 
@@ -278,7 +298,8 @@ are on your PATH.
   also links Tesseract (`vcpkg install tesseract:x64-windows` or
   `libtesseract-dev`); add `-DBEDROCK_WITH_TESSERACT=OFF` to leave it out.
 - `-DBEDROCK_UPDATE_URL=<https address>` sets where the app looks for a newer
-  version. Without it, the build never checks for updates. Official builds set
+  version, and beside it for plugins and newer language files. Without it, the
+  build never checks for updates. Official builds set
   it; please don't point a changed build at the official address.
 - `-DBEDROCK_REFINERY_URL=<https address>` sets the service for refinery
   workloads, rock scans, feedback and - unless `BEDROCK_COMMUNITY_URL` says
@@ -318,7 +339,7 @@ without it.
 
 ### Windows
 
-Use the versions `BUILDINFO.txt` names - for 3.2.2: Visual Studio 2022
+Use the versions `BUILDINFO.txt` names - for 3.3.0: Visual Studio 2022
 Build Tools with MSVC 19.44.35222 (toolset v143), Windows SDK 10.0.26100.0,
 CMake 3.31, and vcpkg; `vcpkg.json` pins every library to one vcpkg
 baseline, which vcpkg installs on its own when cmake runs.
@@ -531,7 +552,8 @@ them. The libraries Bedrock is built on are listed with their licences in
   signature values.
 - [Regolith](https://regolith.rocks) (RegolithCo-Common, MIT): refining
   tables.
-- [UEX](https://uexcorp.space): commodity prices and the player marketplace.
+- [UEX](https://uexcorp.space): commodity, item and ship prices and the player
+  marketplace.
 - [Star Citizen Wiki API](https://api.star-citizen.wiki) and
   [Strata](https://strata.celd.space): blueprint and field-size checks.
 - [Stiyl-Magnus](https://github.com/Stiyl-Magnus): the Simplified Chinese
