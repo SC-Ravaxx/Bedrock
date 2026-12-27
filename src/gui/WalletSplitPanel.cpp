@@ -47,9 +47,9 @@ float MinerGUI::drawWalletSplit(Gdiplus::Graphics& g, const Wallet::Change& c, f
     K::groupLabel(g, px, left, top + scaleF(SPLIT_BASE), tr(L"SPLIT"));
 
     // among how many: (-) 2 (+) players
-    const float mid = std::round(top + scaleF(STEP_MID)), wordBase = mid + scaleF(4.5f);
+    const float mid = std::round(top + scaleF(STEP_MID)), rowBase = K::wordBase(mid, px);
     shown = wholeLineClip(g, view, mid - scaleF(K::CONTROL_H / 2), mid + scaleF(K::CONTROL_H / 2));
-    const float among = K::text(g, px, left, wordBase, tr(L"Among"), K::Style::Body, COL_TEXT_DIM);
+    const float among = K::text(g, px, left, rowBase, tr(L"Among"), K::Style::Body, COL_TEXT_DIM);
     const K::StepperPlaces step = K::stepper(g, px, among + scaleF(WORD_GAP + STEPPER_WIDE), mid,
                                              std::to_wstring(walletSplitPlayers_), {}, hoverMain_);
     const auto button = [&](const Gdiplus::RectF& r, const wchar_t* sign, int by, int hitKind) {
@@ -60,17 +60,17 @@ float MinerGUI::drawWalletSplit(Gdiplus::Graphics& g, const Wallet::Change& c, f
         // at the end of the range: the sign faint, no click
         Gdiplus::SolidBrush disc(COL_CARD_HI);
         g.FillEllipse(&disc, r);
-        K::text(g, px, r.X + r.Width / 2, wordBase, sign, K::Style::Button, COL_TEXT_FAINT, K::Align::Centre);
+        K::text(g, px, r.X + r.Width / 2, rowBase, sign, K::Style::Button, COL_TEXT_FAINT, K::Align::Centre);
     };
     button(step.less, L"\u2212", -1, HIT_FEWER);
     button(step.more, L"+", 1, HIT_MORE);
-    K::text(g, px, step.box.GetRight() + scaleF(WORD_GAP), wordBase, tr(L"players"), K::Style::Body, COL_TEXT_DIM);
+    K::text(g, px, step.box.GetRight() + scaleF(WORD_GAP), rowBase, tr(L"players"), K::Style::Body, COL_TEXT_DIM);
 
     // each one's share, amber, and what it is beside it
     const std::wstring figure = formatNumber(walletShareOf(c));
     wholeLineClip(g, view, top + scaleF(SHARE_BASE - 26), top + scaleF(SHARE_BASE + 8));
     const float from = K::keyValue(g, px, right, top + scaleF(SHARE_BASE), figure, {}, COL_ACCENT, K::Align::Right);
-    K::text(g, px, from - scaleF(WORD_GAP), wordBase, tr(L"each"), K::Style::Body, COL_TEXT_DIM, K::Align::Right);
+    K::text(g, px, from - scaleF(WORD_GAP), rowBase, tr(L"each"), K::Style::Body, COL_TEXT_DIM, K::Align::Right);
 
     // the refinery bill of the income's station, taken off first while ticked: its time and amount, as the rows show it
     float copyY = top + scaleF(BILL_TOP);

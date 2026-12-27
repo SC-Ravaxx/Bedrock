@@ -868,8 +868,8 @@ void MinerGUI::paintRefineryMethod(Gdiplus::Graphics& g, int cw) {
         std::wstringstream value;
         value << L"\u00D7" << std::fixed << std::setprecision(2) << f.value;
         const std::wstring key = f.key;
-        right = K::text(g, px, right, mid + scaleF(4.5f), value.str(), K::Style::Value, COL_TEXT, K::Align::Right);
-        right = K::text(g, px, right - scaleF(4), mid + scaleF(4.5f), trimmed(key.substr(0, key.find(L'\u00D7'))),
+        right = K::text(g, px, right, K::wordBase(mid, px), value.str(), K::Style::Value, COL_TEXT, K::Align::Right);
+        right = K::text(g, px, right - scaleF(4), K::wordBase(mid, px), trimmed(key.substr(0, key.find(L'\u00D7'))),
                         K::Style::Small, COL_TEXT_FAINT, K::Align::Right) - scaleF(10);
     }
     refNotes_.push_back({drawRefineryInfo(g, (float)cw - M - scaleF(15), mid),

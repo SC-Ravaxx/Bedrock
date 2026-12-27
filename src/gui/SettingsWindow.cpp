@@ -1174,7 +1174,7 @@ void MinerGUI::drawSettingRow(Gdiplus::Graphics& g, const Gdiplus::RectF& row, c
     const float taken = scaleF((on ? 64.0f : 0.0f) + (hint.empty() ? 0.0f : 20.0f));
     const float room = row.Width - 2 * K::PANEL_PAD * px - taken;
     const std::wstring shown = K::cut(g, px, words, K::Style::Strong, room);
-    const float end = K::text(g, px, left, mid + scaleF(4.5f), shown, K::Style::Strong,
+    const float end = K::text(g, px, left, K::wordBase(mid, px), shown, K::Style::Strong,
                               enabled ? COL_TEXT : COL_TEXT_FAINT);
     if (!hint.empty()) {
         const Gdiplus::PointF at(end + scaleF(14), mid);
@@ -1521,7 +1521,7 @@ float MinerGUI::drawColoursPanel(Gdiplus::Graphics& g, float x, float y) {
         const float codeLeft =
             K::text(g, px, end[col], mid + scaleF(4), code, K::Style::Count, COL_TEXT_DIM, K::Align::Right);
         const float from = column[col] + scaleF(22);
-        K::text(g, px, from, mid + scaleF(4.5f),
+        K::text(g, px, from, K::wordBase(mid, px),
                 K::cut(g, px, tr(COLOUR_NAMES[role]), K::Style::Strong, codeLeft - scaleF(6) - from),
                 K::Style::Strong, ink);
         settingsHits_.push_back({row, 1, role});
@@ -1572,7 +1572,7 @@ void MinerGUI::drawPickedColour(Gdiplus::Graphics& g, float x, float mid) {
     }
     // (the name keeps today's 14 px)
     const float big = px * 14 / 13, nameX = left + scaleF(34);
-    K::text(g, big, nameX, mid + scaleF(4.5f),
+    K::text(g, big, nameX, K::wordBase(mid, px),
             K::cut(g, big, tr(COLOUR_NAMES[role]), K::Style::Strong, nameEnd - nameX), K::Style::Strong,
             role == Colours::Background ? COL_TEXT : c);
     K::text(g, px, left, mid + scaleF(30), K::cut(g, px, tr(COLOUR_USES[role]), K::Style::Small, right - left),
@@ -1587,12 +1587,12 @@ void MinerGUI::drawPickedColour(Gdiplus::Graphics& g, float x, float mid) {
     const auto channel = [&](int which, const wchar_t* word, double at, const std::wstring& figure,
                              const std::function<Gdiplus::Color(double)>& paint) {
         const float from = left + scaleF(SIDE_WORDS), wide = right - scaleF(SIDE_FIGURE - 4) - from;
-        K::text(g, px, left, line + scaleF(4.5f),
+        K::text(g, px, left, K::wordBase(line, px),
                 K::cut(g, px, word, K::Style::Strong, from - left - scaleF(8)), K::Style::Strong);
         const Gdiplus::RectF grab(from - scaleF(8), line - scaleF(12), wide + scaleF(16), scaleF(24));
         const Gdiplus::RectF track = drawColourSlider(g, px, from, line, wide, at, paint, c,
                                                       settingsDrag_ == which || isHot(hoverSettings_, grab));
-        K::text(g, px, right, line + scaleF(4.5f), figure, K::Style::Value, COL_TEXT, K::Align::Right);
+        K::text(g, px, right, K::wordBase(line, px), figure, K::Style::Value, COL_TEXT, K::Align::Right);
         settingsSliderHit(track, line, which);
         line += scaleF(28);
     };

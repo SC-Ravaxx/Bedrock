@@ -72,7 +72,7 @@ float keyCapWidth(Gdiplus::Graphics& g, float px, const std::wstring& key) {
 void drawKeyCap(Gdiplus::Graphics& g, float px, float x, float mid, const std::wstring& key) {
     const float w = keyCapWidth(g, px, key);
     fillRoundRect(g, Gdiplus::RectF(x, mid - CAP_H * px / 2, w, CAP_H * px), 4.0f * px, COL_CARD_HI);
-    K::text(g, px, x + w / 2, mid + (capStyle(key) == K::Style::Button ? 4.5f : 4.0f) * px, key, capStyle(key),
+    K::text(g, px, x + w / 2, K::wordBase(mid, px), key, capStyle(key),
             COL_TEXT, K::Align::Centre);
 }
 

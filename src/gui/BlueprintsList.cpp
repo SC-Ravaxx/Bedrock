@@ -307,7 +307,7 @@ void MinerGUI::drawCraftMaterialList(Gdiplus::Graphics& g, float top, float bott
         if (chosen || hot) {
             K::rowGround(g, px, x, y, w, h, narrows ? K::RowKind::Selected : K::RowKind::Hovered);
         }
-        const float mid = y + h / 2.0f, base = std::round(mid + 4.5f * px);
+        const float mid = y + h / 2.0f, base = K::wordBase(mid, px);
         if (dot) {
             Gdiplus::SolidBrush brush(*dot);
             g.FillEllipse(&brush, x + scaleF(10), mid - scaleF(3), scaleF(6), scaleF(6));
@@ -1092,7 +1092,7 @@ void MinerGUI::drawCartMaterials(Gdiplus::Graphics& g, float x, float top, float
 void MinerGUI::drawCartRefinery(Gdiplus::Graphics& g, float x, float mid, float w, int stIndex) {
     const float px = scaleF(1.0f);
     const float inset = x + scaleF(16), inner = x + w - scaleF(16);
-    const float base = std::round(mid + 4.5f * px);
+    const float base = K::wordBase(mid, px);
     float at = K::text(g, px, inset, base, tr(L"Refined at"), K::Style::Small, COL_TEXT_DIM) + scaleF(8);
     auto pick = [&](const std::wstring& word, int kind) {
         const bool open = cartPickOpen_ == kind;

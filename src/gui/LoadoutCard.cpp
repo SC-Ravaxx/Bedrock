@@ -461,7 +461,7 @@ float MinerGUI::drawModulesPanel(Gdiplus::Graphics& g, float x, float y, float w
         if (slots == 0) continue;
         if (s >= slots) {
             strokeRoundRect(g, field, scaleF(R_CONTROL), K::boxInk());
-            K::text(g, px, field.X + scaleF(10), mid + scaleF(4.5f), L"—", K::Style::Body, COL_TEXT_FAINT);
+            K::text(g, px, field.X + scaleF(10), K::wordBase(mid, px), L"—", K::Style::Body, COL_TEXT_FAINT);
             continue;
         }
         const MiningModule* in = s < (int)loadout_.modules.size() ? loadout_.modules[(size_t)s] : nullptr;

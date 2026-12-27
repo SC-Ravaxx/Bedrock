@@ -119,19 +119,24 @@ Gdiplus::Font fontFor(Style style, float s, const std::wstring& words) {
     return Gdiplus::Font(face.family, fontPixels(row.size.px * s), face.look, Gdiplus::UnitPixel);
 }
 
-// How far under a line's top its words stand, in whole pixels. GDI+ sets a line on whole pixels by the face's hinted
-// ascent, which it says nowhere: the design's, rounded, in most sizes, and up to 2 px more in some (Segoe UI at 18 px:
-// 19.4 by its design, 20 drawn). So an H is drawn once in each face and size, and its last row taken - of its left stem
-// alone: the Linux text check passes a picture this narrow by.
+// Where a face's capitals stand in a line, in whole pixels: how far under the line's top their foot is, and how high
+// they are. GDI+ sets a line on whole pixels by the face's hinted ascent, which it says nowhere: the design's, rounded,
+// in most sizes, and up to 2 px more in some (Segoe UI at 18 px: 19.4 by its design, 20 drawn); its capitals are as
+// high as the hinting makes them. So an H is drawn once in each face and size, and its first and last row taken - of
+// its left stem alone: the Linux text check passes a picture this narrow by.
+struct Capitals {
+    float under = 0, high = 0;
+};
 constexpr int STEM_STRIP = 12;   // px, up to a size of 100
-float standsUnder(const TypeFace& face, float px) {
+Capitals capitalsOf(const TypeFace& face, float px) {
     struct Known {
         TypeFace face;
-        float px, under;
+        float px;
+        Capitals capitals;
     };
     thread_local std::vector<Known> known;   // (each style at each scale painted since the start: a few dozen)
     for (const Known& k : known) {
-        if (k.face.family == face.family && k.face.look == face.look && k.px == px) return k.under;
+        if (k.face.family == face.family && k.face.look == face.look && k.px == px) return k.capitals;
     }
     const int height = (int)std::ceil(px * 2);
     Gdiplus::Bitmap picture(STEM_STRIP, height, PixelFormat32bppPARGB);
@@ -143,21 +148,25 @@ float standsUnder(const TypeFace& face, float px) {
         const Gdiplus::SolidBrush white(Gdiplus::Color(255, 255, 255, 255));
         g.DrawString(L"H", 1, &font, Gdiplus::PointF(-lineLead(font), 0), &white);
     }
-    int under = 0;
+    int first = -1, under = 0;
     Gdiplus::BitmapData data = {};
     const Gdiplus::Rect all(0, 0, STEM_STRIP, height);
     if (picture.LockBits(&all, Gdiplus::ImageLockModeRead, PixelFormat32bppPARGB, &data) == Gdiplus::Ok) {
         for (int y = 0; y < height; y++) {
             const BYTE* pixel = (const BYTE*)data.Scan0 + (ptrdiff_t)y * data.Stride;
             for (int x = 0; x < STEM_STRIP; x++, pixel += 4) {
-                if ((std::max)({pixel[0], pixel[1], pixel[2]}) > 127) under = y + 1;
+                if ((std::max)({pixel[0], pixel[1], pixel[2]}) <= 127) continue;
+                if (first < 0) first = y;
+                under = y + 1;
             }
         }
         picture.UnlockBits(&data);
     }
-    known.push_back({face, px, (float)under});
-    return (float)under;
+    const Capitals capitals = {(float)under, first < 0 ? 0.0f : (float)(under - first)};
+    known.push_back({face, px, capitals});
+    return capitals;
 }
+float standsUnder(const TypeFace& face, float px) { return capitalsOf(face, px).under; }
 
 // GDI+'s typographic format on one line: a letter at its advance, with nothing around it, a space as wide as it is
 struct TightLine : Gdiplus::StringFormat {
@@ -207,11 +216,6 @@ TrackedLine trackedLine(Gdiplus::Graphics& g, float s, const std::wstring& words
 }
 
 // ---- controls ----------------------------------------------------------------------------------------------------
-// kit: button, segmented, dropdown - a word's baseline under its control's middle
-constexpr float WORD_BASE = 4.5f;
-constexpr float TALL_WORD_BASE = 5.0f;   // ...of a tall button
-
-float wordBase(float mid, float h, float s) { return mid + (h >= TALL_CONTROL ? TALL_WORD_BASE : WORD_BASE) * s; }
 Style wordStyle(float h) { return h >= TALL_CONTROL ? Style::Strong : Style::Button; }
 
 // A control's ground as it stands: raised, a step up under the pointer; the accent's wash and line while it is on;
@@ -626,6 +630,21 @@ Gdiplus::RectF infoMark(Gdiplus::Graphics& g, float s, float cx, float cy, const
 }
 
 // ---- controls ----------------------------------------------------------------------------------------------------
+namespace {
+
+// A word's capitals in the middle of a control on the rows `r` covers: as many rows over them as under them, or one
+// fewer. A fixed step under the middle (the drawings': 4.5 px) stood them a pixel off on GDI+'s whole pixels at one
+// scale or another
+float wordBaseIn(const Gdiplus::RectF& r, float s, float h) {
+    const StyleRow& row = rowOf(wordStyle(h));
+    const float high = capitalsOf(faceFor(row, {}), fontPixels(row.size.px * s)).high;
+    return std::floor((r.Y + r.GetBottom() + high) / 2);
+}
+
+}  // namespace
+
+float wordBase(float mid, float s, float h) { return wordBaseIn(onPixels(0, mid - h * s / 2, 0, h * s), s, h); }
+
 constexpr float BOX_SIZE = 12.0f;        // kit: checkbox
 constexpr float BOX_RADIUS = 3.0f;
 constexpr float TICK_PEN = 1.6f;
@@ -665,7 +684,7 @@ Gdiplus::RectF button(Gdiplus::Graphics& g, float s, float xr, float mid, const 
     // a page's own choice, taller than a control, is said in the text's ink: dim reads as off there
     const Gdiplus::Color ink = inkFor(on, how.off, hot || how.h > CONTROL_H);
     const Style style = wordStyle(how.h);
-    const float mark = markWidth(how) * s, base = wordBase(mid, how.h, s);
+    const float mark = markWidth(how) * s, base = wordBaseIn(r, s, how.h);
     const float sides = mark > 0 ? WORD_SIDES - MARK_RIGHT + WORD_LEAST_SIDE : 2 * WORD_LEAST_SIDE;
     std::wstring shown = word;
     if (how.w > 0) shown = cut(g, s, word, style, width - mark - (sides + (how.count >= 0 ? COUNT_ROOM : 0.0f)) * s);
@@ -699,7 +718,7 @@ Gdiplus::RectF primaryButton(Gdiplus::Graphics& g, float s, float xr, float mid,
     if (how.off) ground(g, r, R_CONTROL * s, false, true, false);
     else fillRoundRect(g, r, R_CONTROL * s, face);
     const std::wstring shown = how.w > 0 ? cut(g, s, word, style, width - 2 * WORD_LEAST_SIDE * s) : word;
-    text(g, s, r.X + r.Width / 2, wordBase(mid, how.h, s), shown, style, how.off ? COL_TEXT_FAINT : inkOn(face),
+    text(g, s, r.X + r.Width / 2, wordBaseIn(r, s, how.h), shown, style, how.off ? COL_TEXT_FAINT : inkOn(face),
          Align::Centre);
     return r;
 }
@@ -759,7 +778,7 @@ SegmentPlaces segmented(Gdiplus::Graphics& g, float s, float x, float mid, const
         const bool hot = how.hover.over(place);
         if (on || hot || shows) ground(g, pill, SEGMENT_RADIUS * s, on, false, hot || shows);
         const Gdiplus::Color ink = inkFor(on, false, hot || shows);
-        text(g, s, pill.X + (pill.Width - arrow) / 2, wordBase(mid, CONTROL_H, s), words[i], Style::Button, ink,
+        text(g, s, pill.X + (pill.Width - arrow) / 2, wordBaseIn(out.box, s, CONTROL_H), words[i], Style::Button, ink,
              Align::Centre);
         if (opens) {
             chevron(g, s, pill.GetRight() - SEGMENT_CHEVRON_X * s, mid, shows ? Direction::Up : Direction::Down, ink);
@@ -786,7 +805,7 @@ Gdiplus::RectF dropdown(Gdiplus::Graphics& g, float s, float x, float mid, const
     ground(g, r, R_CONTROL * s, false, how.off, hot);
     if (how.open && !how.off) strokeRoundRect(g, r, R_CONTROL * s, COL_ACCENT);
     const std::wstring shown = how.w > 0 ? cut(g, s, word, Style::Body, width - (DROP_WORD_X + DROP_AFTER) * s) : word;
-    text(g, s, r.X + DROP_WORD_X * s, wordBase(mid, CONTROL_H, s), shown, Style::Body,
+    text(g, s, r.X + DROP_WORD_X * s, wordBaseIn(r, s, CONTROL_H), shown, Style::Body,
          how.off || how.empty ? COL_TEXT_FAINT : COL_TEXT);
     chevron(g, s, r.GetRight() - DROP_CHEVRON_X * s, mid, how.open ? Direction::Up : Direction::Down,
             inkFor(how.open, how.off, hot));
@@ -855,7 +874,7 @@ StepperPlaces stepper(Gdiplus::Graphics& g, float s, float xr, float mid, const 
         stroke(g, {{cx - sign, mid}, {cx + sign, mid}}, STEP_PEN * s, ink);
         if (plus) stroke(g, {{cx, mid - sign}, {cx, mid + sign}}, STEP_PEN * s, ink);
     }
-    const float middle = xr - STEPPER_W / 2 * s, base = wordBase(mid, CONTROL_H, s);
+    const float middle = xr - STEPPER_W / 2 * s, base = wordBase(mid, s);
     if (unit.empty()) {
         text(g, s, middle, base, value, Style::Value, COL_ACCENT, Align::Centre);
     } else {
@@ -887,7 +906,7 @@ FieldPlaces field(Gdiplus::Graphics& g, float s, float x, float y, float w, cons
                                     : how.state == FieldState::Warn ? COL_YELLOW : COL_RED;
         strokeRoundRect(g, out.box, R_CONTROL * s, tint(tone, hot ? 255 : STATE_SHARE));
     }
-    const float mid = y + how.h / 2 * s, base = wordBase(mid, CONTROL_H, s);
+    const float mid = y + how.h / 2 * s, base = wordBaseIn(out.box, s, CONTROL_H);
     if (how.icon) icon(g, s, how.icon, out.box.X + FIELD_PAD * s, mid - ICON_SIZE / 2 * s);
 
     float caret = left;

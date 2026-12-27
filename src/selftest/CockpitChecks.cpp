@@ -300,6 +300,75 @@ std::string wordsOff() {
     return wrong;
 }
 
+// The rows a control's word takes inside it: in the control's middle part (`inset` clear of either end), every row
+// with a pixel at least half as far from the control's face (left end, middle row) as the farthest one is. The rows
+// over and under them, of the control's own, count out how it stands: `wrong` gets them where they differ by more
+// than one
+void wordStands(std::string& wrong, const char* name, float s,
+                const std::function<Gdiplus::RectF(Gdiplus::Graphics&)>& draw, float inset = 8.0f) {
+    constexpr int W = 640, H = 120;
+    Gdiplus::Bitmap picture(W, H, PixelFormat32bppPARGB);
+    Gdiplus::RectF r;
+    {
+        Gdiplus::Graphics g(&picture);
+        prepareGraphics(g);
+        g.Clear(COL_BG);
+        r = draw(g);
+    }
+    Gdiplus::BitmapData data = {};
+    const Gdiplus::Rect all(0, 0, W, H);
+    if (picture.LockBits(&all, Gdiplus::ImageLockModeRead, PixelFormat32bppPARGB, &data) != Gdiplus::Ok) return;
+    const auto at = [&](int x, int y) { return (const uint8_t*)data.Scan0 + (ptrdiff_t)y * data.Stride + x * 4; };
+    const int top = (int)r.Y, bottom = (int)r.GetBottom(), middle = (top + bottom) / 2;
+    const int from = (int)(r.X + inset * s), to = (int)(r.GetRight() - inset * s);
+    const uint8_t* face = at((int)r.X + 3, middle);
+    const auto off = [&](int x, int y) {
+        const uint8_t* p = at(x, y);
+        return (std::max)({std::abs(p[0] - face[0]), std::abs(p[1] - face[1]), std::abs(p[2] - face[2])});
+    };
+    int most = 0;
+    for (int y = top; y < bottom; y++) {
+        for (int x = from; x < to; x++) most = (std::max)(most, off(x, y));
+    }
+    int first = -1, last = -1;
+    for (int y = top; y < bottom && most > 0; y++) {
+        for (int x = from; x < to; x++) {
+            if (2 * off(x, y) < most) continue;
+            if (first < 0) first = y;
+            last = y;
+            break;
+        }
+    }
+    picture.UnlockBits(&data);
+    const int over = first - top, under = bottom - 1 - last;
+    if (first < 0 || std::abs(over - under) > 1) {
+        char line[96];
+        std::snprintf(line, sizeof(line), " %s at %g: %d over, %d under;", name, s, over, under);
+        wrong += line;
+    }
+}
+
+// Every control's word stands in its middle, at a middle on a pixel and between two
+std::string wordsCentredOff() {
+    std::string wrong;
+    for (float s : SCALES) {
+        for (const float mid : {50.0f, 50.5f}) {
+            const float xr = 400.3f;
+            wordStands(wrong, "button", s, [&](auto& g) { return K::button(g, s, xr, mid, L"HHH"); });
+            wordStands(wrong, "tall button", s,
+                       [&](auto& g) { return K::button(g, s, xr, mid, L"HHH", {.h = 34.0f}); });
+            wordStands(wrong, "primary", s, [&](auto& g) { return K::primaryButton(g, s, xr, mid, L"HHH"); });
+            wordStands(wrong, "segmented", s,
+                       [&](auto& g) { return K::segmented(g, s, 30.4f, mid, {L"HHH", L"HH"}, {.on = {}}).box; });
+            wordStands(wrong, "dropdown", s, [&](auto& g) { return K::dropdown(g, s, 30.4f, mid, L"HHH"); }, 24.0f);
+            wordStands(wrong, "field", s,
+                       [&](auto& g) { return K::field(g, s, 30.4f, mid - 12.0f * s, 180.0f, L"HHH").box; });
+            wordStands(wrong, "chip", s, [&](auto& g) { return K::chip(g, s, 30.4f, mid, L"HHH"); }, 4.0f);
+        }
+    }
+    return wrong;
+}
+
 }  // namespace
 
 void checkCockpitDrawing(bool& allPassed) {
@@ -310,6 +379,10 @@ void checkCockpitDrawing(bool& allPassed) {
     allPassed &= check(words.empty(), "Cockpit kit: every style's words stand on their baseline, end on one pixel where "
                                       "they end at x, and are as wide as they are said to be" +
                                           (words.empty() ? "" : " (" + words + ")"));
+    const std::string centred = wordsCentredOff();
+    allPassed &= check(centred.empty(), "Cockpit kit: a control's word stands in its middle, the pixels over its "
+                                        "capitals and under them one apart at the most, at 100, 110, 125 and 150 %" +
+                                            (centred.empty() ? "" : " (" + centred + ")"));
     Gdiplus::Bitmap picture(400, 100, PixelFormat32bppPARGB);
     Gdiplus::Graphics g(&picture);
     prepareGraphics(g);

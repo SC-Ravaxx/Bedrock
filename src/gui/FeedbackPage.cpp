@@ -686,7 +686,7 @@ void MinerGUI::drawFeedbackPage(Gdiplus::Graphics& g, int cw, int ch) {
         // state stands over what explains it
         const float stateX = fbSendRect_.GetRight() + scaleF(12), room = right - stateX;
         const std::vector<std::wstring> said = fittedRows(fitLines(g, state, textFont, room - scaleF(4), L" - "));
-        float base = fbSendRect_.Y + fbSendRect_.Height / 2 + scaleF(4.5f) - scaleF(8 * (float)(said.size() - 1));
+        float base = K::wordBase(fbSendRect_.Y + fbSendRect_.Height / 2, px) - scaleF(8 * (float)(said.size() - 1));
         for (const std::wstring& line : said) {
             K::text(g, px, stateX, base, line, K::Style::Body, stateInk);
             base += scaleF(16);

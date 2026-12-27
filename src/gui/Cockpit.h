@@ -252,6 +252,10 @@ Gdiplus::RectF infoMark(Gdiplus::Graphics& g, float s, float cx, float cy,
                         const Gdiplus::Color& colour = COL_TEXT_FAINT);
 
 // ---- controls ----------------------------------------------------------------------------------------------------
+// The baseline of a control's word, `mid` its middle and `h` its height at 100 %: its capitals in the middle. Words
+// beside controls on a row's middle stand on it too, so the row has one baseline
+float wordBase(float mid, float s, float h = CONTROL_H);
+
 struct Button {
     float w = 0;                               // as wide as this, in the window's pixels (0: as its word asks)
     float h = CONTROL_H;                       // a page's own choice keeps its height
